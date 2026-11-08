@@ -1,0 +1,59 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+out/
+release/
+build/
+*.tsbuildinfo
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.jks
+secrets/
+credentials/
+
+# Data and runtime
+data/
+backups/
+*.mdb
+*.bson
+*.wt
+logs/
+*.log
+
+# Test output
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+blob-report/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.example.json
+
+# Electron
+dist_electron/
+*.exe
+*.msi
+*.nsis
+!scripts/**/*.ps1
+
+# Local scratch
+tmp/
+scratch/
+*.local.md

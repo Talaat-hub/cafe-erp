@@ -1,0 +1,523 @@
+# 07 — Decision Log (ADRs) and Provisional Defaults
+
+**Status:** Approved for Gate 0 review (some ADRs are Proposed)
+**Owner:** Technical Director; principal approves scope, money, compliance and one-way doors
+**Last review:** 2026-11-09
+
+A **Proposed** ADR authorizes investigation, not production code. Adoption requires evidence that the hard parts work. An ADR is one page: context, decision, alternatives, consequences, evidence, reversal cost.
+
+---
+
+## 1. Decision summary
+
+| ID | Decision | Status | Reversal cost |
+|---|---|---|---|
+| ADR-001 | Profiles: offline desktop + financial/records + licensed commercial | Accepted | High |
+| ADR-002 | Stack: Electron + TypeScript + React; Node/Fastify; MongoDB | Accepted | High |
+| ADR-003 | Store Node owns domain and data; desktop is a client | Accepted | High |
+| ADR-004 | MongoDB single-node replica set for transactions | Accepted | High |
+| ADR-005 | Integer minor units, milli-quantities, basis points, micro-costs | Accepted | High |
+| ADR-006 | ULID application-generated IDs | Accepted | Medium |
+| ADR-007 | Append-only ledgers; corrections by reversal; audit hash chain | Accepted | High |
+| ADR-008 | Moving weighted average valuation; FEFO lots | Accepted | Medium |
+| ADR-009 | Print jobs via outbox, rendered by the terminal | Accepted | Medium |
+| ADR-010 | Local users, Argon2id, JWT held by main, RBAC in application layer | Accepted | Medium |
+| ADR-011 | Defaults: EGP, VAT 14% inclusive, Africa/Cairo, ar-EG | **Proposed** | Low |
+| ADR-012 | Licensing: signed license, offline grace, read-only expiry | **Proposed** | Medium |
+| ADR-013 | Windows-only for v1; macOS/Linux deferred | Accepted | Medium |
+| ADR-014 | Multi-terminal LAN deferred; boundary reserved | **Proposed** | High |
+| ADR-015 | Cloud sync/backup deferred; local encrypted backup only | **Proposed** | Medium |
+| ADR-016 | Signed auto-update with staged rollout and rollback | **Proposed** | Medium |
+| ADR-017 | Payment terminal: manual adapter in v1 | **Proposed** | Medium |
+| ADR-018 | Reporting projections rebuildable and reconciled | Accepted | Low |
+| ADR-019 | MongoDB SSPL redistribution risk | **Open — legal review** | High |
+| ADR-020 | Testing stack: Vitest, fast-check, Playwright, fake devices | Accepted | Low |
+| ADR-021 | Hardware discovery and fingerprint: reimplement narrowly, do not adopt supplied code | Accepted | Medium |
+| ADR-022 | ESC/POS transport: network first, spooler second, spike required | **Proposed** | Medium |
+| ADR-023 | E-invoicing deferred; fields reserved | **Proposed** | Medium |
+
+---
+
+## ADR-001: Profiles and v1 scope
+
+**Status:** Accepted
+**Date / approver:** 2026-11-09 / principal pending Gate 0
+
+**Context:** The product is sold to cafés and restaurants, runs on a local Windows machine, handles money, stock and tax, and is licensed commercially. It is not a multi-tenant SaaS in v1.
+
+**Decision:** Apply three profiles: offline desktop tool, financial/records system, licensed commercial app. Apply risk packs: money, identity, offline, devices/files, licensing. Scope is defined in `01-CHARTER.md` §6.
+
+**Alternatives:** Treat as internal LOB tool (rejected: it is sold); treat as multi-tenant SaaS (rejected: no cloud in v1, offline requirement); treat as pure POS (rejected: inventory, purchasing and ledger are required).
+
+**Consequences:** Higher bar for atomicity, audit, backup/restore, licensing and support. More Phase 0 work. Clear evidence expectations at every gate.
+
+**Evidence:** This document set; Gate 0 sign-off.
+
+**Reversal cost:** High (changes the quality bar and the plan).
+
+---
+
+## ADR-002: Stack
+
+**Status:** Accepted
+**Date / approver:** 2026-11-09 / principal (mandated Electron + MongoDB)
+
+**Context:** The principal mandates desktop Electron and MongoDB. The team is small. The product must be maintainable and testable.
+
+**Decision:** TypeScript everywhere. Electron + React + Vite for the desktop. Node + Fastify for the Store Node. MongoDB 7.x official driver. Baseline libraries listed in `03-ARCHITECTURE.md` §13.
+
+**Alternatives:** Electron + SQLite (rejected: violates mandate, though simpler); Tauri (rejected: violates mandate); .NET/WPF (rejected: stack); a single Electron process with direct DB access (rejected: boundaries and future multi-terminal).
+
+**Consequences:** Need a provisioning story for MongoDB replica set. Need Electron hardening discipline. Need a monorepo and shared contracts.
+
+**Evidence:** Architecture review; Phase 1 walking skeleton.
+
+**Reversal cost:** High.
+
+---
+
+## ADR-003: Store Node owns domain and data; desktop is a client
+
+**Status:** Accepted
+**Date / approver:** 2026-11-09 / TD
+
+**Context:** The renderer must not touch MongoDB. Multi-terminal may be required later. Devices attach to terminals, not the server.
+
+**Decision:** A headless Store Node owns all rules, writes and MongoDB. The Electron renderer talks to it through a typed RPC bridge in main. Device I/O stays in main. Print jobs are addressed to terminals.
+
+**Alternatives:** Domain logic in the Electron main process (rejected: harder to test, harder to move to LAN); domain logic in the renderer (rejected: insecure, untestable); direct Mongo from main (rejected: bypasses use cases).
+
+**Consequences:** One extra process in v1. A transport abstraction is required. Slightly more setup, much better boundaries.
+
+**Evidence:** Phase 1 transaction and IPC tests; Phase 6 print routing.
+
+**Reversal cost:** High.
+
+---
+
+## ADR-004: MongoDB single-node replica set for transactions
+
+**Status:** Accepted
+**Date / approver:** 2026-11-09 / TD
+
+**Context:** A sale touches sale, lines, payments, stock, balance, journal, print jobs, audit and sequence. These must be atomic. Standalone MongoDB does not support multi-document transactions.
+
+**Decision:** Provision a single-node replica set (`rs0`) on the store machine. The installer initializes it idempotently. All multi-part writes use transactions with bounded retries.
+
+**Alternatives:** Standalone MongoDB with embedded documents (rejected: cannot atomically span collections; reporting and ledger suffer); application-level compensation (rejected: fragile, hard to prove); PostgreSQL (rejected: violates mandate).
+
+**Consequences:** Installer complexity; replica set must be healthy; backups use `mongodump`; tests need a replica set (`mongodb-memory-server` with replSet).
+
+**Evidence:** Transaction smoke test in Slice 1.2; fault-injection tests.
+
+**Reversal cost:** High.
+
+---
+
+## ADR-005: Integer money and quantity
+
+**Status:** Accepted
+**Date / approver:** 2026-11-09 / TD
+
+**Context:** Floating point money causes rounding drift and reconciliation failures. Quantities have decimals but must be exact.
+
+**Decision:** Money in integer minor units. Quantities in integer thousandths. Rates in basis points. Unit costs in micro-minor per base unit. One rounding function (`roundHalfAwayFromZero`) at defined points only.
+
+**Alternatives:** Decimal128 (rejected: heavier, driver/JS friction, still needs rounding rules); floats (rejected: unsafe); string decimals (rejected: slow, error-prone).
+
+**Consequences:** Conversion helpers and formatting are required. Property tests are mandatory. Developers must not introduce floats.
+
+**Evidence:** Domain property tests; static check for float use.
+
+**Reversal cost:** High.
+
+---
+
+## ADR-006: ULID IDs
+
+**Status:** Accepted
+**Date / approver:** 2026-11-09 / TD
+
+**Context:** IDs must be generated by the application (client or server), sortable, and safe in JSON.
+
+**Decision:** ULID strings for all business documents. Store `_id` as a string.
+
+**Alternatives:** ObjectId (rejected: server-generated, not sortable by time in a friendly way, less client-friendly); UUIDv4 (rejected: not sortable); UUIDv7 (acceptable alternative, but ULID is chosen for tooling).
+
+**Consequences:** Slightly larger keys. Need a monotonic ULID generator under concurrency.
+
+**Evidence:** ID tests; index size review.
+
+**Reversal cost:** Medium.
+
+---
+
+## ADR-007: Append-only history and audit hash chain
+
+**Status:** Accepted
+**Date / approver:** 2026-11-09 / TD
+
+**Context:** Financial and stock history must be trustworthy. Auditors and owners must be able to detect tampering.
+
+**Decision:** Sales, movements, journals, audit events, loyalty/credit ledgers and sent messages are append-only. Corrections are reversals. The audit log is hash-chained per store and verified on demand and at startup.
+
+**Alternatives:** Mutable documents with change history (rejected: easy to lose truth); database triggers only (rejected: not enough); no hash chain (rejected: tamper evidence is required).
+
+**Consequences:** More documents (reversals). DB roles must deny updates/deletes on immutable collections. Verification cost is small.
+
+**Evidence:** Tamper fixtures; attempted-update tests.
+
+**Reversal cost:** High.
+
+---
+
+## ADR-008: Moving weighted average and FEFO
+
+**Status:** Accepted
+**Date / approver:** 2026-11-09 / TD
+
+**Context:** Cafés need a defensible stock value and expiry control without a full cost-accounting module.
+
+**Decision:** Moving weighted average per item/store, stored in micro-minor. FEFO consumption within a store. Lot and expiry tracking for perishables.
+
+**Alternatives:** FIFO (more precise but heavier); standard cost (requires maintenance); last purchase price (misleading); no lots (rejected: expiry is a food-safety issue).
+
+**Consequences:** Receipts update averages; issues use current average; lot mismatch must block. Counts and waste must be disciplined.
+
+**Evidence:** Worked examples in `05-DOMAIN-RULES.md` §23; reconciliation tests.
+
+**Reversal cost:** Medium.
+
+---
+
+## ADR-009: Print jobs via outbox
+
+**Status:** Accepted
+**Date / approver:** 2026-11-09 / TD
+
+**Context:** A printer failure must never fail a sale. In a future multi-terminal setup, the printer is on the terminal, not the server.
+
+**Decision:** The Store Node creates versioned print jobs in the sale transaction, addressed to a terminal. The terminal renders and prints them, then acknowledges. Retries, failures and reprints are tracked.
+
+**Alternatives:** Print synchronously in the sale path (rejected: fragile); print from the server (rejected: device location); render raw bytes in the domain (rejected: couples domain to devices).
+
+**Consequences:** A print runner in Electron main. A render model and templates. Reprint auditing.
+
+**Evidence:** Fake printer tests; offline printer test.
+
+**Reversal cost:** Medium.
+
+---
+
+## ADR-010: Authentication and authorization
+
+**Status:** Accepted
+**Date / approver:** 2026-11-09 / TD
+
+**Context:** Shared POS machines, multiple roles, sensitive actions, offline operation.
+
+**Decision:** Local users with Argon2id password/PIN hashes. Short-lived JWT access token; refresh token held by Electron main in the OS keychain. RBAC computed once in the application layer and enforced in use cases. Supervisor approval records a second actor.
+
+**Alternatives:** OS accounts only (rejected: no granular roles); cloud identity (rejected: offline); UI-only permissions (rejected: insecure).
+
+**Consequences:** Session lock, PIN unlock, lockout policy, audit of failures. No SSO in v1.
+
+**Evidence:** Role matrix tests; privilege-escalation tests.
+
+**Reversal cost:** Medium.
+
+---
+
+## ADR-011: Locale, currency, tax and time defaults
+
+**Status:** **Proposed** (principal confirmation required)
+**Date / approver:** 2026-11-09 / pending Gate 0
+
+**Context:** The principal is in Egypt; the pilot market is likely Egyptian cafés. The exact tax and currency policy is a business decision.
+
+**Decision (provisional):** EGP, 2 decimals; VAT 14% inclusive by default; timezone `Africa/Cairo`; default locale `ar-EG` with English available; business day boundary 04:00; service charge taxed at the default rate.
+
+**Alternatives:** USD/EUR; tax-exclusive pricing; UTC-only; English-first; different boundary.
+
+**Consequences:** If wrong, configuration changes; currency and tax mode cannot change after the first sale, so the decision must be confirmed before Phase 2.
+
+**Evidence:** Principal confirmation; pilot receipts.
+
+**Reversal cost:** Low before first sale, high after.
+
+---
+
+## ADR-012: Licensing model
+
+**Status:** **Proposed**
+**Date / approver:** 2026-11-09 / pending Gate 8
+
+**Context:** The product is sold per store. Customers may be offline. Piracy must be discouraged without punishing honest users or locking their data.
+
+**Decision (provisional):** Perpetual per-store license with 12 months of updates. Ed25519-signed license file bound to a machine fingerprint. Offline verification with an embedded public key. Grace period, then read-only (data always exportable). Transfer through support with old activation revoked.
+
+**Alternatives:** Online activation only (rejected: offline); dongle (rejected: cost/support); no licensing (rejected: commercial); subscription with hard lock (rejected: data hostage).
+
+**Consequences:** Need a vendor-side license generator and key custody. Fingerprint match policy. Clock-tamper handling. Support workflow.
+
+**Evidence:** License state tests; bundle scan for private keys.
+
+**Reversal cost:** Medium.
+
+---
+
+## ADR-013: Windows-only for v1
+
+**Status:** Accepted
+**Date / approver:** 2026-11-09 / TD (principal may override)
+
+**Context:** Device drivers, installers, PowerShell discovery and café hardware are Windows-centric.
+
+**Decision:** Ship Windows 10/11 x64 only. Keep platform-specific code behind adapters. macOS/Linux require a new ADR and a device strategy.
+
+**Alternatives:** Cross-platform from day one (rejected: triples device/installer work); Linux only (rejected: customer hardware).
+
+**Consequences:** Smaller test matrix. Some libraries are Windows-specific. Future port is possible but not free.
+
+**Evidence:** Installer on clean Windows VM.
+
+**Reversal cost:** Medium.
+
+---
+
+## ADR-014: Multi-terminal LAN deferred
+
+**Status:** **Proposed** (deferred)
+**Date / approver:** 2026-11-09 / decision at Gate 9
+
+**Context:** Real cafés often have more than one terminal. Retrofitting a central service later is expensive if the boundary is wrong.
+
+**Decision:** v1 is single-terminal. The Store Node/client split and print-job routing reserve the boundary. A time-boxed spike at Phase 9 proves LAN auth, TLS, device enrollment, concurrency and failure behavior before any commitment.
+
+**Alternatives:** Build LAN now (rejected: delays first sellable journey, unproven demand); per-terminal local DB + sync (rejected: conflict complexity); no boundary (rejected: retrofit risk).
+
+**Consequences:** Pilot must accept one terminal. If demand appears earlier, escalate and re-plan.
+
+**Evidence:** Phase 9 spike report.
+
+**Reversal cost:** High.
+
+---
+
+## ADR-015: Cloud backup/sync deferred
+
+**Status:** **Proposed** (deferred)
+**Date / approver:** 2026-11-09 / decision at Gate 9
+
+**Context:** Offline-first is mandatory. Cloud adds cost, privacy and failure modes.
+
+**Decision:** v1 uses local encrypted backups with an optional principal-controlled destination (e.g., a network path or removable drive). Cloud sync/backup is a Phase 9 spike with explicit privacy and cost decisions.
+
+**Alternatives:** Cloud-first (rejected: offline); no backup (rejected: unacceptable); third-party backup agent (possible, but must be documented and tested).
+
+**Consequences:** Customer is responsible for off-site copies unless they buy a service. Must be disclosed honestly.
+
+**Evidence:** Restore drill; Phase 9 spike.
+
+**Reversal cost:** Medium.
+
+---
+
+## ADR-016: Signed auto-update
+
+**Status:** **Proposed**
+**Date / approver:** 2026-11-09 / pending Gate 9
+
+**Context:** Updates fix defects and security issues, but an unsigned update channel is a supply-chain risk. Code-signing certificates cost money and require identity verification.
+
+**Decision (provisional):** Use electron-updater with signed releases, staged rollout, and a documented rollback to the previous installer. Until a certificate is purchased, pilots use manual, checksum-verified installers and the risk is disclosed.
+
+**Alternatives:** No auto-update (rejected: support burden); unsigned auto-update (rejected: unacceptable); app store (rejected: desktop/offline).
+
+**Consequences:** Certificate budget and process. Update server or static hosting. Rollback testing.
+
+**Evidence:** Update/rollback test in Phase 9.
+
+**Reversal cost:** Medium.
+
+---
+
+## ADR-017: Payment terminal integration
+
+**Status:** **Proposed**
+**Date / approver:** 2026-11-09 / pending Gate 6
+
+**Context:** Card terminals vary by provider and country. Direct SDK integration is a vendor dependency and a certification burden.
+
+**Decision (provisional):** v1 records card payments through a manual confirmation adapter (cashier enters the terminal result/reference). The payment port is designed for a future provider adapter. Direct integration requires a new ADR with vendor terms, certification and failure handling.
+
+**Alternatives:** Integrate one provider now (rejected: unknown provider, delays); no card support (rejected: cafés need it); generic middleware (cost/vendor).
+
+**Consequences:** Manual entry risk (typos, fraud) mitigated by reference and reconciliation. Customer may demand integration; that is a paid scope change.
+
+**Evidence:** Payment adapter tests; reconciliation of card totals.
+
+**Reversal cost:** Medium.
+
+---
+
+## ADR-018: Reporting projections
+
+**Status:** Accepted
+**Date / approver:** 2026-11-09 / TD
+
+**Context:** Reports over raw collections become slow and inconsistent.
+
+**Decision:** Maintain rebuildable projections for daily sales, product sales, stock valuation, COGS and cash variance. Each has a rebuild command, a watermark, a checksum and a reconciliation test.
+
+**Alternatives:** Query raw collections every time (rejected: slow, inconsistent); materialized views in Mongo (limited); external BI (out of scope).
+
+**Consequences:** Projection code and rebuild tooling. Stale projections must be visible, never silent.
+
+**Evidence:** Rebuild-to-zero tests at every relevant gate.
+
+**Reversal cost:** Low.
+
+---
+
+## ADR-019: MongoDB SSPL redistribution risk
+
+**Status:** **Open — legal review required before commercial distribution**
+**Date / approver:** 2026-11-09 / principal + legal
+
+**Context:** MongoDB Community Server is licensed under the Server Side Public License (SSPL) 1.0. Distributing MongoDB as part of a commercial product, or offering it as a service, may trigger obligations that are incompatible with a closed-source commercial desktop product. This is a legal question, not a technical preference.
+
+**Decision (interim):** Keep MongoDB as the mandated database for development and pilots. Do **not** bundle the MongoDB server binaries in the commercial installer until legal review clears it. Pilots install MongoDB from the official distribution under a documented prerequisite. Record the risk in `08-RISK-REGISTER.md` R-019.
+
+**Alternatives:** (a) Customer installs MongoDB separately — lowest legal exposure, more setup friction; (b) commercial MongoDB license — cost; (c) switch to PostgreSQL — violates the mandate and requires a new ADR; (d) MongoDB Atlas — conflicts with offline-first.
+
+**Consequences:** Installer may need a prerequisite step or a licensed redistribution agreement. Pricing must absorb any license cost. This must be resolved before the first paid sale, not before the pilot.
+
+**Evidence:** Legal opinion; distribution plan.
+
+**Reversal cost:** High.
+
+---
+
+## ADR-020: Testing stack
+
+**Status:** Accepted
+**Date / approver:** 2026-11-09 / TD
+
+**Context:** The domain is money- and stock-heavy; device behavior is hard to test manually.
+
+**Decision:** Vitest for unit/integration, fast-check for properties, Playwright for Electron E2E, `mongodb-memory-server` (replica set) for DB tests, fake device adapters with golden byte fixtures.
+
+**Alternatives:** Jest (workable, but Vitest is faster with Vite); manual QA only (rejected); real devices in CI (impossible).
+
+**Consequences:** Test infrastructure in Phase 1. Flaky tests are quarantined and fixed, never ignored.
+
+**Evidence:** CI pipeline; coverage report.
+
+**Reversal cost:** Low.
+
+---
+
+## ADR-021: Hardware discovery and machine fingerprint (principal's universal code)
+
+**Status:** Accepted
+**Date / approver:** 2026-11-09 / TD (principal may review)
+
+**Context:** The principal supplied `UniversalHardware.js` (Arabic instructions, CommonJS, ~850 lines). It enumerates USB, serial/COM, printers and Windows PnP devices, classifies devices by keywords, collects MAC addresses and hardware serials, computes a SHA-256 fingerprint, and polls every 2.5 seconds for device changes. It explicitly notes that the fingerprint is not complete license protection.
+
+**Decision:** **Do not import, execute, copy or paste the supplied file.** Reimplement the needed behavior narrowly behind a `HardwareDiscoveryPort` in the Electron main process:
+
+- on-demand scan with per-source timeouts, caching and partial results;
+- stable device keys (PnP instance ID / COM + PnP ID / printer name / USB VID:PID:serial), never array indices;
+- classification as a **hint only**, never functional authority;
+- explicit user binding of device roles (receipt printer, kitchen printer, scale, scanner);
+- machine fingerprint from multiple identifiers using HMAC domain separation, storing only hashed components;
+- raw serials and MACs never logged, never sent to the renderer, never persisted;
+- fixed, non-interpolated PowerShell scripts (no `Invoke-Expression`, no downloaded scripts);
+- no continuous polling in production; watching only on the device-setup screen with backoff;
+- tests with sanitized fixtures and fake runners.
+
+**Alternatives:** (a) Adopt as-is — rejected: continuous 2.5 s polling, `-ExecutionPolicy Bypass`, unstable index IDs, silent error swallowing, keyword classification as authority, plain SHA-256 of raw identifiers, no validation/tests; (b) buy a device-management SDK — rejected: cost, vendor lock, overkill; (c) no discovery — rejected: setup friction and support cost.
+
+**Consequences:** More work in Slice 6.4. A safer, testable, privacy-preserving implementation. The license still requires a signed license file; the fingerprint is an input, not protection.
+
+**Evidence:** Slice 6.4 report with fixtures, fingerprint match tests, redaction tests and no-polling test.
+
+**Reversal cost:** Medium.
+
+---
+
+## ADR-022: ESC/POS transport strategy
+
+**Status:** **Proposed**
+**Date / approver:** 2026-11-09 / spike in Slice 6.1
+
+**Context:** Printers reach the PC by network (TCP 9100), USB (usually through a Windows printer queue), serial/COM, or Bluetooth. Libraries vary in maintenance and native-module risk.
+
+**Decision (provisional):** Implement an internal ESC/POS encoder with golden byte tests. Transports in priority order: network TCP 9100 (primary), Windows spooler RAW (secondary, via a vetted library or a small helper), serial COM (optional). Avoid native modules where possible. A spike in Slice 6.1 must prove the chosen spooler path on a clean Windows VM before commitment.
+
+**Alternatives:** A third-party ESC/POS library (possible, but must pass license/maintenance review); vendor SDKs (too many); PDF-only printing (rejected: thermal receipts need ESC/POS).
+
+**Consequences:** Encoder work and device testing. Arabic code page/Unicode handling must be proven with real printers.
+
+**Evidence:** Golden fixtures; test print on at least two printer models.
+
+**Reversal cost:** Medium.
+
+---
+
+## ADR-023: E-invoicing deferred
+
+**Status:** **Proposed** (deferred)
+**Date / approver:** 2026-11-09 / principal + legal
+
+**Context:** Egypt's e-invoicing regime may apply to some customers. Direct submission requires certification, credentials and connectivity.
+
+**Decision (provisional):** v1 does not submit invoices to any tax authority. It reserves the legal fields (tax registration, invoice UUID, QR, totals) and produces a compliant-looking A4 invoice. Direct integration is a separate project with legal and vendor requirements.
+
+**Alternatives:** Integrate now (rejected: unknown requirement, delays); ignore fields (rejected: rework).
+
+**Consequences:** Customers with a legal obligation need a separate solution. Must be disclosed in the sales conversation.
+
+**Evidence:** Legal confirmation; invoice template review.
+
+**Reversal cost:** Medium.
+
+---
+
+## 2. Provisional defaults (reversible, isolated, dated)
+
+A default is not a signed requirement. Each is isolated in configuration and confirmed by a named gate.
+
+| ID | Default | Why reversible | Isolated in | Confirm with | Customer-visible | Cost if wrong | Confirm by |
+|---|---|---|---|---|---|---|---|
+| D-001 | Single terminal per store in v1 | Boundary reserved; LAN is a transport change | `settings.topology` | Principal | Setup guide | Medium (re-plan Phase 9) | Gate 1 |
+| D-002 | EGP, 2 decimals | Config before first sale | `settings.currency` | Principal | Receipts, UI | Low before sale, high after | Gate 0 |
+| D-003 | VAT 14%, tax-inclusive | Config before first sale; rates versioned | `settings.tax` | Principal/accountant | Receipts, tax report | Low before sale, high after | Gate 0 |
+| D-004 | Timezone `Africa/Cairo` | Config | `settings.timezone` | Principal | Timestamps, reports | Low | Gate 0 |
+| D-005 | Default locale `ar-EG`, English available | Per-user setting | `settings.locale` | Principal | UI language | Low | Gate 0 |
+| D-006 | Business day boundary 04:00 | Config before first sale | `settings.businessDay` | Principal | Reports, Z | Medium after data | Gate 2 |
+| D-007 | Manual card terminal | Adapter boundary | `payments.manual` | Principal | Payment screen | Medium | Gate 6 |
+| D-008 | E-invoicing out of scope | Fields reserved | `settings.compliance` | Principal/legal | Sales conversation | Medium | Gate 0 |
+| D-009 | Perpetual license + 12 months updates | License generator configurable | `licenses` | Principal | Sales terms | Medium | Gate 8 |
+| D-010 | Local encrypted backup only | Destination configurable | `settings.backup` | Principal | Support guide | Medium | Gate 8 |
+| D-011 | Receipt printer baseline: generic ESC/POS 80 mm and 58 mm; Epson TM-T20III as reference | Adapter/profile | `device_bindings` | Principal/pilot | Setup guide | Low | Gate 6 |
+| D-012 | Inventory deducted on payment | Config; on-send is alternative | `settings.inventory.postingPoint` | Principal | Stock reports | Medium | Gate 3 |
+| D-013 | Negative stock blocked with supervisor override | Config + permission | `settings.inventory.allowNegative` | Principal | POS behavior | Low | Gate 3 |
+| D-014 | Moving weighted average valuation | Alternative FIFO needs migration | `settings.inventory.valuation` | Principal/accountant | Valuation report | Medium | Gate 3 |
+| D-015 | Customer PII retained 2 years after last activity; financial records 7 years | Policy config + anonymization job | `settings.retention` | Principal/legal | Privacy notice | Medium | Gate 8 |
+| D-016 | Fingerprint match policy: exact; 2-of-3 components; disk-only change allowed with audit; 0 matches → read-only | Policy in license verifier | `licensing.matchPolicy` | Principal | Activation/support | Medium | Gate 9 |
+| D-017 | Service charge taxed at default rate | Config | `settings.tax.service` | Principal/accountant | Receipts | Low | Gate 5 |
+| D-018 | Pilot: 1–2 cafés, 2 weeks | Plan | `06-DELIVERY-PLAN.md` | Principal | Contract | High if unavailable | Gate 9 |
+| D-019 | Receipt `RCP-{terminal}-{YYYYMMDD}-{seq:04}`; invoice `INV-{YYYY}-{seq:06}` | Config | `settings.numbering` | Principal/accountant | Receipts/invoices | Low | Gate 5 |
+| D-020 | Hardware discovery: on-demand scan, 5-minute cache, no production polling | Config/UI | `device_bindings` | TD | Setup screen | Low | Gate 6 |
+
+---
+
+## 3. Decision rules
+
+1. A decision that changes scope, money, compliance or a one-way door needs the principal.
+2. A decision that changes architecture, dependency, data model or security needs an ADR and TD approval.
+3. A proposed ADR authorizes a spike, not production code.
+4. A provisional default is isolated, dated and confirmed. If it is expensive to reverse, stop and escalate.
+5. A decision that exists only in chat does not exist.

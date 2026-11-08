@@ -1,0 +1,137 @@
+# Cafe ERP — Technical Direction & Delivery Repository
+
+**Status:** Phase 0 — Direction complete (documents only, no application code)
+**Product owner / principal:** Mahmoud Talaat ([@Talaat-hub](https://github.com/Talaat-hub))
+**Technical Director:** AI TD session (author of this repository)
+**Builder:** AI developer agent (separate session)
+**Repository:** private
+
+> This repository is the single source of truth for **what** we build, **why**, in what **order**, and **how it will be proven**.
+> Code does not start until Gate 0 is signed by the principal.
+
+---
+
+## 1. What this product is
+
+**Cafe ERP** is an offline-first desktop system for cafés, coffee shops, bakeries and small restaurants.
+
+It covers:
+
+- point of sale (dine-in, takeaway, delivery, tables, modifiers, split payments);
+- menu, variants, modifiers and recipes;
+- inventory across multiple stores (dry, chiller, freezer, bar, front), with lots, expiry and FEFO;
+- purchasing, goods receipt, supplier invoices and payables;
+- cash shifts, drawer counts and Z-reports;
+- double-entry finance postings, tax and period close;
+- reporting, exports and audit;
+- ESC/POS receipt and kitchen printing, A4 invoice printing, cash drawer, scanner and scale.
+
+**Stack:** Electron + TypeScript + React (desktop), Node/Fastify (store service), MongoDB (single-node replica set), Windows 10/11 x64.
+**Commercial model (provisional):** sold per store as a licensed desktop product.
+
+---
+
+## 2. Current state
+
+| Item | State |
+|---|---|
+| Phase 0 documents | Complete in this commit |
+| Application code | None. Slice 1.1 is the first authorized build step |
+| CI | Not created yet (Slice 1.1) |
+| Gate 0 | **Awaiting principal sign-off** — see `docs/16-GATE-0-REPORT.md` |
+| Pending external input | "Universal integration code" from the principal — see `docs/10-INTEGRATIONS-AND-DEVICES.md` §10 |
+
+---
+
+## 3. Document map
+
+| # | Document | Purpose | Read at |
+|---|---|---|---|
+| 00 | [docs/00-INDEX.md](docs/00-INDEX.md) | Reading order, authority, conflict rule, document lifecycle | Always |
+| 01 | [docs/01-CHARTER.md](docs/01-CHARTER.md) | Why, for whom, success, non-goals, profile | Gate 0 |
+| 02 | [docs/02-REQUIREMENTS.md](docs/02-REQUIREMENTS.md) | Contracted behavior with IDs and acceptance | Every slice |
+| 03 | [docs/03-ARCHITECTURE.md](docs/03-ARCHITECTURE.md) | Processes, boundaries, module map, deployment, failure modes | Phase 1, architecture changes |
+| 04 | [docs/04-DATA-MODEL.md](docs/04-DATA-MODEL.md) | Collections, keys, invariants, indexes, migrations, retention | Every data slice |
+| 05 | [docs/05-DOMAIN-RULES.md](docs/05-DOMAIN-RULES.md) | Money, tax, inventory math, numbering, reversals, periods | Every money/inventory slice |
+| 06 | [docs/06-DELIVERY-PLAN.md](docs/06-DELIVERY-PLAN.md) | Phases, gates, slice backlog, estimates, evidence | Every gate |
+| 07 | [docs/07-DECISIONS.md](docs/07-DECISIONS.md) | ADR log: decisions, alternatives, reversal cost | Every gate |
+| 08 | [docs/08-RISK-REGISTER.md](docs/08-RISK-REGISTER.md) | Risks with triggers, owners and resolve-by dates | Every gate |
+| 09 | [docs/09-DEVELOPER-PLAYBOOK.md](docs/09-DEVELOPER-PLAYBOOK.md) | **How the builder must work**: workflow, DoD, stop rules, evidence | Before any code |
+| 10 | [docs/10-INTEGRATIONS-AND-DEVICES.md](docs/10-INTEGRATIONS-AND-DEVICES.md) | Printer, invoice, drawer, scanner, scale, payment, universal code | Phase 6 |
+| 11 | [docs/11-SECURITY-AND-OPERATIONS.md](docs/11-SECURITY-AND-OPERATIONS.md) | Threat model, hardening, backup/restore, install/upgrade, licensing | Phase 1 and every gate |
+| 12 | [docs/12-UI-UX-GUIDELINES.md](docs/12-UI-UX-GUIDELINES.md) | POS speed, states, RTL/Arabic, accessibility, screen inventory | Every UI slice |
+| 13 | [docs/13-TEST-STRATEGY.md](docs/13-TEST-STRATEGY.md) | Test pyramid, invariants, fakes, CI, performance | Every slice |
+| 14 | [docs/14-GLOSSARY.md](docs/14-GLOSSARY.md) | Shared vocabulary | Always |
+| 15 | [docs/15-PROGRESS.md](docs/15-PROGRESS.md) | Where work stands, exact commit, next actions | Every session start |
+| 16 | [docs/16-GATE-0-REPORT.md](docs/16-GATE-0-REPORT.md) | Phase 0 gate report and sign-off checklist | Gate 0 |
+| — | [handoff/DEVELOPER-START-MESSAGE.md](handoff/DEVELOPER-START-MESSAGE.md) | Exact message to forward to the builder agent | Handoff |
+| — | [docs/templates/](docs/templates/) | Slice brief, report, ADR, blocker, handoff, change request | Every slice |
+
+---
+
+## 4. Authority order
+
+When documents disagree, the higher item governs **until the conflict is formally resolved**:
+
+1. `01-CHARTER.md`
+2. `02-REQUIREMENTS.md`
+3. Accepted ADRs in `07-DECISIONS.md`
+4. `03-ARCHITECTURE.md`
+5. `04-DATA-MODEL.md`
+6. `05-DOMAIN-RULES.md`
+7. `06-DELIVERY-PLAN.md`
+8. Everything else
+
+**Do not resolve a conflict by reading order.** Stop, raise a numbered conflict (`C-###`), name the governing reference, set a deadline. See `docs/00-INDEX.md` §5.
+
+---
+
+## 5. Start here
+
+| You are | Do this |
+|---|---|
+| **Principal** | Read `docs/16-GATE-0-REPORT.md`. Sign, correct, or reject. |
+| **Builder agent** | Read `handoff/DEVELOPER-START-MESSAGE.md`, then `docs/09-DEVELOPER-PLAYBOOK.md`. Start only Slice 1.1. |
+| **Reviewer** | Read `docs/00-INDEX.md`, `docs/09-DEVELOPER-PLAYBOOK.md`, `docs/13-TEST-STRATEGY.md`, then the slice report and diff. |
+| **Future TD session** | Read `docs/15-PROGRESS.md` first, verify the tree matches it, then continue. |
+
+---
+
+## 6. Conventions
+
+| Kind | Format | Example |
+|---|---|---|
+| Requirement | `AREA-NNN` | `POS-008` |
+| Decision | `ADR-NNN` | `ADR-004` |
+| Risk | `R-NNN` | `R-001` |
+| Conflict | `C-NNN` | `C-001` |
+| Slice | `<phase>.<n>` | `2.3` |
+| Money | integer minor units, suffix `Minor` | `grandTotalMinor` |
+| Quantity | integer thousandths, suffix `Milli` | `qtyMilli` |
+| Rate | integer basis points, suffix `Bp` | `taxRateBp` = 1400 for 14% |
+| Unit cost | integer micro-minor per base unit, suffix `Micro` | `avgCostMicro` |
+| IDs | ULID strings | `01J...` |
+| Dates | ISO-8601; timestamps stored UTC | `2026-11-09T14:03:00.000Z` |
+| Business date | `YYYY-MM-DD` in store timezone | `2026-11-09` |
+
+---
+
+## 7. Ground rules (short version)
+
+1. One slice at a time, one gate at a time, written acceptance.
+2. No scope change without a written change request.
+3. No new dependency, database, framework, auth, crypto, paid service or hosting model without an ADR.
+4. "Done" means a repeatable command or a green CI run on the **exact commit** being accepted.
+5. Money never uses floating point. History is append-only. Corrections are reversals.
+6. The renderer never touches MongoDB or the filesystem directly.
+7. Device and file input is untrusted; validate it, adapt it, fake it in tests.
+8. Cut scope, not quality.
+9. When in doubt: stop, cite the document, state options, ask.
+
+Full rules: `docs/09-DEVELOPER-PLAYBOOK.md`.
+
+---
+
+## 8. License
+
+Proprietary and confidential. All rights reserved. See [LICENSE](LICENSE).
