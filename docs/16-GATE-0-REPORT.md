@@ -37,6 +37,7 @@ Silence is rejection. A verbal "looks good" is not a sign-off.
 | Progress record | `15-PROGRESS.md` | Complete |
 | Developer handoff message | `../handoff/DEVELOPER-START-MESSAGE.md` | Complete |
 | Templates | `templates/` | Complete |
+| AI development governance | `17-AI-DEVELOPMENT-GOVERNANCE.md`, `../CLAUDE.md`, `.claude/agents/`, `.claude/skills/` | Complete (configuration only) |
 
 ---
 
@@ -52,6 +53,8 @@ Silence is rejection. A verbal "looks good" is not a sign-off.
 - Custom report builder.
 
 Each requires a change request and an ADR.
+
+**Governance note:** the AI development governance layer (`docs/17`, `CLAUDE.md`, `.claude/`) is configuration and procedure. It does not change the five decisions in §5, does not sign Gate 0, and does not authorize application code.
 
 ---
 

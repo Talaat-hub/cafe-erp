@@ -35,6 +35,7 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 | ADR-021 | Hardware discovery and fingerprint: reimplement narrowly, do not adopt supplied code | Accepted | Medium |
 | ADR-022 | ESC/POS transport: network first, spooler second, spike required | **Proposed** | Medium |
 | ADR-023 | E-invoicing deferred; fields reserved | **Proposed** | Medium |
+| ADR-024 | AI development governance: Principal → TD → Lead Developer → advisory subagents → skills | Accepted | Low |
 
 ---
 
@@ -482,6 +483,25 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 **Evidence:** Legal confirmation; invoice template review.
 
 **Reversal cost:** Medium.
+
+---
+
+## ADR-024: AI development governance and agent hierarchy
+
+**Status:** Accepted
+**Date / approver:** 2026-11-09 / TD; principal notified
+
+**Context:** The principal proposed a formal hierarchy (Principal → TD → Lead Developer Agent → specialized subagents → skills) and a standard task/report protocol, so that AI-assisted development stays aligned with the architecture and the gate model. The project currently has one builder agent. Unmanaged multi-agent use risks scope drift, duplicated authority, and changes that bypass review.
+
+**Decision:** Adopt the hierarchy, roster, activation policy, and task/report protocol in `17-AI-DEVELOPMENT-GOVERNANCE.md`. One **Lead Developer** is the single implementation coordinator. Six **advisory** subagents (UI/UX, Backend, MongoDB, QA, Desktop Platform, Security Reviewer) are activated progressively, at most two concurrently. Ten **skills** provide procedure only and carry no authority. Gate review remains a fresh session or a human. The official MongoDB driver is mandatory; no Mongoose or ORM. Configuration lives in `CLAUDE.md` and `.claude/`.
+
+**Alternatives:** (a) Single agent with no subagents — rejected: less depth for security, database and QA concerns; (b) run all six agents on every task — rejected: coordination overhead and agent theater; (c) adopt an external agent framework — rejected: unverified dependency, unnecessary; (d) let the Lead self-approve gates — rejected: violates independence.
+
+**Consequences:** More configuration to maintain; subagent output must be integrated and verified by the Lead; progressive activation avoids overbuilding. The gate and slice model is unchanged. Autonomy is bounded to an authorized slice. No application code is authorized by this ADR.
+
+**Evidence:** `17-AI-DEVELOPMENT-GOVERNANCE.md`; `CLAUDE.md`; `.claude/agents/`; `.claude/skills/`. First exercised in Slice 1.1 after Gate 0 sign-off.
+
+**Reversal cost:** Low — documentation and configuration only; no runtime code.
 
 ---
 

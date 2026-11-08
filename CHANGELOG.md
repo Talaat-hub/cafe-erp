@@ -7,7 +7,18 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 ## [Unreleased]
 
 ### Added
-- Nothing yet. Application code begins with Slice 1.1 after Gate 0 sign-off.
+- `docs/17-AI-DEVELOPMENT-GOVERNANCE.md` — authority hierarchy, agent roster, skill roster, activation policy, TD↔Developer protocol, conflict resolutions.
+- `CLAUDE.md` — Lead Developer operating contract.
+- `.claude/agents/` — six advisory subagents: UI/UX, Backend, MongoDB, QA, Desktop Platform, Security Reviewer.
+- `.claude/skills/` — ten project skills: electron, react-typescript, mongodb-driver, backend-api, pos-system, desktop-ui-ux, automated-testing, secure-application, desktop-packaging, git-workflow.
+- ADR-024 — AI development governance and agent hierarchy.
+
+### Changed
+- `mongodb-mongoose-development` rejected in favor of `mongodb-driver-development` (official driver only, per ADR-002).
+- Security Reviewer is advisory; gate review remains a fresh session or human.
+- Progressive agent activation: no standing multi-agent system before application functionality exists.
+
+Application code still begins with Slice 1.1 after Gate 0 sign-off.
 
 ## [0.1.0] — 2026-11-09 — Phase 0: Direction
 

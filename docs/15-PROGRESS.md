@@ -1,6 +1,6 @@
 # 15 — Progress Record
 
-**Status:** Phase 0 complete, awaiting Gate 0 sign-off
+**Status:** Phase 0 complete; Phase 0.3 AI governance complete; awaiting Gate 0 sign-off
 **Owner:** Technical Director
 **Last updated:** 2026-11-09
 
@@ -12,7 +12,7 @@
 
 | Item | Value |
 |---|---|
-| Phase | 0 — Direction |
+| Phase | 0 — Direction; 0.3 AI governance complete |
 | Branch | `main` |
 | Head commit | See `git log -1 --oneline` (Phase 0 commit) |
 | CI | Not created yet (Slice 1.1) |
@@ -37,6 +37,7 @@
 - Templates.
 - Developer handoff message.
 - Gate 0 report.
+- AI development governance (`docs/17`, `CLAUDE.md`, six advisory subagents, ten skills) — ADR-024. Configuration only; no application code.
 
 ---
 
@@ -60,7 +61,7 @@
 ## 4. Next three actions
 
 1. **Principal:** review `16-GATE-0-REPORT.md` and answer the five decisions (or accept the defaults). Sign Gate 0.
-2. **Builder:** read `handoff/DEVELOPER-START-MESSAGE.md` and `09-DEVELOPER-PLAYBOOK.md`; start **Slice 1.1 only** on branch `slice/1.1-repo-toolchain-ci`.
+2. **Builder:** read `CLAUDE.md`, `handoff/DEVELOPER-START-MESSAGE.md`, `09-DEVELOPER-PLAYBOOK.md` and `17-AI-DEVELOPMENT-GOVERNANCE.md`; start **Slice 1.1 only** on branch `slice/1.1-repo-toolchain-ci`.
 3. **TD:** review the Slice 1.1 report, verify CI on the exact commit, and issue the Slice 1.2 brief if Gate 1 scope is on track.
 
 ---
@@ -116,3 +117,4 @@
 | Date | Session | Result |
 |---|---|---|
 | 2026-11-09 | TD Phase 0 | Project pack created; universal code classified; Gate 0 pending |
+| 2026-11-09 | TD Phase 0.3 | AI governance adopted (ADR-024): authority hierarchy, six advisory subagents, ten skills, `CLAUDE.md`; no application code |

@@ -31,16 +31,18 @@ The document set is a **tool**, not a deliverable. A document that is not read a
 
 ### 2.2 Builder (AI developer agent)
 
-1. `../handoff/DEVELOPER-START-MESSAGE.md`
-2. `09-DEVELOPER-PLAYBOOK.md` — **mandatory before any code**
-3. `15-PROGRESS.md` — current state and next action
-4. `01-CHARTER.md`
-5. `02-REQUIREMENTS.md` — the slice's requirement IDs
-6. `03-ARCHITECTURE.md` — boundaries and stack
-7. `04-DATA-MODEL.md` and `05-DOMAIN-RULES.md` — if the slice touches data or money
-8. `13-TEST-STRATEGY.md` — evidence expected
-9. `10-INTEGRATIONS-AND-DEVICES.md` — if the slice touches devices or printing
-10. `11-SECURITY-AND-OPERATIONS.md` — if the slice touches auth, files, backups, licensing
+1. `../CLAUDE.md` — the Lead Developer contract
+2. `../handoff/DEVELOPER-START-MESSAGE.md`
+3. `09-DEVELOPER-PLAYBOOK.md` — **mandatory before any code**
+4. `17-AI-DEVELOPMENT-GOVERNANCE.md` — agents, skills, task protocol
+5. `15-PROGRESS.md` — current state and next action
+6. `01-CHARTER.md`
+7. `02-REQUIREMENTS.md` — the slice's requirement IDs
+8. `03-ARCHITECTURE.md` — boundaries and stack
+9. `04-DATA-MODEL.md` and `05-DOMAIN-RULES.md` — if the slice touches data or money
+10. `13-TEST-STRATEGY.md` — evidence expected
+11. `10-INTEGRATIONS-AND-DEVICES.md` — if the slice touches devices or printing
+12. `11-SECURITY-AND-OPERATIONS.md` — if the slice touches auth, files, backups, licensing
 
 ### 2.3 Reviewer (fresh session or human)
 
@@ -74,6 +76,7 @@ The document set is a **tool**, not a deliverable. A document that is not read a
 | `14-GLOSSARY.md` | Shared vocabulary | TD | Always |
 | `15-PROGRESS.md` | Where work stands and what is next | Builder + TD | Every session |
 | `16-GATE-0-REPORT.md` | Phase 0 deliverables and sign-off | TD | 0 |
+| `17-AI-DEVELOPMENT-GOVERNANCE.md` | Authority hierarchy, agents, skills, task protocol | TD | 0, 1 |
 
 ---
 

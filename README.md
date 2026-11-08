@@ -37,6 +37,7 @@ It covers:
 |---|---|
 | Phase 0 documents | Complete in this commit |
 | Application code | None. Slice 1.1 is the first authorized build step |
+| AI development governance | `CLAUDE.md`, `.claude/agents/`, `.claude/skills/`, `docs/17` — configuration only, no application code |
 | CI | Not created yet (Slice 1.1) |
 | Gate 0 | **Awaiting principal sign-off** — see `docs/16-GATE-0-REPORT.md` |
 | Pending external input | "Universal integration code" from the principal — see `docs/10-INTEGRATIONS-AND-DEVICES.md` §10 |
@@ -64,6 +65,7 @@ It covers:
 | 14 | [docs/14-GLOSSARY.md](docs/14-GLOSSARY.md) | Shared vocabulary | Always |
 | 15 | [docs/15-PROGRESS.md](docs/15-PROGRESS.md) | Where work stands, exact commit, next actions | Every session start |
 | 16 | [docs/16-GATE-0-REPORT.md](docs/16-GATE-0-REPORT.md) | Phase 0 gate report and sign-off checklist | Gate 0 |
+| 17 | [docs/17-AI-DEVELOPMENT-GOVERNANCE.md](docs/17-AI-DEVELOPMENT-GOVERNANCE.md) | Authority hierarchy, agents, skills, TD↔Developer protocol | Gate 0, every session |
 | — | [handoff/DEVELOPER-START-MESSAGE.md](handoff/DEVELOPER-START-MESSAGE.md) | Exact message to forward to the builder agent | Handoff |
 | — | [docs/templates/](docs/templates/) | Slice brief, report, ADR, blocker, handoff, change request | Every slice |
 
@@ -91,7 +93,7 @@ When documents disagree, the higher item governs **until the conflict is formall
 | You are | Do this |
 |---|---|
 | **Principal** | Read `docs/16-GATE-0-REPORT.md`. Sign, correct, or reject. |
-| **Builder agent** | Read `handoff/DEVELOPER-START-MESSAGE.md`, then `docs/09-DEVELOPER-PLAYBOOK.md`. Start only Slice 1.1. |
+| **Builder agent** | Read `CLAUDE.md`, `handoff/DEVELOPER-START-MESSAGE.md`, `docs/09-DEVELOPER-PLAYBOOK.md`, then `docs/17-AI-DEVELOPMENT-GOVERNANCE.md`. Start only Slice 1.1. |
 | **Reviewer** | Read `docs/00-INDEX.md`, `docs/09-DEVELOPER-PLAYBOOK.md`, `docs/13-TEST-STRATEGY.md`, then the slice report and diff. |
 | **Future TD session** | Read `docs/15-PROGRESS.md` first, verify the tree matches it, then continue. |
 
