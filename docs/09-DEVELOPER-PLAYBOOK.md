@@ -1,6 +1,6 @@
 # 09 — Developer Playbook
 
-**Status:** Approved for Gate 0 review
+**Status:** Approved; Gate 0 signed 2026-11-09
 **Owner:** Technical Director
 **Audience:** the AI developer agent (the builder)
 **Last review:** 2026-11-09

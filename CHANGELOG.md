@@ -12,13 +12,18 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 - `.claude/agents/` — six advisory subagents: UI/UX, Backend, MongoDB, QA, Desktop Platform, Security Reviewer.
 - `.claude/skills/` — ten project skills: electron, react-typescript, mongodb-driver, backend-api, pos-system, desktop-ui-ux, automated-testing, secure-application, desktop-packaging, git-workflow.
 - ADR-024 — AI development governance and agent hierarchy.
+- R-028 — 30-day lease renewal lockout risk.
 
 ### Changed
 - `mongodb-mongoose-development` rejected in favor of `mongodb-driver-development` (official driver only, per ADR-002).
 - Security Reviewer is advisory; gate review remains a fresh session or human.
 - Progressive agent activation: no standing multi-agent system before application functionality exists.
+- **Gate 0 approved 2026-11-09:** 5.1=A (EGP, 14% VAT inclusive), 5.2=A (single terminal), 5.3=A (manual card), 5.4=C (e-invoicing deferred to accountant before Gate 9), 5.5=C custom (30-day renewable lease).
+- ADR-012 replaced the provisional perpetual license with the Principal's 30-day renewable lease, principal-issued signed unlock, and hashed hardware binding. Expiry is read-only, never a data lock.
+- `01-CHARTER`, `06-DELIVERY-PLAN`, `07-DECISIONS`, `08-RISK-REGISTER`, `11-SECURITY`, `15-PROGRESS`, `16-GATE-0-REPORT`, `README` and the developer handoff updated for the Gate 0 decisions.
+- Phase 1 authorized for **Slice 1.1 only**. No business features until Gate 1.
 
-Application code still begins with Slice 1.1 after Gate 0 sign-off.
+Application code begins with Slice 1.1.
 
 ## [0.1.0] — 2026-11-09 — Phase 0: Direction
 

@@ -1,6 +1,6 @@
 # 03 — Architecture
 
-**Status:** Approved for Gate 0 review
+**Status:** Approved; Gate 0 signed 2026-11-09
 **Owner:** Technical Director
 **Last review:** 2026-11-09
 **Profiles:** Offline desktop tool + Financial/records + Licensed commercial app

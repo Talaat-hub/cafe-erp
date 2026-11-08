@@ -1,6 +1,6 @@
 # 00 — Document Index, Authority, and Conflict Rules
 
-**Status:** Approved for Gate 0 review
+**Status:** Approved; Gate 0 signed 2026-11-09
 **Owner:** Technical Director
 **Last review:** 2026-11-09
 
@@ -23,7 +23,7 @@ The document set is a **tool**, not a deliverable. A document that is not read a
 
 ### 2.1 Principal (product owner)
 
-1. `16-GATE-0-REPORT.md` — what is being asked of you now
+1. `16-GATE-0-REPORT.md` — the Gate 0 decision and sign-off record
 2. `01-CHARTER.md` — scope, success, non-goals
 3. `07-DECISIONS.md` — decisions and open defaults
 4. `08-RISK-REGISTER.md` — what can hurt the plan

@@ -4,7 +4,7 @@
 **Date:** 2026-11-09
 **Prepared by:** Technical Director
 **Decision owner:** Mahmoud Talaat (principal)
-**Status:** **Awaiting sign-off**
+**Status:** **Approved** — signed by the Principal on 2026-11-09
 
 ---
 
@@ -26,8 +26,8 @@ Silence is rejection. A verbal "looks good" is not a sign-off.
 | Data model (collections, invariants, migrations, retention) | `04-DATA-MODEL.md` | Complete |
 | Domain rules (money, tax, inventory, numbering, reversals) | `05-DOMAIN-RULES.md` | Complete |
 | Delivery plan (phases, slices, gates, first three briefs) | `06-DELIVERY-PLAN.md` | Complete |
-| Decision log (23 ADRs, 20 defaults) | `07-DECISIONS.md` | Complete |
-| Risk register (27 risks) | `08-RISK-REGISTER.md` | Complete |
+| Decision log (24 ADRs, 20 defaults) | `07-DECISIONS.md` | Complete |
+| Risk register (28 risks) | `08-RISK-REGISTER.md` | Complete |
 | Developer playbook | `09-DEVELOPER-PLAYBOOK.md` | Complete |
 | Integrations and devices (incl. universal code classification) | `10-INTEGRATIONS-AND-DEVICES.md` | Complete |
 | Security and operations | `11-SECURITY-AND-OPERATIONS.md` | Complete |
@@ -54,7 +54,7 @@ Silence is rejection. A verbal "looks good" is not a sign-off.
 
 Each requires a change request and an ADR.
 
-**Governance note:** the AI development governance layer (`docs/17`, `CLAUDE.md`, `.claude/`) is configuration and procedure. It does not change the five decisions in §5, does not sign Gate 0, and does not authorize application code.
+**Governance note:** the AI development governance layer (`docs/17`, `CLAUDE.md`, `.claude/`) is configuration and procedure. It did not sign Gate 0, does not change the five decisions in §5, and does not itself authorize application code.
 
 ---
 
@@ -73,9 +73,19 @@ These are technical decisions within the TD's authority; the principal may chall
 
 ---
 
-## 5. Decisions needed from the principal
+## 5. Decisions from the principal (answered 2026-11-09)
 
-Please answer **A/B/C** for each. If you accept the recommendation, reply "1A, 2A, 3A, 4A, 5A" (or just "accept the defaults").
+The questions below were answered on 2026-11-09; the answers recorded above are binding. The original options are kept for the record.
+
+**Recorded answers — 2026-11-09 (binding):**
+
+| # | Decision | Answer | Effect |
+|---|---|---|---|
+| 5.1 | Currency and tax | **A** | EGP, 2 decimals, VAT 14%, tax-inclusive, `Africa/Cairo`, `ar-EG`. |
+| 5.2 | Terminals | **A** | One terminal per store in v1; multi-terminal deferred. |
+| 5.3 | Card payments | **A** | Manual card confirmation in v1; direct integration deferred. |
+| 5.4 | E-invoicing | **C** | Deferred. Legal fields reserved; no submission. Accountant must confirm before Gate 9. |
+| 5.5 | Licensing | **C (custom)** | 30-day renewable lease, principal-issued signed unlock, hardware-bound. Recorded in ADR-012. |
 
 ### 5.1 Currency and tax
 
@@ -113,6 +123,8 @@ Please answer **A/B/C** for each. If you accept the recommendation, reply "1A, 2
 - **B:** No, submission is legally required for the pilot. Provide the authority/provider and requirements; this becomes a separate project.
 - **C:** Undecided; confirm with an accountant before Gate 9.
 
+**Recorded: C.** E-invoicing submission is out of v1 scope. Invoice fields remain reserved and the A4 invoice remains compliant-looking. The Principal must confirm the legal position with an accountant before Gate 9. This does not block Slice 1.1.
+
 ### 5.5 Licensing model
 
 **Question:** Is **perpetual per-store license + 12 months of updates/support**, with offline activation, grace and read-only expiry, acceptable as the provisional model?
@@ -120,6 +132,21 @@ Please answer **A/B/C** for each. If you accept the recommendation, reply "1A, 2
 - **A (recommended):** Yes, provisional.
 - **B:** Subscription (specify term and lock behavior).
 - **C:** Different model (specify).
+
+**Recorded: C (custom).** The Principal specified:
+
+- a **30-day lease** that opens and renews manually;
+- if payment is not received, the application **locks automatically** until the Principal issues an unlock;
+- the Principal unlocks from the vendor side;
+- the device is bound using its **MAC address** to prevent copying and fraud.
+
+**TD implementation constraints (binding):** the business intent is accepted; the mechanism is constrained by `11-SECURITY-AND-OPERATIONS.md` §9–§10:
+
+- the lease is enforced offline from an Ed25519-signed license with an expiry date; renewal is a new signed license the Principal generates and the customer applies — no mandatory internet connection and no telemetry;
+- the device binding uses a salted hash of hardware components **including the MAC**; the raw MAC is never stored, logged, or transmitted. MAC alone is not a reliable key (spoofable, changes with adapters, VMs, Windows randomization), so the match policy in D-016 applies;
+- expiry locks **new transactions** and puts the app in read-only mode; data remains readable, exportable and backup-able. Data is never held hostage;
+- clock rollback is detected and treated as expiry;
+- a full remote kill switch and online activation are deferred; they conflict with the offline-first requirement in v1.
 
 **Why it matters:** It determines the license generator, activation UX, support workflow and sales terms.
 
@@ -139,7 +166,7 @@ Please answer **A/B/C** for each. If you accept the recommendation, reply "1A, 2
 
 ---
 
-## 7. Risks the principal is asked to acknowledge
+## 7. Risks acknowledged at Gate 0
 
 | ID | Risk | Residual position |
 |---|---|---|
@@ -147,6 +174,7 @@ Please answer **A/B/C** for each. If you accept the recommendation, reply "1A, 2
 | R-009 | Multi-terminal demand at pilot | Accepted for v1 if 5.2 = A |
 | R-018 | MongoDB SSPL blocks redistribution | Open; legal review required before first paid sale |
 | R-008 | Code-signing cost/SmartScreen | Open; budget decision at Gate 9 |
+| R-028 | 30-day lease renewal causes false lockout or support burden | Accepted for v1; mitigated by countdown warnings, read-only (not data lock), hashed multi-component fingerprint, and principal override |
 | R-003 | Recipe data quality | Mitigated by onboarding and flags; pilot must audit |
 | R-017 | Pilot disruption | Mitigated by training, parallel run, rollback |
 
@@ -156,18 +184,21 @@ Please answer **A/B/C** for each. If you accept the recommendation, reply "1A, 2
 
 The principal confirms:
 
-- [ ] The purpose and smallest sellable journey in `01-CHARTER.md` are correct.
-- [ ] The non-goals in `01-CHARTER.md` §6 are accepted.
-- [ ] The profile and risk packs in `01-CHARTER.md` §7 are accepted.
-- [ ] The five decisions in §5 are answered or defaulted in writing.
-- [ ] The deferred scope in §3 is accepted.
-- [ ] The open risks in §7 are acknowledged.
-- [ ] Phase 1 (Slice 1.1 only) is authorized.
-- [ ] The builder may proceed on branch `slice/1.1-repo-toolchain-ci`.
+- [x] The purpose and smallest sellable journey in `01-CHARTER.md` are correct.
+- [x] The non-goals in `01-CHARTER.md` §6 are accepted.
+- [x] The profile and risk packs in `01-CHARTER.md` §7 are accepted.
+- [x] The five decisions in §5 are answered or defaulted in writing.
+- [x] The deferred scope in §3 is accepted.
+- [x] The open risks in §7 are acknowledged.
+- [x] Phase 1 (Slice 1.1 only) is authorized.
+- [x] The builder may proceed on branch `slice/1.1-repo-toolchain-ci`.
 
-**Sign-off:** reply in writing with the five answers and the phrase:
+**Sign-off:** the Principal answered the five decisions on 2026-11-09 (5.1=A, 5.2=A, 5.3=A, 5.4=C, 5.5=C custom) and authorized Phase 1.
 
 > "Gate 0 approved. Phase 1, Slice 1.1 authorized."
+
+**Signature:** Principal / Product Owner — 2026-11-09
+**Recorded by:** Technical Director — 2026-11-09
 
 ---
 
@@ -182,8 +213,10 @@ The principal confirms:
 
 ---
 
-## 10. TD recommendation
+## 10. Gate decision
 
-**Approve Gate 0 with defaults 5.1=A, 5.2=A, 5.3=A, 5.4=A, 5.5=A**, and provide the printer/scale models when available.
+**Approved** on 2026-11-09 by the Principal with **5.1=A, 5.2=A, 5.3=A, 5.4=C, 5.5=C (custom)**.
+
+Phase 1 is authorized for **Slice 1.1 only**. E-invoicing remains deferred until an accountant confirms the legal position before Gate 9. The licensing model is recorded in ADR-012.
 
 The plan is deliberately conservative on money, stock, audit and backup, and deliberately narrow on features. That is the correct trade for a product that a café will trust with its cash and its stock.

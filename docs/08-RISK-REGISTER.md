@@ -1,6 +1,6 @@
 # 08 — Risk Register
 
-**Status:** Approved for Gate 0 review
+**Status:** Approved; Gate 0 signed 2026-11-09
 **Owner:** Technical Director
 **Last review:** 2026-11-09
 
@@ -34,13 +34,14 @@ Every risk has an impact, likelihood, mitigation, owner, trigger and resolve-by 
 | R-018 | MongoDB SSPL licensing blocks commercial redistribution | H | M | Legal review before first paid sale; do not bundle server; customer-installed pilot; alternative plan | Principal + legal | Gate 0 | Before first sale |
 | R-019 | Electron security misconfiguration exposes the machine or data | H | M | Hardening checklist, CSP, sandbox, contextIsolation, IPC validation, security review | Builder + TD | Slice 1.1 | Gate 1 |
 | R-020 | Secret or private key leaks in the app bundle | H | L | No private keys in app, bundle scan, secret scan, safeStorage, rotation | Builder + TD | Every release | Every release |
-| R-021 | Hardware fingerprint is unstable or privacy-invasive | M | M | Multiple identifiers, hashed components, 2-of-3 match policy, no raw data, disclosure | TD | Slice 6.4 | Gate 9 |
+| R-021 | Hardware fingerprint is unstable or privacy-invasive | M | M | Multiple identifiers, hashed components, 2-of-N match policy, no raw data, disclosure | TD | Slice 6.4 | Gate 9 |
 | R-022 | PowerShell/AV/EDR blocks hardware scans or flags the app | M | H | Fixed non-interpolated scripts, on-demand only, graceful degradation, manual binding, vendor guidance | Builder + TD | Slice 6.4 | Gate 6 |
 | R-023 | `systeminformation` or another dependency is abandoned/vulnerable | M | L | Pin version, audit, adapter boundary, fallback to native enumeration | TD | Slice 1.1 | Gate 6 |
 | R-024 | Bus factor / AI session continuity loss | H | M | Progress record, handoff template, ADRs, tests, small slices | TD + Builder | Every session | Ongoing |
 | R-025 | Customer PII handling is non-compliant | H | L | Data minimization, retention policy, anonymization, disclosure, legal review | Principal + TD | Gate 8 | Gate 10 |
 | R-026 | Disk full or filesystem corruption stops the store | M | M | Pre-flight checks, thresholds, safe stop, backups, health alerts | Builder | Slice 1.3 | Gate 1 |
 | R-027 | Auto-detected device is misclassified and the wrong printer is used | M | M | Classification is a hint only; explicit binding; test print; per-role config | Builder + TD | Slice 6.4 | Gate 6 |
+| R-028 | 30-day lease renewal causes a false lockout, blocks sales, or creates support burden | H | M | Visible countdown, warnings at 7/3/1 days, read-only (not data lock), hashed multi-component fingerprint, principal manual override, renewal test on a clean VM | TD + Principal | Slice 9.1 | Gate 9 |
 
 ---
 
@@ -87,4 +88,4 @@ Accepted risks are listed here:
 
 | Gate | Date | New risks | Closed risks | Notes |
 |---|---|---|---|---|
-| 0 | 2026-11-09 | Initial register | — | Gate 0 review |
+| 0 | 2026-11-09 | Initial register; R-028 licensing renewal lockout | — | Gate 0 approved: 1A, 2A, 3A, 4C, 5C custom |

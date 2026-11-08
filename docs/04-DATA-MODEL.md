@@ -1,6 +1,6 @@
 # 04 — Data Model
 
-**Status:** Approved for Gate 0 review
+**Status:** Approved; Gate 0 signed 2026-11-09
 **Owner:** Technical Director
 **Last review:** 2026-11-09
 
@@ -63,7 +63,7 @@ Immutable documents omit `updatedAt`/`updatedBy` and are protected by applicatio
 | `outbox_jobs` | Print jobs and async events | `_id`, `type`, `targetTerminalId`, `role`, `payload`, `status`, `attempts`, `lastError`, `idempotencyKey` | `status+createdAt`, `targetTerminalId+status` | Mutable status |
 | `device_bindings` | Explicit device roles | `_id`, `role`, `deviceKey`, `transport`, `profile`, `enabled`, `updatedAt`, `updatedBy` | `role` unique per store | Versioned |
 | `machine_identity` | Privacy-preserving fingerprint | `_id`, `fingerprint`, `componentHashes`, `algorithm`, `firstSeenAt`, `lastSeenAt`, `matchState` | `fingerprint` unique | Append-only history |
-| `licenses` | Activation records | `_id`, `licenseId`, `licensee`, `fingerprint`, `features`, `issuedAt`, `expiresAt`, `graceDays`, `status`, `signatureHash` | `licenseId`, `fingerprint` | Append-only + status |
+| `licenses` | Activation records | `_id`, `licenseId`, `licensee`, `fingerprint`, `features`, `issuedAt`, `expiresAt`, `graceDays` (default 0), `status`, `signatureHash` | `licenseId`, `fingerprint` | Append-only + status |
 | `users` | Staff accounts | `_id`, `username`, `displayName`, `passwordHash`, `pinHash`, `roleIds`, `active`, `failedAttempts`, `lockedUntil` | `username` unique | Versioned |
 | `roles` | Permission sets | `_id`, `name`, `permissions[]`, `system` | `name` unique | Versioned |
 | `auth_sessions` | Refresh-token records | `_id`, `userId`, `tokenHash`, `terminalId`, `createdAt`, `expiresAt`, `revokedAt` | `tokenHash` unique, TTL | Append-only + revoke |
@@ -303,9 +303,9 @@ componentHash(x) = HMAC-SHA256("cafe-erp:machine-component:v1", normalized(x))
 fingerprint      = SHA256(canonicalJson({ v: 1, platform, componentHashes }))
 ```
 
-- Identifiers used: system UUID, motherboard serial, disk serials (sorted).
+- Identifiers used: system UUID, motherboard serial, disk serials (sorted), and the MAC address as an **optional hashed component**.
 - Normalize blanks and known junk values (`To be filled by O.E.M.`, `Default string`, `None`, `0`).
-- MAC addresses are **not** part of the fingerprint (volatile, privacy-sensitive).
+- MAC addresses are never stored, logged or transmitted raw. They are hashed like every other component and are **not** the sole key; the match policy tolerates a missing or changed MAC (adapters, VMs, Windows randomization). See ADR-012.
 - Raw identifiers are never logged, never sent to the renderer, never included in telemetry.
 - Match policy is defined in `11-SECURITY-AND-OPERATIONS.md` §9 and tested in LIC-005.
 

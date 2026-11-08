@@ -1,6 +1,6 @@
 # 14 — Glossary
 
-**Status:** Approved for Gate 0 review
+**Status:** Approved; Gate 0 signed 2026-11-09
 **Owner:** Technical Director
 **Last review:** 2026-11-09
 
@@ -53,7 +53,7 @@ Use these terms consistently in code, UI, documents and tests. Do not invent syn
 | **Device binding** | An explicit mapping from a role (receipt printer, scale) to a stable device key and transport profile. |
 | **Outbox** | A durable queue of side effects (print jobs, events) written in the same transaction as the business change. |
 | **Idempotent print job** | A print job that can be retried or acknowledged twice without printing twice or changing money/stock. |
-| **Grace period** | The period after license expiry during which the app still works, before read-only mode. |
+| **Grace period** | Optional days after lease expiry, default **0**, granted only by the principal. If granted, the app still works before read-only mode. |
 | **Read-only mode** | The license-expired state where new sales are blocked but data can be viewed, printed, exported and backed up. |
 | **Support bundle** | A redacted diagnostic archive produced locally for support. |
 | **Reconciliation** | Proving that a derived value equals its source of truth (balance vs movements, projection vs truth, debits vs credits). |

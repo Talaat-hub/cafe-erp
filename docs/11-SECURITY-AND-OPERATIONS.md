@@ -1,6 +1,6 @@
 # 11 — Security and Operations
 
-**Status:** Approved for Gate 0 review
+**Status:** Approved; Gate 0 signed 2026-11-09
 **Owner:** Technical Director
 **Last review:** 2026-11-09
 
@@ -146,17 +146,20 @@ See the role matrix in `03-ARCHITECTURE.md` §9.
 
 ## 9. Licensing security
 
-- Ed25519 signature; public key embedded; private key never ships.
-- License blob is canonical and versioned.
-- Fingerprint: HMAC over hashed components (see `10-INTEGRATIONS-AND-DEVICES.md` §17).
-- Match policy: exact → full; 2-of-3 → allow with audit; disk-only → allow; 1-of-3 → 7-day grace; 0-of-3 → read-only.
-- Grace → read-only, never data lock.
-- Clock tamper: monotonic `lastSeenAt`, backward-jump tolerance, warning and limited mode.
+- Model: **30-day renewable lease** (ADR-012), carried in an Ed25519-signed license file. Public key embedded; private key never ships.
+- Verification is offline. No mandatory network call and no telemetry in v1.
+- License blob is canonical and versioned; it contains the store, the fingerprint hash and the expiry date.
+- Fingerprint: HMAC over hashed components (see `10-INTEGRATIONS-AND-DEVICES.md` §17). The MAC is one hashed input; raw MAC values are never stored, logged or transmitted.
+- Match policy per D-016: exact → full; 2-of-N → allow with audit (N includes the optional hashed MAC); disk-only → allow; 1-of-N or 0-of-N → read-only and renewal required.
+- Expiry: **new transactions are blocked and the app enters read-only mode**. Data remains readable, exportable and backup-able. Never data lock or data hostage.
+- Renewal: the Principal generates a new signed license for the fingerprint; the customer applies it offline. Old lease ends at the new expiry.
+- Clock tamper: monotonic `lastSeenAt`, backward-jump tolerance; a rollback beyond tolerance is treated as expiry.
 - Transfer: vendor reissues, old activation revoked.
 - Bundle scan confirms no private key or license-generator code.
 - The license generator is a separate, access-controlled tool outside this repository.
+- Deferred to a separate ADR: online activation, automatic payment detection and a remote kill switch.
 
-**Honest limit:** a determined attacker with the binary can patch checks. The goal is to stop casual copying and support honest transfer, not to claim impossibility.
+**Honest limit:** a determined attacker with the binary can patch checks, and a MAC can be spoofed. The goal is to stop casual copying and support honest renewal, not to claim impossibility.
 
 ---
 
@@ -346,7 +349,7 @@ Steps:
 - **E-invoicing:** deferred (ADR-023); fields reserved; no submission in v1.
 - **MongoDB SSPL:** legal review required before commercial redistribution (ADR-019, R-018). Do not bundle server binaries until cleared.
 - **Privacy:** a customer-facing privacy notice is required before the pilot; retention and deletion follow `04-DATA-MODEL.md` §8.
-- **Licensing terms:** the commercial terms are the principal's; the software must implement them honestly (grace, read-only, transfer).
+- **Licensing terms:** the commercial terms are the principal's; the software must implement them honestly (30-day lease, expiry, read-only, transfer).
 
 ---
 
@@ -362,7 +365,7 @@ Steps:
 | Drawer stuck | Use manual open; record event; do not block sales |
 | Backup failed | Check destination, credentials, disk; retry; alert; do not assume protection |
 | Restore needed | Follow §11.4; record the drill |
-| License expired | Grace/read-only; support code; transfer/renew; data always exportable |
+| License expired | Read-only; support code; renewal/transfer; data always exportable |
 | Audit chain broken | Stop, preserve, identify first bad entry, restore from backup if tampering |
 | Suspected fraud | Preserve audit, sales, shifts; restrict access; investigate; do not delete |
 

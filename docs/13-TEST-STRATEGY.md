@@ -1,6 +1,6 @@
 # 13 — Test Strategy
 
-**Status:** Approved for Gate 0 review
+**Status:** Approved; Gate 0 signed 2026-11-09
 **Owner:** Technical Director
 **Last review:** 2026-11-09
 
@@ -108,7 +108,7 @@ Minimum set:
 8. **Duplicate submit:** double-click → one sale.
 9. **Power loss:** kill mid-sale → restart → no partial.
 10. **Arabic:** full journey in `ar-EG` with Arabic receipt.
-11. **License:** grace → read-only → export still works.
+11. **License:** expiry → read-only (grace defaults to 0); export still works.
 12. **Restore:** backup → restore on clean DB → reconcile.
 
 E2E uses a seeded DB and fake devices. Real devices are tested manually in Phase 6 and the pilot.

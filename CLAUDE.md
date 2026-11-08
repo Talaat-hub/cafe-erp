@@ -24,10 +24,10 @@ If two documents disagree, **stop**, raise `C-NNN`, cite both, and name the gove
 
 ## 2. Current state — check before acting
 
-- Phase 0 (Direction) is complete. **Gate 0 is not signed.**
-- No application code exists.
-- **Do not write application code until the Principal says:** "Gate 0 approved. Phase 1, Slice 1.1 authorized."
-- If unauthorized, reply with a readiness summary and the five Gate 0 questions in `docs/16-GATE-0-REPORT.md` §5, then wait.
+- Phase 0 (Direction) is complete. **Gate 0 is approved** (2026-11-09).
+- **Phase 1 is authorized for Slice 1.1 only.** No application code beyond Slice 1.1.
+- Authorized statement: "Gate 0 approved. Phase 1, Slice 1.1 authorized."
+- If the tree, the progress record or this authorization disagree, stop and report; do not start.
 
 At the start of every session:
 
@@ -179,4 +179,4 @@ Deliver: monorepo layout, TypeScript strict, ESLint, Prettier, Vitest, hardened 
 
 Do not build business logic. Do not add MongoDB, printing, licensing, auth, or devices. Do not start Slice 1.2.
 
-If Gate 0 is not signed, do not start. Reply with the readiness summary and wait.
+If the repository, the progress record or this authorization disagree, do not start. Report the discrepancy and wait.

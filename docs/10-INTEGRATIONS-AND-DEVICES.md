@@ -1,6 +1,6 @@
 # 10 — Integrations and Devices
 
-**Status:** Approved for Gate 0 review
+**Status:** Approved; Gate 0 signed 2026-11-09
 **Owner:** Technical Director
 **Last review:** 2026-11-09
 
@@ -329,7 +329,7 @@ Errors are stable codes, localized in the client, with a correlation ID.
 | 4 | `safe()` swallows all errors and returns `[]` | Silent partial failures | Return `warnings[]`, per-source timings, typed partial results |
 | 5 | Keyword classification treated as a device type | Wrong printer/scale selection | Classification is a hint; user binds roles explicitly |
 | 6 | Plain SHA-256 over raw serials | Privacy/correlation risk | HMAC domain separation; store only hashed components |
-| 7 | Includes MAC addresses in the identity result | Volatile; privacy | MACs excluded from fingerprint; never logged |
+| 7 | Includes raw MAC addresses in the identity result | Volatile; privacy | Hash the MAC as an optional component; never raw, never logged (ADR-012) |
 | 8 | No schema validation of PowerShell JSON | Crash/misparse on unexpected output | Zod validation, size caps, defensive mapping |
 | 9 | CommonJS, no types, no tests | Unmaintainable | TypeScript module, unit tests, fixtures |
 | 10 | Enumeration is mistaken for integration | Printer discovered ≠ printer can print | Separate discovery from transport/printing |
@@ -351,7 +351,7 @@ Errors are stable codes, localized in the client, with a correlation ID.
 - CLI runner.
 - Continuous background polling.
 - Automatic device role assignment.
-- MAC-based identity.
+- MAC as the sole identity (a hashed MAC may be one optional component for licensing, per ADR-012).
 - Raw serial/MAC persistence or telemetry.
 - Any import of the supplied file.
 
@@ -491,7 +491,7 @@ fingerprint      = SHA-256(canonicalJson({ v: 1, platform, componentHashes }))
 - The app verifies with an embedded public key.
 - The fingerprint is an **input** to the license, not the protection itself.
 - The private key never leaves the vendor.
-- Expiry → grace → read-only; data is always exportable and backup-able.
+- Expiry → read-only (grace days default to 0 and are set only by the principal); data is always exportable and backup-able.
 - Transfer: vendor reissues; old activation revoked.
 
 ### 17.5 Clock tamper

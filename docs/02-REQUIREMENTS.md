@@ -1,6 +1,6 @@
 # 02 — Requirements
 
-**Status:** Approved for Gate 0 review
+**Status:** Approved; Gate 0 signed 2026-11-09
 **Owner:** Technical Director
 **Last review:** 2026-11-09
 
@@ -240,7 +240,7 @@ A requirement is not "done" because code exists. It is done when the acceptance 
 | SET-003 | Document numbering is configurable per document type and terminal. | Prefix, padding and reset rule; sequence gaps are impossible in normal operation. | M |
 | SET-004 | Backup schedule, destination and retention are configurable. | Invalid destination rejected; schedule runs; retention prunes only expired backups. | M |
 | SET-005 | Device bindings and printer profiles are configurable. | Test print per device; bad config is rejected with a typed error. | M |
-| SET-006 | License status and activation are visible. | Shows licensee, store, expiry, grace, fingerprint match state and support code. | M |
+| SET-006 | License status and activation are visible. | Shows licensee, store, lease expiry, fingerprint match state and support code. | M |
 | SET-007 | Feature flags are local, explicit and audited. | Enabling a flag is audited; flags cannot silently change money behavior. | S |
 | SET-008 | Data import is limited to documented formats with dry-run and validation. | Dry-run reports row errors; commit is atomic; no partial import. | C |
 
@@ -263,7 +263,7 @@ A requirement is not "done" because code exists. It is done when the acceptance 
 |---|---|---|---|
 | LIC-001 | A signed license file can be activated offline. | Valid signature + matching fingerprint activates; invalid signature is rejected with a typed error. | M |
 | LIC-002 | License verification uses an embedded public key only. | No private key or symmetric secret ships in the app; bundle scan confirms. | M |
-| LIC-003 | A grace period allows operation after expiry. | Grace days configurable; banner visible; expiry after grace → read-only. | M |
+| LIC-003 | A 30-day lease expires visibly and locks new sales without data loss. | Countdown and warnings before expiry; on expiry new sales are blocked and the app is read-only; grace days are configurable and default to 0; every state is audited. | M |
 | LIC-004 | Expiry never blocks access to existing data, backup or export. | Read-only mode allows viewing, printing and export; new sales blocked. | M |
 | LIC-005 | Activation is bound to a machine fingerprint with a documented match policy. | Exact match, partial match and mismatch behave per policy; each is audited. | M |
 | LIC-006 | A license can be transferred to a new machine through support. | Old activation is revoked; new license is bound; no data loss. | S |

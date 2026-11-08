@@ -76,7 +76,7 @@ Six project-level subagents. They are **not** all active at once. The Lead Devel
 
 | Phase / slice | Active subagents |
 |---|---|
-| Gate 0 (now) | None. Documentation only. |
+| Gate 0 (signed 2026-11-09) | None. Documentation only. |
 | Slice 1.1 | Desktop Platform Engineer (advisory), Security Reviewer (checklist), QA (test harness) |
 | Slice 1.2 | Backend, MongoDB, Security Reviewer |
 | Phase 2 | Backend, UI/UX, QA, Security Reviewer |
@@ -233,6 +233,6 @@ The TD owns this document. The Principal approves anything that changes authoriz
 ## 12. Effectiveness and review
 
 - Effective immediately for documentation and agent configuration.
-- Agent configuration is exercised for the first time in **Slice 1.1**, after Gate 0 sign-off.
+- Agent configuration is exercised for the first time in **Slice 1.1** (Gate 0 signed 2026-11-09).
 - Reviewed at **Gate 1** and at every gate where a new agent is activated.
 - If the structure adds coordination cost without improving evidence quality, it is reduced. Complexity is not a deliverable.

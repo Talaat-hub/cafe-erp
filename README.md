@@ -1,13 +1,13 @@
 # Cafe ERP — Technical Direction & Delivery Repository
 
-**Status:** Phase 0 — Direction complete (documents only, no application code)
+**Status:** Phase 0 - Direction complete; Gate 0 approved 2026-11-09; Phase 1 authorized for Slice 1.1 only
 **Product owner / principal:** Mahmoud Talaat ([@Talaat-hub](https://github.com/Talaat-hub))
 **Technical Director:** AI TD session (author of this repository)
 **Builder:** AI developer agent (separate session)
 **Repository:** private
 
 > This repository is the single source of truth for **what** we build, **why**, in what **order**, and **how it will be proven**.
-> Code does not start until Gate 0 is signed by the principal.
+> Gate 0 is signed. **Slice 1.1 is the only authorized build step.** No business features until Gate 1.
 
 ---
 
@@ -39,8 +39,8 @@ It covers:
 | Application code | None. Slice 1.1 is the first authorized build step |
 | AI development governance | `CLAUDE.md`, `.claude/agents/`, `.claude/skills/`, `docs/17` — configuration only, no application code |
 | CI | Not created yet (Slice 1.1) |
-| Gate 0 | **Awaiting principal sign-off** — see `docs/16-GATE-0-REPORT.md` |
-| Pending external input | "Universal integration code" from the principal — see `docs/10-INTEGRATIONS-AND-DEVICES.md` §10 |
+| Gate 0 | **Approved 2026-11-09** - see `docs/16-GATE-0-REPORT.md` |
+| Pending external input | Printer/scale models; accountant confirmation of e-invoicing before Gate 9 - see `docs/16-GATE-0-REPORT.md` §6 |
 
 ---
 

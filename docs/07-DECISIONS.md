@@ -1,6 +1,6 @@
 # 07 — Decision Log (ADRs) and Provisional Defaults
 
-**Status:** Approved for Gate 0 review (some ADRs are Proposed)
+**Status:** Approved; Gate 0 signed 2026-11-09 (some ADRs remain Proposed)
 **Owner:** Technical Director; principal approves scope, money, compliance and one-way doors
 **Last review:** 2026-11-09
 
@@ -22,8 +22,8 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 | ADR-008 | Moving weighted average valuation; FEFO lots | Accepted | Medium |
 | ADR-009 | Print jobs via outbox, rendered by the terminal | Accepted | Medium |
 | ADR-010 | Local users, Argon2id, JWT held by main, RBAC in application layer | Accepted | Medium |
-| ADR-011 | Defaults: EGP, VAT 14% inclusive, Africa/Cairo, ar-EG | **Proposed** | Low |
-| ADR-012 | Licensing: signed license, offline grace, read-only expiry | **Proposed** | Medium |
+| ADR-011 | Defaults: EGP, VAT 14% inclusive, Africa/Cairo, ar-EG | Accepted (Gate 0) | Low |
+| ADR-012 | Licensing: 30-day renewable lease, principal-issued signed unlock, hardware-bound | Accepted (Gate 0) | Medium |
 | ADR-013 | Windows-only for v1; macOS/Linux deferred | Accepted | Medium |
 | ADR-014 | Multi-terminal LAN deferred; boundary reserved | **Proposed** | High |
 | ADR-015 | Cloud sync/backup deferred; local encrypted backup only | **Proposed** | Medium |
@@ -42,7 +42,7 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 ## ADR-001: Profiles and v1 scope
 
 **Status:** Accepted
-**Date / approver:** 2026-11-09 / principal pending Gate 0
+**Date / approver:** 2026-11-09 / TD; principal at Gate 0
 
 **Context:** The product is sold to cafés and restaurants, runs on a local Windows machine, handles money, stock and tax, and is licensed commercially. It is not a multi-tenant SaaS in v1.
 
@@ -231,8 +231,8 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 
 ## ADR-011: Locale, currency, tax and time defaults
 
-**Status:** **Proposed** (principal confirmation required)
-**Date / approver:** 2026-11-09 / pending Gate 0
+**Status:** Accepted (Gate 0 principal confirmation)
+**Date / approver:** 2026-11-09 / principal at Gate 0
 
 **Context:** The principal is in Egypt; the pilot market is likely Egyptian cafés. The exact tax and currency policy is a business decision.
 
@@ -250,18 +250,26 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 
 ## ADR-012: Licensing model
 
-**Status:** **Proposed**
-**Date / approver:** 2026-11-09 / pending Gate 8
+**Status:** Accepted (Gate 0 principal decision)
+**Date / approver:** 2026-11-09 / Principal; recorded by TD
 
-**Context:** The product is sold per store. Customers may be offline. Piracy must be discouraged without punishing honest users or locking their data.
+**Context:** The product is sold per store. Customers may be offline. Piracy must be discouraged without punishing honest users or locking their data. At Gate 0 the Principal chose a 30-day renewable lease rather than the provisional perpetual license: the application opens and renews manually, locks if payment is not received, and the Principal unlocks it from the vendor side. The device is bound using its MAC address to prevent copying and fraud.
 
-**Decision (provisional):** Perpetual per-store license with 12 months of updates. Ed25519-signed license file bound to a machine fingerprint. Offline verification with an embedded public key. Grace period, then read-only (data always exportable). Transfer through support with old activation revoked.
+**Decision:**
 
-**Alternatives:** Online activation only (rejected: offline); dongle (rejected: cost/support); no licensing (rejected: commercial); subscription with hard lock (rejected: data hostage).
+1. **Lease term:** 30 days from activation or renewal. The expiry date is carried in an Ed25519-signed license file and verified offline with an embedded public key.
+2. **Renewal:** on payment, the Principal generates a new signed license for the store and device fingerprint. The customer applies it offline. No mandatory internet connection and no telemetry in v1.
+3. **Expiry:** the application blocks **new transactions** and enters read-only mode. Data remains readable, exportable and backup-able. Data is never held hostage.
+4. **Device binding:** a salted hash of hardware components **including the MAC** is used. The raw MAC is never stored, logged, or transmitted. Because MAC alone is spoofable and unstable (USB adapters, VMs, Windows randomization), the match policy in D-016 applies and the Principal can reissue manually.
+5. **Clock tamper:** a monotonic `lastSeenAt` and backward-jump tolerance are enforced; rollback beyond tolerance is treated as expiry.
+6. **Vendor tooling:** the license generator and private key live outside this repository, under the Principal's custody. The app ships the public key only.
+7. **Deferred:** online activation, a remote kill switch, and automatic payment detection. They conflict with offline-first v1 and require a separate ADR.
 
-**Consequences:** Need a vendor-side license generator and key custody. Fingerprint match policy. Clock-tamper handling. Support workflow.
+**Alternatives:** Perpetual license + 12 months (the prior provisional default; superseded by this decision); online activation only (rejected: offline); dongle (rejected: cost/support); raw MAC lock (rejected: privacy, spoofability, false lockouts); no licensing (rejected: commercial).
 
-**Evidence:** License state tests; bundle scan for private keys.
+**Consequences:** A vendor-side license generator and key custody are required. A renewal support workflow and a visible countdown are required. False lockouts are a real support risk (R-028). The lease must be tested across expiry, renewal, clock rollback and device change.
+
+**Evidence:** License state tests; renewal and expiry tests; clock-tamper tests; bundle scan confirming no private key or generator code; R-028 recorded.
 
 **Reversal cost:** Medium.
 
@@ -434,6 +442,7 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 - explicit user binding of device roles (receipt printer, kitchen printer, scale, scanner);
 - machine fingerprint from multiple identifiers using HMAC domain separation, storing only hashed components;
 - raw serials and MACs never logged, never sent to the renderer, never persisted;
+- the MAC may be included only as an **optional hashed component** for license binding (ADR-012), never as the sole identity;
 - fixed, non-interpolated PowerShell scripts (no `Invoke-Expression`, no downloaded scripts);
 - no continuous polling in production; watching only on the device-setup screen with backoff;
 - tests with sanitized fixtures and fake runners.
@@ -499,7 +508,7 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 
 **Consequences:** More configuration to maintain; subagent output must be integrated and verified by the Lead; progressive activation avoids overbuilding. The gate and slice model is unchanged. Autonomy is bounded to an authorized slice. No application code is authorized by this ADR.
 
-**Evidence:** `17-AI-DEVELOPMENT-GOVERNANCE.md`; `CLAUDE.md`; `.claude/agents/`; `.claude/skills/`. First exercised in Slice 1.1 after Gate 0 sign-off.
+**Evidence:** `17-AI-DEVELOPMENT-GOVERNANCE.md`; `CLAUDE.md`; `.claude/agents/`; `.claude/skills/`. First exercised in Slice 1.1 (Gate 0 signed 2026-11-09).
 
 **Reversal cost:** Low — documentation and configuration only; no runtime code.
 
@@ -511,22 +520,22 @@ A default is not a signed requirement. Each is isolated in configuration and con
 
 | ID | Default | Why reversible | Isolated in | Confirm with | Customer-visible | Cost if wrong | Confirm by |
 |---|---|---|---|---|---|---|---|
-| D-001 | Single terminal per store in v1 | Boundary reserved; LAN is a transport change | `settings.topology` | Principal | Setup guide | Medium (re-plan Phase 9) | Gate 1 |
-| D-002 | EGP, 2 decimals | Config before first sale | `settings.currency` | Principal | Receipts, UI | Low before sale, high after | Gate 0 |
-| D-003 | VAT 14%, tax-inclusive | Config before first sale; rates versioned | `settings.tax` | Principal/accountant | Receipts, tax report | Low before sale, high after | Gate 0 |
-| D-004 | Timezone `Africa/Cairo` | Config | `settings.timezone` | Principal | Timestamps, reports | Low | Gate 0 |
-| D-005 | Default locale `ar-EG`, English available | Per-user setting | `settings.locale` | Principal | UI language | Low | Gate 0 |
+| D-001 | Single terminal per store in v1 | Boundary reserved; LAN is a transport change | `settings.topology` | Principal | Setup guide | Medium (re-plan Phase 9) | Decided (Gate 0) |
+| D-002 | EGP, 2 decimals | Config before first sale | `settings.currency` | Principal | Receipts, UI | Low before sale, high after | Decided (Gate 0) |
+| D-003 | VAT 14%, tax-inclusive | Config before first sale; rates versioned | `settings.tax` | Principal/accountant | Receipts, tax report | Low before sale, high after | Decided (Gate 0) |
+| D-004 | Timezone `Africa/Cairo` | Config | `settings.timezone` | Principal | Timestamps, reports | Low | Decided (Gate 0) |
+| D-005 | Default locale `ar-EG`, English available | Per-user setting | `settings.locale` | Principal | UI language | Low | Decided (Gate 0) |
 | D-006 | Business day boundary 04:00 | Config before first sale | `settings.businessDay` | Principal | Reports, Z | Medium after data | Gate 2 |
-| D-007 | Manual card terminal | Adapter boundary | `payments.manual` | Principal | Payment screen | Medium | Gate 6 |
-| D-008 | E-invoicing out of scope | Fields reserved | `settings.compliance` | Principal/legal | Sales conversation | Medium | Gate 0 |
-| D-009 | Perpetual license + 12 months updates | License generator configurable | `licenses` | Principal | Sales terms | Medium | Gate 8 |
+| D-007 | Manual card terminal | Adapter boundary | `payments.manual` | Principal | Payment screen | Medium | Decided (Gate 0) |
+| D-008 | E-invoicing out of scope | Fields reserved | `settings.compliance` | Principal/legal | Sales conversation | Medium | Deferred (accountant before Gate 9) |
+| D-009 | 30-day renewable lease; principal-issued signed unlock; hardware-bound | License generator configurable | `licenses` | Principal | Sales terms | Medium | Decided (Gate 0, ADR-012) |
 | D-010 | Local encrypted backup only | Destination configurable | `settings.backup` | Principal | Support guide | Medium | Gate 8 |
 | D-011 | Receipt printer baseline: generic ESC/POS 80 mm and 58 mm; Epson TM-T20III as reference | Adapter/profile | `device_bindings` | Principal/pilot | Setup guide | Low | Gate 6 |
 | D-012 | Inventory deducted on payment | Config; on-send is alternative | `settings.inventory.postingPoint` | Principal | Stock reports | Medium | Gate 3 |
 | D-013 | Negative stock blocked with supervisor override | Config + permission | `settings.inventory.allowNegative` | Principal | POS behavior | Low | Gate 3 |
 | D-014 | Moving weighted average valuation | Alternative FIFO needs migration | `settings.inventory.valuation` | Principal/accountant | Valuation report | Medium | Gate 3 |
 | D-015 | Customer PII retained 2 years after last activity; financial records 7 years | Policy config + anonymization job | `settings.retention` | Principal/legal | Privacy notice | Medium | Gate 8 |
-| D-016 | Fingerprint match policy: exact; 2-of-3 components; disk-only change allowed with audit; 0 matches → read-only | Policy in license verifier | `licensing.matchPolicy` | Principal | Activation/support | Medium | Gate 9 |
+| D-016 | Fingerprint match policy: exact; 2-of-N components (N includes the optional hashed MAC); disk-only change allowed with audit; 0 matches → read-only | Policy in license verifier | `licensing.matchPolicy` | Principal | Activation/support | Medium | Gate 9 |
 | D-017 | Service charge taxed at default rate | Config | `settings.tax.service` | Principal/accountant | Receipts | Low | Gate 5 |
 | D-018 | Pilot: 1–2 cafés, 2 weeks | Plan | `06-DELIVERY-PLAN.md` | Principal | Contract | High if unavailable | Gate 9 |
 | D-019 | Receipt `RCP-{terminal}-{YYYYMMDD}-{seq:04}`; invoice `INV-{YYYY}-{seq:06}` | Config | `settings.numbering` | Principal/accountant | Receipts/invoices | Low | Gate 5 |

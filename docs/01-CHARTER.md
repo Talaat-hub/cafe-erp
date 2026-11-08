@@ -2,7 +2,7 @@
 
 **Project:** Cafe ERP (working title)
 **Version:** 1.0
-**Status:** Approved for Gate 0 review
+**Status:** Approved; Gate 0 signed 2026-11-09
 **Owner:** Mahmoud Talaat (principal)
 **Technical Director:** AI TD session
 **Date:** 2026-11-09
@@ -31,10 +31,10 @@ The product is **sold per store** as a licensed desktop application. It must run
 The principal delegated domain design ("think of everything a café could have and apply your ideas"). Intake is therefore **partial and explicit**:
 
 - The principal supplied the business context, stack, repository, and an integration module.
-- Domain policy that would normally require the principal (tax rate, currency, licensing terms, payment integration, e-invoicing) is recorded as a **provisional, reversible default** in `07-DECISIONS.md` §4 with a confirm-by gate.
-- The builder must not treat a provisional default as a signed requirement.
+- Domain policy that would normally require the principal (tax rate, currency, licensing terms, payment integration, e-invoicing) was recorded as a **provisional, reversible default** in `07-DECISIONS.md` §4 and confirmed or deferred at Gate 0 on 2026-11-09.
+- The builder must not treat an unconfirmed default as a signed requirement.
 
-**Open intake questions for the principal** are listed in `16-GATE-0-REPORT.md` §5. Gate 0 is not signed until they are answered or explicitly defaulted.
+**Gate 0 status:** approved on 2026-11-09 (5.1=A, 5.2=A, 5.3=A, 5.4=C, 5.5=C custom). See `16-GATE-0-REPORT.md` §5 and §8.
 
 ---
 
@@ -140,13 +140,13 @@ Any of these requires a change request and a new ADR. "While we are here" is not
 
 ## 9. Commercial model (provisional)
 
-| Item | Provisional default | Confirm by |
+| Item | Default | Status / confirm by |
 |---|---|---|
 | Unit of sale | Per store / per machine | Gate 8 |
-| License | Perpetual license + 12 months of updates/support | Gate 8 |
-| Activation | Offline signed license file bound to a machine fingerprint | Gate 8 |
-| Expiry behaviour | Grace period, then **read-only** (data always exportable) | Gate 8 |
-| Price | Not set by TD; principal decision | Gate 0 |
+| License | 30-day renewable lease; principal-issued signed unlock | Decided (Gate 0, ADR-012) |
+| Activation | Offline signed license file bound to a hashed hardware fingerprint (MAC included, never stored raw) | Decided (Gate 0) |
+| Expiry behaviour | New transactions blocked; **read-only** (data always exportable) | Decided (Gate 0) |
+| Price | Not set by TD; principal decision | Gate 8 |
 | Trial | Optional; must not weaken data safety | Gate 8 |
 
 ---

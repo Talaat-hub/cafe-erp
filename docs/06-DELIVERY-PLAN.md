@@ -1,6 +1,6 @@
 # 06 — Delivery Plan
 
-**Status:** Approved for Gate 0 review
+**Status:** Approved; Gate 0 signed 2026-11-09; Phase 1 authorized for Slice 1.1 only
 **Owner:** Technical Director
 **Last review:** 2026-11-09
 
@@ -16,7 +16,7 @@
 | Pilot access | 1–2 cafés available for Phase 10 | Release blocked; no real-world proof |
 | Estimates | In slices (S ≤ 2 days, M ≤ 4 days, L ≤ 7 days of builder effort) | Escalate if a phase exceeds estimate by > 25% |
 
-The calendar below is **illustrative**, anchored to a Gate 0 sign-off on 2026-11-16. It is not a commitment until the principal confirms capacity and the pilot.
+The calendar below is **illustrative**, anchored to the Gate 0 sign-off on 2026-11-09. It is not a commitment until the principal confirms capacity and the pilot.
 
 ---
 
@@ -50,6 +50,7 @@ Status values: `Done`, `Next`, `Planned`, `Blocked`, `Deferred`.
 |---|---|---|---|---|---|
 | 0.1 | Project pack and Gate 0 | all | — | L | **Done** |
 | 0.2 | Universal hardware code classification | DEV-007..013 | 0.1 | S | **Done** |
+| 0.3 | AI development governance | — | 0.1 | S | **Done** |
 
 ### Phase 1 — Walking skeleton
 
@@ -228,7 +229,7 @@ Gate: 1
 
 | Gate | Content | Target date | Evidence |
 |---|---|---|---|
-| 0 | Direction sign-off | 2026-11-16 | This pack + principal decision |
+| 0 | Direction sign-off | 2026-11-09 | **Approved** — 5.1=A, 5.2=A, 5.3=A, 5.4=C, 5.5=C custom |
 | 1 | Walking skeleton | 2026-12-04 | Install, CI, restore, security checklist |
 | 2 | First complete journey | 2026-12-25 | Demo + tests + reconciliation |
 | 3 | Inventory deduction | 2027-01-22 | Stock card + FEFO + COGS |
