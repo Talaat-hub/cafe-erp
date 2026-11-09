@@ -310,10 +310,12 @@ Windows 10/11 x64
 ├─ Data:   C:\ProgramData\CafeERP\db
 ├─ Logs:   C:\ProgramData\CafeERP\logs
 ├─ Backup: C:\ProgramData\CafeERP\backups  (encrypted; destination configurable)
-└─ Ports:  4780 (Store Node, loopback), 27017 (MongoDB, loopback)
+└─ Ports:  4780 (Store Node, loopback), 27018 (Cafe ERP MongoDB rs0, loopback)
 ```
 
 The installer provisions the replica set, creates the app DB user, applies migrations, and writes a machine-readable config. It must be idempotent and re-runnable.
+
+Cafe ERP owns its MongoDB instance and binds it to loopback on port **27018** (D-022). Port 27017 is left to any customer-installed MongoDB service; the provisioner must refuse to adopt a foreign listener rather than stop or reconfigure it.
 
 ### Future (multi-terminal, deferred)
 

@@ -181,15 +181,19 @@ Gate: 1
 
 ```markdown
 Slice: 1.2 — Store Node + Mongo replica set + migrations + secure IPC
-Requirement: FND-002..005, GLB-001/003/006
+Requirement: FND-002/003/005, GLB-001/003/006 (FND-004 moves to Slice 1.3)
 Why now: proves the hard parts (transactions, process boundary, health)
 Seam: persistence + boundary
 Prerequisite (ADR-019):
   - Use an already-installed MongoDB Community server from MongoDB's official distribution.
   - Never vendor, download, embed or commit MongoDB server binaries.
   - The provisioning script initializes rs0 and the app user; it does not install MongoDB.
+  - Cafe ERP's instance binds loopback on port 27018 (D-022). Port 27017 belongs to any customer-installed service; do not stop or adopt a foreign listener.
   - If MongoDB is absent or unreachable, fail with a typed error and a setup message.
     Slice 1.3 adds installer detection and guidance to the official installer.
+Credential custody (interim):
+  - `provision.json` and the migration credential file are owner-only ACL files readable by the interactive user (R-030).
+  - Slice 1.3 replaces this with a dedicated service account and moves provisioning secrets to the recovery kit.
 Invariants:
   - The renderer never connects to MongoDB.
   - A multi-document write is atomic (transaction smoke test).
@@ -202,7 +206,7 @@ Rejection paths:
   - Invalid IPC payload → typed VALIDATION_ERROR with field details.
 Data impact:
   - Migration 0001 creates schema_migrations, settings, audit_log, sequences.
-  - Tested from empty.
+  - Tested from empty. No backup is taken in 1.2 because the database is empty; FND-004 is delivered in Slice 1.3.
 Demo:
   1. On a machine with official MongoDB Community installed, the provision script creates the single-node replica set rs0 and the app user.
   2. Start Store Node → health is green.
@@ -221,7 +225,7 @@ Gate: 1
 
 ```markdown
 Slice: 1.3 — Backup, restore drill, installer, support bundle
-Requirement: FND-006, OPS-001/003/004/005/007
+Requirement: FND-004, FND-006, OPS-001/003/004/005/007
 Why now: a product that cannot be restored is not a product
 Seam: operations + file boundary
 MongoDB prerequisite (ADR-019):
@@ -231,26 +235,33 @@ MongoDB prerequisite (ADR-019):
     explains the prerequisite, and opens/prints the official MongoDB download instructions.
   - The customer installs MongoDB from MongoDB's official distribution; setup then resumes.
   - Detection and guidance must not download or install the server on the customer's behalf.
+  - Cafe ERP provisions and owns its instance on loopback port 27018 (D-022); 27017 is left to any customer-installed service.
+Credential custody (closes R-030):
+  - Introduce a dedicated Windows service account for the Store Node.
+  - Move provisioning secrets to the recovery kit; the desktop user keeps only `client.json`.
 Invariants:
+  - A verified backup is taken before any migration on a non-empty database (FND-004).
   - Backups are encrypted; wrong key fails.
   - Restore is performed on a different machine before being trusted.
   - Support bundle contains no secrets or raw PII.
   - No MongoDB server binary is present in the installer artefact (verified by file-list inspection).
+  - The desktop user cannot read provisioning or migration credentials.
 Rejection paths:
   - Destination unavailable → typed BACKUP_DESTINATION_UNAVAILABLE; sales continue.
   - Wrong encryption key → typed BACKUP_KEY_INVALID.
   - Disk below threshold → typed DISK_LOW with safe-stop.
   - MongoDB missing/too old → typed MONGO_PREREQUISITE_MISSING with official-installer guidance; no silent install.
-Data impact: none (operational)
+Data impact: FND-004 — a verified backup precedes any migration on a non-empty database; otherwise operational.
 Demo:
   1. Install on a clean VM that has the official MongoDB Community distribution installed.
   2. On a second clean VM without MongoDB, run setup: it detects the absence, explains the prerequisite,
      opens/prints the official download instructions, and exits without installing MongoDB.
-  3. After the customer installs the official distribution, setup resumes and initializes rs0.
+  3. After the customer installs the official distribution, setup resumes and initializes rs0 on port 27018.
   4. Seed data, take backup, restore on a different VM, verify counts and checksums.
-  5. Produce support bundle; inspect redaction.
-  6. Uninstall; data removal is explicit.
-Done: DoD + timed restore evidence + installer test + prerequisite detection test (present/missing/too old) + no-MongoDB-binary artefact check + redaction test.
+  5. Run a forward migration on the seeded database; verify the pre-migration backup exists and restores.
+  6. Produce support bundle; inspect redaction.
+  7. Uninstall; data removal is explicit.
+Done: DoD + timed restore evidence + pre-migration backup evidence (FND-004) + installer test + prerequisite detection test (present/missing/too old) + no-MongoDB-binary artefact check + service-account credential test + redaction test.
 Gate: 1
 ```
 

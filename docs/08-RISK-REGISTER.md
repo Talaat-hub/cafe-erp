@@ -1,6 +1,6 @@
 # 08 — Risk Register
 
-**Status:** Approved; Gate 0 signed 2026-11-09; Principal direction 2026-11-09 applied (R-002, R-010, R-018 and R-029 residual risk accepted)
+**Status:** Approved; Gate 0 signed 2026-11-09; Principal direction 2026-11-09 applied (R-002, R-010, R-018 and R-029 residual risk accepted); R-030 recorded at the Slice 1.2 review
 **Owner:** Technical Director
 **Last review:** 2026-11-09
 
@@ -43,6 +43,7 @@ Every risk has an impact, likelihood, mitigation, owner, trigger and resolve-by 
 | R-027 | Auto-detected device is misclassified and the wrong printer is used | M | M | Classification is a hint only; explicit binding; test print; per-role config | Builder + TD | Slice 6.4 | Gate 6 |
 | R-028 | 30-day lease renewal causes a false lockout, blocks sales, or creates support burden | H | M | Visible countdown, warnings at 7/3/1 days, read-only (not data lock), hashed multi-component fingerprint, principal manual override, renewal test on a clean VM | TD + Principal | Slice 9.1 | Gate 9 |
 | R-029 | Weighing is disabled in v1; cafés that sell by weight cannot use the product until a scale protocol is chosen and tested | M | M | `ScalePort` adapter boundary, fake scale with recorded frames, per-café enablement only after a real-hardware test; disclose at demo; residual accepted 2026-11-09 | TD + Principal | Slice 6.x | Accepted 2026-11-09 |
+| R-030 | Provisioning and migration credentials are readable by the interactive desktop user until Slice 1.3 | M | L | Owner-only ACL files, no secrets in the renderer/logs/support bundle, credentials limited to provisioning and migration; Slice 1.3 introduces a dedicated Windows service account, moves provisioning secrets to the recovery kit and gives the desktop user only `client.json` (ADR-026) | Builder + TD | Slice 1.2 | Slice 1.3 |
 
 ---
 
@@ -96,3 +97,4 @@ An accepted residual risk is not re-escalated at every gate. Escalate again only
 |---|---|---|---|---|
 | 0 | 2026-11-09 | Initial register; R-028 licensing renewal lockout | — | Gate 0 approved: 1A, 2A, 3A, 4C, 5C custom |
 | — | 2026-11-09 | R-029 scale disabled in v1 | R-010, R-018 accepted (residual); R-002 and R-029 residual accepted | Principal direction: default-driven delivery (ADR-025); D-011 and D-008 final; ADR-019 and ADR-023 accepted; no external inputs will arrive |
+| — | 2026-11-09 | R-030 credential custody until Slice 1.3 | — | Slice 1.2 review (ADR-026): interim owner-only ACL files accepted for the Gate-1 skeleton; closed by the Slice 1.3 service account |

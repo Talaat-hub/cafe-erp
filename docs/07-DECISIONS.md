@@ -1,6 +1,6 @@
 # 07 — Decision Log (ADRs) and Provisional Defaults
 
-**Status:** Approved; Gate 0 signed 2026-11-09; Principal direction 2026-11-09 applied (ADR-019 and ADR-023 accepted; D-008 and D-011 final; weighing disabled in v1; ADR-025)
+**Status:** Approved; Gate 0 signed 2026-11-09; Principal direction 2026-11-09 applied (ADR-019 and ADR-023 accepted; D-008 and D-011 final; weighing disabled in v1; ADR-025); ADR-026 records the Slice 1.2 delivery decisions
 **Owner:** Technical Director; principal approves scope, money, compliance and one-way doors
 **Last review:** 2026-11-09
 
@@ -37,6 +37,7 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 | ADR-023 | E-invoicing: no submission in v1; legal fields reserved; A4 invoice; disclosure | **Accepted (Principal 2026-11-09)** | Medium |
 | ADR-024 | AI development governance: Principal → TD → Lead Developer → advisory subagents → skills | Accepted | Low |
 | ADR-025 | Default-driven delivery: no external inputs will arrive; documented defaults and best fits | **Accepted (Principal 2026-11-09)** | Low |
+| ADR-026 | Slice 1.2 delivery decisions: installed MongoDB for tests, FND-004 in 1.3, port 27018, interim credential custody | Accepted (TD 2026-11-09) | Low |
 
 ---
 
@@ -108,7 +109,7 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 
 **Alternatives:** Standalone MongoDB with embedded documents (rejected: cannot atomically span collections; reporting and ledger suffer); application-level compensation (rejected: fragile, hard to prove); PostgreSQL (rejected: violates mandate).
 
-**Consequences:** Installer complexity; replica set must be healthy; backups use `mongodump`; tests need a replica set (`mongodb-memory-server` with replSet).
+**Consequences:** Installer complexity; replica set must be healthy; backups use `mongodump`; tests use a replica set started from the installed official MongoDB Community server. No test tool downloads MongoDB binaries (C-008 resolved 2026-11-09, option A).
 
 **Evidence:** Transaction smoke test in Slice 1.2; fault-injection tests.
 
@@ -416,7 +417,7 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 
 **Context:** The domain is money- and stock-heavy; device behavior is hard to test manually.
 
-**Decision:** Vitest for unit/integration, fast-check for properties, Playwright for Electron E2E, `mongodb-memory-server` (replica set) for DB tests, fake device adapters with golden byte fixtures.
+**Decision:** Vitest for unit/integration, fast-check for properties, Playwright for Electron E2E, an installed official MongoDB Community server (single-node replica set `rs0`) for DB tests, fake device adapters with golden byte fixtures. No test tool downloads MongoDB binaries (C-008 resolved 2026-11-09, option A).
 
 **Alternatives:** Jest (workable, but Vitest is faster with Vite); manual QA only (rejected); real devices in CI (impossible).
 
@@ -541,6 +542,30 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 
 ---
 
+## ADR-026: Slice 1.2 delivery decisions
+
+**Status:** Accepted
+**Date / approver:** 2026-11-09 / TD (Slice 1.2 review)
+
+**Context:** The Slice 1.2 builder report raised four items that the governing documents did not settle: the replica-set source for tests (C-008), the timing of FND-004, the MongoDB port, and credential custody until the installer exists. Leaving them open would block the slice or force the builder to invent policy.
+
+**Decision:**
+
+1. **C-008 — test replica set source (option A).** Integration tests run against an already-installed official MongoDB Community server configured as a single-node replica set `rs0`. No test tool downloads, embeds or bundles MongoDB binaries. When MongoDB is absent or unreachable the suite fails with `MONGO_PREREQUISITE_MISSING` and never skips. `13-TEST-STRATEGY.md` §2.3 and the ADR-004 Consequences are amended accordingly; `mongodb-memory-server` is no longer the testing-stack choice (ADR-020 amended).
+2. **FND-004 — backup before migration (option A).** FND-004 is delivered in **Slice 1.3**. Slice 1.2 runs migration 0001 only against an empty database, so there is no data to back up. Slice 1.3 must add the pre-migration backup and restore evidence before the first migration that can run on a non-empty database.
+3. **MongoDB port (option A).** Cafe ERP owns its MongoDB instance and binds it to loopback on **27018** (D-022). Port 27017 is left to any customer-installed MongoDB service; the provisioner must refuse to adopt or stop a foreign listener. The installer passes the port through configuration.
+4. **Credential custody (interim).** Until Slice 1.3, `provision.json` and the migration credential file are owner-only ACL files readable by the interactive user. This is a time-boxed residual (R-030), acceptable for the Gate-1 skeleton because no customer data exists yet. Slice 1.3 introduces a dedicated Windows service account, moves provisioning secrets to the recovery kit, and gives the desktop user only `client.json`.
+
+**Alternatives:** (1) allow `mongodb-memory-server` in dev/CI only — rejected: it still downloads server binaries and contradicts ADR-019; (2) block Slice 1.2 until FND-004 exists — rejected: there is nothing to back up and it delays the transaction proof for no safety gain; (3) use 27017 and stop the official service — rejected: destructive to a customer-installed service and a support hazard; adopt/reconfigure the official service — rejected: takes ownership of a component we do not control; (4) require the service account now — rejected: it belongs with the installer and service registration in Slice 1.3.
+
+**Consequences:** The four items stop blocking Slice 1.2. The builder updates C-008 status, the FND-004 note, port 27018 and R-030 references on the slice branch. Slice 1.3 inherits FND-004, port configuration and the service-account custody work. R-030 stays open until Slice 1.3 closes it.
+
+**Evidence:** Slice 1.2 report §8; amended `13-TEST-STRATEGY.md` §2.3, `03-ARCHITECTURE.md` §11, `02-REQUIREMENTS.md` FND-004, `06-DELIVERY-PLAN.md` §4.2–§4.3, `08-RISK-REGISTER.md` R-030, `11-SECURITY-AND-OPERATIONS.md` §4.
+
+**Reversal cost:** Low — all four are configuration or document changes; the port is a default (D-022) and credential custody is scheduled work.
+
+---
+
 ## 2. Provisional defaults (reversible, isolated, dated)
 
 A default is not a signed requirement. Each is isolated in configuration and confirmed by a named gate.
@@ -568,6 +593,7 @@ A default is not a signed requirement. Each is isolated in configuration and con
 | D-019 | Receipt `RCP-{terminal}-{YYYYMMDD}-{seq:04}`; invoice `INV-{YYYY}-{seq:06}` | Config | `settings.numbering` | Principal | Receipts/invoices | Low | Gate 5 |
 | D-020 | Hardware discovery: on-demand scan, 5-minute cache, no production polling | Config/UI | `device_bindings` | TD | Setup screen | Low | Gate 6 |
 | D-021 | Weighing scale disabled in v1 behind `ScalePort`; enable per café only after a protocol is tested on real hardware | Adapter/config; no data migration | `device_bindings.scale` | Principal | Setup guide | Low | Decided (Principal 2026-11-09, ADR-025) |
+| D-022 | Cafe ERP MongoDB instance on loopback port 27018; 27017 is left to any customer-installed service | Port is configuration; provisioner refuses a foreign listener | `settings.mongo.port` | TD | Setup guide | Low | Decided (TD 2026-11-09, ADR-026) |
 
 ---
 
