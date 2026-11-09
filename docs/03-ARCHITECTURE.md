@@ -310,7 +310,7 @@ Windows 10/11 x64
 ├─ Data:   C:\ProgramData\CafeERP\db
 ├─ Logs:   C:\ProgramData\CafeERP\logs
 ├─ Backup: C:\ProgramData\CafeERP\backups  (encrypted; destination configurable)
-└─ Ports:  4780 (Store Node, loopback), 27017 (MongoDB, loopback)
+└─ Ports:  4780 (Store Node, loopback), 27018 (Cafe ERP's own MongoDB instance, loopback; CR-001)
 ```
 
 The installer provisions the replica set, creates the app DB user, applies migrations, and writes a machine-readable config. It must be idempotent and re-runnable.

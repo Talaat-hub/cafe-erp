@@ -75,7 +75,7 @@ Keep failing seeds. A property failure is a bug, not a flaky test.
 - Sequence: parallel sales → unique numbers.
 - Authorization: direct call denied.
 
-Use `mongodb-memory-server` with `replSet` (or a Docker replica set) so transactions are real.
+Use a single-node replica set started from the **installed official MongoDB** (ADR-019) so transactions are real. CI uses the MongoDB Community server preinstalled on the `windows-latest` image. Without MongoDB the integration suite fails with `MONGO_PREREQUISITE_MISSING`; it never skips. Never download MongoDB in tests (CR-001).
 
 ### 2.4 Contract
 

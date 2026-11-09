@@ -108,7 +108,7 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 
 **Alternatives:** Standalone MongoDB with embedded documents (rejected: cannot atomically span collections; reporting and ledger suffer); application-level compensation (rejected: fragile, hard to prove); PostgreSQL (rejected: violates mandate).
 
-**Consequences:** Installer complexity; replica set must be healthy; backups use `mongodump`; tests need a replica set (`mongodb-memory-server` with replSet).
+**Consequences:** Installer complexity; replica set must be healthy; backups use `mongodump`; tests need a replica set started from the installed official MongoDB (ADR-019; amended by CR-001).
 
 **Evidence:** Transaction smoke test in Slice 1.2; fault-injection tests.
 
@@ -416,7 +416,7 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 
 **Context:** The domain is money- and stock-heavy; device behavior is hard to test manually.
 
-**Decision:** Vitest for unit/integration, fast-check for properties, Playwright for Electron E2E, `mongodb-memory-server` (replica set) for DB tests, fake device adapters with golden byte fixtures.
+**Decision:** Vitest for unit/integration, fast-check for properties, Playwright for Electron E2E, a replica set started from the installed official MongoDB for DB tests (ADR-019; amended by CR-001), fake device adapters with golden byte fixtures.
 
 **Alternatives:** Jest (workable, but Vitest is faster with Vite); manual QA only (rejected); real devices in CI (impossible).
 

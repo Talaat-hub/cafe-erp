@@ -59,7 +59,7 @@ Status values: `Done`, `Next`, `Planned`, `Blocked`, `Deferred`.
 |---|---|---|---|---|---|
 | 1.1 | Repo, toolchain, CI, app shell | FND-001, GLB-011 | 0.1 | M | **Done** (PR #1, `f96b174`) |
 | 1.2 | Store Node + Mongo replica set + migrations + secure IPC | FND-002..005, GLB-001/003/006 | 1.1 | L | **Next** (authorized) |
-| 1.3 | Backup, restore drill, installer, support bundle | FND-006, OPS-001/003/004/005/007 | 1.2 | L | Planned |
+| 1.3 | Backup, restore drill, installer, support bundle | FND-004, FND-006, OPS-001/003/004/005/007 | 1.2 | L | Planned |
 | 1.4 | Users, roles, login, session, audit chain | USR-001..003, AUD-001/002, GLB-007/009 | 1.2 | M | Planned |
 
 ### Phase 2 — First complete journey
@@ -221,7 +221,7 @@ Gate: 1
 
 ```markdown
 Slice: 1.3 — Backup, restore drill, installer, support bundle
-Requirement: FND-006, OPS-001/003/004/005/007
+Requirement: FND-004 (moved from 1.2 by CR-001), FND-006, OPS-001/003/004/005/007
 Why now: a product that cannot be restored is not a product
 Seam: operations + file boundary
 MongoDB prerequisite (ADR-019):

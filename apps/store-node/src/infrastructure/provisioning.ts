@@ -20,7 +20,8 @@ import {
 import { createMongoClient, isAuthError } from './mongo.ts';
 import type { MongodInstall } from './mongo-prerequisite.ts';
 
-export const DEFAULT_MONGO_PORT = 27017; // 03-ARCHITECTURE §11
+// 03-ARCHITECTURE §11 (CR-001): not 27017, which the official installer's Windows service uses.
+export const DEFAULT_MONGO_PORT = 27018;
 export const DEFAULT_DB_NAME = 'cafe_erp';
 export const APP_ROLE = 'cafeApp';
 export const USERS = { admin: 'cafe_admin', app: 'cafe_app', migrator: 'cafe_migrator' } as const;

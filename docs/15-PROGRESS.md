@@ -65,7 +65,7 @@
 
 ## 4. Next three actions
 
-1. **TD:** review the Slice 1.2 PR against the exact head commit (CI link in the PR); decide C-008 and the deviations listed in the slice report §7; accept or return it. Gate 1 remains open until Slices 1.2–1.4 are accepted.
+1. **TD:** review the Slice 1.2 PR against the exact head commit (CI link in the PR); ratify or reject CR-001 (Principal accepted the builder's Q1–Q4 recommendations on 2026-11-09: C-008 option A, FND-004 to 1.3, MongoDB port 27018, R-030 accepted); accept or return the slice. Gate 1 remains open until Slices 1.2–1.4 are accepted.
 2. **Builder:** wait. Do not start Slice 1.3 until the TD accepts 1.2 and issues its brief.
 3. **Principal:** no input required. Review Gate 1 when the TD presents it; the `chore/ponytail-plugin` PR remains the Principal's separate tooling decision.
 
@@ -104,7 +104,7 @@
 | ID | Type | Description | Governing reference | Deadline |
 |---|---|---|---|---|
 | — | — | No open blockers | — | — |
-| C-008 | Conflict | `13-TEST-STRATEGY` §2.3 / ADR-004 name `mongodb-memory-server` (downloads MongoDB) vs. ADR-019 "never download". Slice 1.2 uses the installed MongoDB; documents need amending | `00-INDEX` §5 C-008 | TD review of Slice 1.2 |
+| C-008 | Conflict | `13-TEST-STRATEGY` §2.3 / ADR-004 / ADR-020 named `mongodb-memory-server` (downloads MongoDB) vs. ADR-019. **Resolved by CR-001 (Principal 2026-11-09), option A**; documents amended on the 1.2 branch; TD ratification pending | `00-INDEX` §5 C-008; `docs/change-requests/CR-001` | TD review of Slice 1.2 |
 | N-001 | Constraint | `main` has no GitHub-enforced protection: private repo on a free personal account (HTTP 403), and an upgrade is not planned. Permanent posture: local pre-push hook (enabled by `npm ci`) + exact-commit merge procedure + `main-guard` workflow (README §8). Principal approved the hook 2026-11-09. C-007 **accepted by the TD 2026-11-09** (option A); brief amended | `00-INDEX` §5 C-007; `09-DEVELOPER-PLAYBOOK` §7 | Closed (accepted by TD 2026-11-09) |
 
 ---
@@ -137,3 +137,4 @@
 | 2026-11-09 | Principal direction | Default-driven delivery (ADR-025): no further external inputs. D-011 and D-008 final; ADR-019 option (a) and ADR-023 accepted; weighing disabled in v1 (D-021); residual risks R-002/R-010/R-018/R-029 accepted. Slice 1.2 authorized |
 | 2026-11-09 | TD docs merge | Principal-direction changes merged via PR #3 as `222b5107` after `verify (windows-latest)` passed on head `0871e3d`; `CI` run `42613604739` and `main-guard` run `42613604783` green on the merge commit |
 | 2026-11-09 | Builder (Claude Code) Slice 1.2 | Loopback Store Node (token, Host/Origin checks, strict Zod, typed envelope), idempotent provisioning on the installed official MongoDB (ACL, keyfile, rs0, least-privilege users), migration 0001 with checksums, health and maintenance screen, single instance. Integration tests on CI's preinstalled MongoDB. C-008 raised. PR opened for TD review |
+| 2026-11-09 | Principal + Builder | Principal accepted the Slice 1.2 report recommendations (Q1–Q4) ahead of the TD review: CR-001 records C-008 option A (installed MongoDB for tests), FND-004 moved to Slice 1.3, default MongoDB port 27018, residual risk R-030. Applied on the 1.2 branch; TD ratification pending. Slice 1.3 not started |
