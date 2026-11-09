@@ -6,6 +6,18 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 
 ## [Unreleased]
 
+### Changed — Principal direction 2026-11-09 (default-driven delivery) [ADR-025]
+- Slice 1.1 accepted at `5c6af60` and merged to `main` as `f96b174`; CI and `main-guard` green on the merge commit.
+- **Slice 1.2 authorized** (`slice/1.2-store-node-mongo-ipc`); Slice 1.3 not started.
+- No further external inputs will arrive. Open inputs are resolved with documented defaults or best fits, recorded once with their residual risk (ADR-025).
+- **D-011 final:** generic ESC/POS 80 mm and 58 mm; Epson TM-T20III reference; configurable printer profiles.
+- **D-021:** weighing disabled in v1 behind `ScalePort`; per-café enablement only after a tested protocol.
+- **D-008 / ADR-023 final:** no tax-authority submission; legal fields reserved; A4 invoice; café-facing disclosure; no accountant Gate 9 condition.
+- **ADR-019 option (a) final:** never bundle the MongoDB server; MongoDB Community from the official distribution is a documented prerequisite; no legal-review gate; residual SSPL risk accepted.
+- **Slice 1.3 installer:** detect MongoDB and guide the user to the official installer; never redistribute the server.
+- Risk register: R-002, R-010, R-018 and R-029 residual risks accepted by the Principal.
+- Updated `07-DECISIONS`, `08-RISK-REGISTER`, `15-PROGRESS`, `06-DELIVERY-PLAN`, `16-GATE-0-REPORT`, `10-INTEGRATIONS-AND-DEVICES`, `11-SECURITY-AND-OPERATIONS`, `02-REQUIREMENTS`, `01-CHARTER`, `00-INDEX`, `14-GLOSSARY`, `README`, `CLAUDE.md`, the developer handoff, the playbook and the packaging skill.
+
 ### Added — Slice 1.1 (repo, toolchain, CI, app shell) [FND-001, GLB-011]
 - npm-workspaces monorepo per `03-ARCHITECTURE` §12 (`apps/desktop`, `packages/contracts`; placeholders for the rest).
 - TypeScript 6.0 `strict`, ESLint 10 + typescript-eslint strict type-checked, Prettier, Vitest 5 with v8 coverage, Playwright Electron smoke.
@@ -27,10 +39,10 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 - `mongodb-mongoose-development` rejected in favor of `mongodb-driver-development` (official driver only, per ADR-002).
 - Security Reviewer is advisory; gate review remains a fresh session or human.
 - Progressive agent activation: no standing multi-agent system before application functionality exists.
-- **Gate 0 approved 2026-11-09:** 5.1=A (EGP, 14% VAT inclusive), 5.2=A (single terminal), 5.3=A (manual card), 5.4=C (e-invoicing deferred to accountant before Gate 9), 5.5=C custom (30-day renewable lease).
+- **Gate 0 approved 2026-11-09:** 5.1=A (EGP, 14% VAT inclusive), 5.2=A (single terminal), 5.3=A (manual card), 5.4=C (e-invoicing deferred; later finalized by ADR-023), 5.5=C custom (30-day renewable lease).
 - ADR-012 replaced the provisional perpetual license with the Principal's 30-day renewable lease, principal-issued signed unlock, and hashed hardware binding. Expiry is read-only, never a data lock.
 - `01-CHARTER`, `06-DELIVERY-PLAN`, `07-DECISIONS`, `08-RISK-REGISTER`, `11-SECURITY`, `15-PROGRESS`, `16-GATE-0-REPORT`, `README` and the developer handoff updated for the Gate 0 decisions.
-- Phase 1 authorized for **Slice 1.1 only**. No business features until Gate 1.
+- Phase 1 authorized; Slice 1.1 accepted and merged, **Slice 1.2 authorized**. No business features until Gate 1.
 
 Application code begins with Slice 1.1.
 
@@ -70,5 +82,5 @@ Application code begins with Slice 1.1.
 
 ### Open
 - Gate 0 awaiting principal sign-off on five decisions (currency/tax, terminals, card payments, e-invoicing, licensing).
-- Legal review required for MongoDB SSPL redistribution before the first paid sale (ADR-019, R-018).
+- Legal review was required for MongoDB SSPL redistribution before the first paid sale (ADR-019, R-018). **Superseded 2026-11-09** by ADR-019 option (a): never bundle the server; official distribution is a prerequisite; residual risk accepted.
 - Printer, scale, card provider, e-invoicing, pilot and code-signing inputs pending.

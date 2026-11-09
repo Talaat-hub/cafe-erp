@@ -1,6 +1,6 @@
 # 06 — Delivery Plan
 
-**Status:** Approved; Gate 0 signed 2026-11-09; Phase 1 authorized for Slice 1.1 only
+**Status:** Approved; Gate 0 signed 2026-11-09; Phase 1 authorized; Slice 1.1 accepted and merged; Slice 1.2 authorized
 **Owner:** Technical Director
 **Last review:** 2026-11-09
 
@@ -15,6 +15,7 @@
 | Reference machine | Windows 11, 4-core, 8 GB RAM, SSD | Performance targets re-baselined |
 | Pilot access | 1–2 cafés available for Phase 10 | Release blocked; no real-world proof |
 | Estimates | In slices (S ≤ 2 days, M ≤ 4 days, L ≤ 7 days of builder effort) | Escalate if a phase exceeds estimate by > 25% |
+| External inputs | None will arrive (ADR-025). Open inputs are resolved with a documented default or best fit; the decision and residual risk are recorded once | A later input replaces a default by change request; a one-way-door change still needs a new ADR |
 
 The calendar below is **illustrative**, anchored to the Gate 0 sign-off on 2026-11-09. It is not a commitment until the principal confirms capacity and the pilot.
 
@@ -56,8 +57,8 @@ Status values: `Done`, `Next`, `Planned`, `Blocked`, `Deferred`.
 
 | Slice | Name | Requirements | Depends | Size | Status |
 |---|---|---|---|---|---|
-| 1.1 | Repo, toolchain, CI, app shell | FND-001, GLB-011 | 0.1 | M | **Next** |
-| 1.2 | Store Node + Mongo replica set + migrations + secure IPC | FND-002..005, GLB-001/003/006 | 1.1 | L | Planned |
+| 1.1 | Repo, toolchain, CI, app shell | FND-001, GLB-011 | 0.1 | M | **Done** (PR #1, `f96b174`) |
+| 1.2 | Store Node + Mongo replica set + migrations + secure IPC | FND-002..005, GLB-001/003/006 | 1.1 | L | **Next** (authorized) |
 | 1.3 | Backup, restore drill, installer, support bundle | FND-006, OPS-001/003/004/005/007 | 1.2 | L | Planned |
 | 1.4 | Users, roles, login, session, audit chain | USR-001..003, AUD-001/002, GLB-007/009 | 1.2 | M | Planned |
 
@@ -103,6 +104,8 @@ Status values: `Done`, `Next`, `Planned`, `Blocked`, `Deferred`.
 | 6.3 | Print outbox, retry, reprint, printer config/test | PRN-004/005, DEV-004 | 6.2 | M | Planned |
 | 6.4 | Hardware discovery, stable keys, explicit binding, fingerprint | DEV-007..013, LIC-005 (partial) | 6.3 | L | Planned |
 
+**Device defaults (final, ADR-025):** printer baseline is generic ESC/POS 80 mm and 58 mm with the Epson TM-T20III as reference and configurable profiles bound at setup (D-011). Weighing is disabled in v1 behind `ScalePort` (D-021); it is enabled per café only after a protocol is chosen and tested on real hardware.
+
 ### Phase 7 — Finance and reporting
 
 | Slice | Name | Requirements | Depends | Size | Status |
@@ -143,6 +146,8 @@ Status values: `Done`, `Next`, `Planned`, `Blocked`, `Deferred`.
 
 ### 4.1 Slice 1.1 — Repo, toolchain, CI, app shell
 
+**Status:** Done — accepted at `5c6af60`, merged to `main` as `f96b174`; CI and `main-guard` green.
+
 ```markdown
 Slice: 1.1 — Repo, toolchain, CI, app shell
 Requirement: FND-001, GLB-011
@@ -172,54 +177,80 @@ Gate: 1
 
 ### 4.2 Slice 1.2 — Store Node, Mongo replica set, migrations, secure IPC
 
+**Status:** Authorized by the TD on 2026-11-09. Branch: `slice/1.2-store-node-mongo-ipc` from `main`.
+
 ```markdown
 Slice: 1.2 — Store Node + Mongo replica set + migrations + secure IPC
 Requirement: FND-002..005, GLB-001/003/006
 Why now: proves the hard parts (transactions, process boundary, health)
 Seam: persistence + boundary
+Prerequisite (ADR-019):
+  - Use an already-installed MongoDB Community server from MongoDB's official distribution.
+  - Never vendor, download, embed or commit MongoDB server binaries.
+  - The provisioning script initializes rs0 and the app user; it does not install MongoDB.
+  - If MongoDB is absent or unreachable, fail with a typed error and a setup message.
+    Slice 1.3 adds installer detection and guidance to the official installer.
 Invariants:
   - The renderer never connects to MongoDB.
   - A multi-document write is atomic (transaction smoke test).
   - Unknown IPC fields are rejected.
+  - The Store Node binds loopback only and authenticates the desktop client.
 Rejection paths:
   - DB down → typed HEALTH_DB_DOWN, blocking screen.
+  - MongoDB not installed → typed MONGO_PREREQUISITE_MISSING with official-installer guidance; no crash loop.
   - Migration checksum mismatch → typed MIGRATION_CHECKSUM_MISMATCH, no startup.
   - Invalid IPC payload → typed VALIDATION_ERROR with field details.
 Data impact:
   - Migration 0001 creates schema_migrations, settings, audit_log, sequences.
   - Tested from empty.
 Demo:
-  1. Provision script creates single-node replica set and app user.
+  1. On a machine with official MongoDB Community installed, the provision script creates the single-node replica set rs0 and the app user.
   2. Start Store Node → health is green.
   3. App launches → health green.
   4. Transaction smoke test: insert two docs, kill between, restart, assert none.
   5. Stop MongoDB → app shows maintenance screen; restart → recovers.
-Done: DoD + security checklist + migration test + health test.
+  6. Remove MongoDB from a test machine → typed MONGO_PREREQUISITE_MISSING and a clear prerequisite message (no bundled server, no silent install).
+Done: DoD + security checklist + migration test + health test + prerequisite-rejection test.
+Out of scope: installer packaging (Slice 1.3), business features, printing, licensing, auth, devices.
 Gate: 1
 ```
 
 ### 4.3 Slice 1.3 — Backup, restore drill, installer, support bundle
+
+**Status:** Planned. Authorized only after the TD accepts Slice 1.2.
 
 ```markdown
 Slice: 1.3 — Backup, restore drill, installer, support bundle
 Requirement: FND-006, OPS-001/003/004/005/007
 Why now: a product that cannot be restored is not a product
 Seam: operations + file boundary
+MongoDB prerequisite (ADR-019):
+  - The installer and every artefact never contain, embed or redistribute MongoDB server binaries.
+  - Setup detects an existing official MongoDB Community installation and verifies a supported version.
+  - If MongoDB is missing or too old, setup stops with a typed MONGO_PREREQUISITE_MISSING,
+    explains the prerequisite, and opens/prints the official MongoDB download instructions.
+  - The customer installs MongoDB from MongoDB's official distribution; setup then resumes.
+  - Detection and guidance must not download or install the server on the customer's behalf.
 Invariants:
   - Backups are encrypted; wrong key fails.
   - Restore is performed on a different machine before being trusted.
   - Support bundle contains no secrets or raw PII.
+  - No MongoDB server binary is present in the installer artefact (verified by file-list inspection).
 Rejection paths:
   - Destination unavailable → typed BACKUP_DESTINATION_UNAVAILABLE; sales continue.
   - Wrong encryption key → typed BACKUP_KEY_INVALID.
   - Disk below threshold → typed DISK_LOW with safe-stop.
+  - MongoDB missing/too old → typed MONGO_PREREQUISITE_MISSING with official-installer guidance; no silent install.
 Data impact: none (operational)
 Demo:
-  1. Install on clean VM.
-  2. Seed data, take backup, restore on a second VM, verify counts and checksums.
-  3. Produce support bundle; inspect redaction.
-  4. Uninstall; data removal is explicit.
-Done: DoD + timed restore evidence + installer test + redaction test.
+  1. Install on a clean VM that has the official MongoDB Community distribution installed.
+  2. On a second clean VM without MongoDB, run setup: it detects the absence, explains the prerequisite,
+     opens/prints the official download instructions, and exits without installing MongoDB.
+  3. After the customer installs the official distribution, setup resumes and initializes rs0.
+  4. Seed data, take backup, restore on a different VM, verify counts and checksums.
+  5. Produce support bundle; inspect redaction.
+  6. Uninstall; data removal is explicit.
+Done: DoD + timed restore evidence + installer test + prerequisite detection test (present/missing/too old) + no-MongoDB-binary artefact check + redaction test.
 Gate: 1
 ```
 

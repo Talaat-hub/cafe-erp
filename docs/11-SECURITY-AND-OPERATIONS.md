@@ -245,7 +245,7 @@ A backup is not trusted until step 7 passes.
 ### 12.1 Install (clean machine)
 
 - Check Windows version, architecture, RAM, disk.
-- Install/verify MongoDB (see ADR-019 on redistribution).
+- **Detect** an existing official MongoDB Community installation and verify a supported version (ADR-019). Never bundle, embed, auto-download or redistribute the server. If it is missing or too old, stop with typed `MONGO_PREREQUISITE_MISSING`, explain the prerequisite, and guide the user to MongoDB's official distribution.
 - Provision single-node replica set idempotently.
 - Create app DB user and roles.
 - Install Store Node as a Windows service.
@@ -345,9 +345,9 @@ Steps:
 
 ## 16. Compliance notes
 
-- **VAT:** records and invoices must support the configured rate and legal fields. Tax advice is the principal's/accountant's responsibility.
-- **E-invoicing:** deferred (ADR-023); fields reserved; no submission in v1.
-- **MongoDB SSPL:** legal review required before commercial redistribution (ADR-019, R-018). Do not bundle server binaries until cleared.
+- **VAT:** records and invoices must support the configured rate and legal fields. Tax advice remains the principal's responsibility.
+- **E-invoicing:** final for v1 (ADR-023, accepted 2026-11-09); fields reserved; no tax-authority submission. The café-facing disclosure is mandatory: a café with a legal e-invoicing obligation needs a separate solution (R-010 accepted).
+- **MongoDB SSPL:** option (a) final (ADR-019, accepted 2026-11-09). Never bundle, embed or redistribute the server; MongoDB Community from the official distribution is a documented prerequisite. The risk is lowered, not removed (R-018 accepted).
 - **Privacy:** a customer-facing privacy notice is required before the pilot; retention and deletion follow `04-DATA-MODEL.md` §8.
 - **Licensing terms:** the commercial terms are the principal's; the software must implement them honestly (30-day lease, expiry, read-only, transfer).
 

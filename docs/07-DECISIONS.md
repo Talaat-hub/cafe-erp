@@ -1,6 +1,6 @@
 # 07 — Decision Log (ADRs) and Provisional Defaults
 
-**Status:** Approved; Gate 0 signed 2026-11-09 (some ADRs remain Proposed)
+**Status:** Approved; Gate 0 signed 2026-11-09; Principal direction 2026-11-09 applied (ADR-019 and ADR-023 accepted; D-008 and D-011 final; weighing disabled in v1; ADR-025)
 **Owner:** Technical Director; principal approves scope, money, compliance and one-way doors
 **Last review:** 2026-11-09
 
@@ -30,12 +30,13 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 | ADR-016 | Signed auto-update with staged rollout and rollback | **Proposed** | Medium |
 | ADR-017 | Payment terminal: manual adapter in v1 | **Proposed** | Medium |
 | ADR-018 | Reporting projections rebuildable and reconciled | Accepted | Low |
-| ADR-019 | MongoDB SSPL redistribution risk | **Open — legal review** | High |
+| ADR-019 | MongoDB SSPL: never bundle the server; official distribution is a documented prerequisite (option a) | **Accepted (Principal 2026-11-09)** | High |
 | ADR-020 | Testing stack: Vitest, fast-check, Playwright, fake devices | Accepted | Low |
 | ADR-021 | Hardware discovery and fingerprint: reimplement narrowly, do not adopt supplied code | Accepted | Medium |
 | ADR-022 | ESC/POS transport: network first, spooler second, spike required | **Proposed** | Medium |
-| ADR-023 | E-invoicing deferred; fields reserved | **Proposed** | Medium |
+| ADR-023 | E-invoicing: no submission in v1; legal fields reserved; A4 invoice; disclosure | **Accepted (Principal 2026-11-09)** | Medium |
 | ADR-024 | AI development governance: Principal → TD → Lead Developer → advisory subagents → skills | Accepted | Low |
+| ADR-025 | Default-driven delivery: no external inputs will arrive; documented defaults and best fits | **Accepted (Principal 2026-11-09)** | Low |
 
 ---
 
@@ -391,18 +392,18 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 
 ## ADR-019: MongoDB SSPL redistribution risk
 
-**Status:** **Open — legal review required before commercial distribution**
-**Date / approver:** 2026-11-09 / principal + legal
+**Status:** **Accepted (Principal, 2026-11-09) — option (a): never bundle the server**
+**Date / approver:** 2026-11-09 / Principal; recorded by TD
 
-**Context:** MongoDB Community Server is licensed under the Server Side Public License (SSPL) 1.0. Distributing MongoDB as part of a commercial product, or offering it as a service, may trigger obligations that are incompatible with a closed-source commercial desktop product. This is a legal question, not a technical preference.
+**Context:** MongoDB Community Server is licensed under the Server Side Public License (SSPL) 1.0. Distributing MongoDB as part of a commercial product, or offering it as a service, may trigger obligations that are incompatible with a closed-source commercial desktop product. This is a legal question, not a technical preference. No lawyer or commercial licence will be available.
 
-**Decision (interim):** Keep MongoDB as the mandated database for development and pilots. Do **not** bundle the MongoDB server binaries in the commercial installer until legal review clears it. Pilots install MongoDB from the official distribution under a documented prerequisite. Record the risk in `08-RISK-REGISTER.md` R-019.
+**Decision (final):** Keep MongoDB as the mandated database. **Never bundle, embed, auto-download or redistribute the MongoDB server binaries** in the installer or any product artefact. MongoDB Community is installed by the customer from MongoDB's official distribution and is a documented prerequisite. The installer detects an existing installation and guides the user to the official installer when it is missing; it does not itself install MongoDB. The risk is recorded in `08-RISK-REGISTER.md` R-018 and the residual is accepted by the Principal.
 
-**Alternatives:** (a) Customer installs MongoDB separately — lowest legal exposure, more setup friction; (b) commercial MongoDB license — cost; (c) switch to PostgreSQL — violates the mandate and requires a new ADR; (d) MongoDB Atlas — conflicts with offline-first.
+**Alternatives:** (a) Customer installs MongoDB separately — chosen: lowest legal exposure, more setup friction; (b) commercial MongoDB licence — rejected: no licence will be purchased; (c) switch to PostgreSQL — violates the mandate and requires a new ADR; (d) MongoDB Atlas — conflicts with offline-first.
 
-**Consequences:** Installer may need a prerequisite step or a licensed redistribution agreement. Pricing must absorb any license cost. This must be resolved before the first paid sale, not before the pilot.
+**Consequences:** The installer needs a prerequisite step and a typed missing-database error; the support guide must explain the prerequisite. Setup friction is accepted. The SSPL risk is **lowered, not removed**; no legal-review gate remains because the Principal accepted the residual risk on 2026-11-09.
 
-**Evidence:** Legal opinion; distribution plan.
+**Evidence:** Principal direction 2026-11-09; Slice 1.3 installer evidence showing detection/guidance and an artefact with no MongoDB binaries; `11-SECURITY-AND-OPERATIONS.md` §12.1.
 
 **Reversal cost:** High.
 
@@ -476,20 +477,20 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 
 ---
 
-## ADR-023: E-invoicing deferred
+## ADR-023: E-invoicing — no submission in v1
 
-**Status:** **Proposed** (deferred)
-**Date / approver:** 2026-11-09 / principal + legal
+**Status:** **Accepted (Principal, 2026-11-09) — final for v1**
+**Date / approver:** 2026-11-09 / Principal; recorded by TD
 
-**Context:** Egypt's e-invoicing regime may apply to some customers. Direct submission requires certification, credentials and connectivity.
+**Context:** Egypt's e-invoicing regime may apply to some customers. Direct submission requires certification, credentials and connectivity. No accountant will be available to confirm the legal position.
 
-**Decision (provisional):** v1 does not submit invoices to any tax authority. It reserves the legal fields (tax registration, invoice UUID, QR, totals) and produces a compliant-looking A4 invoice. Direct integration is a separate project with legal and vendor requirements.
+**Decision (final):** v1 does not submit invoices to any tax authority. It reserves the legal fields (tax registration, invoice UUID, QR, totals) and produces an A4 invoice. The "accountant confirmation before Gate 9" condition is **removed**. The café-facing disclosure is mandatory: a café with a legal e-invoicing obligation needs a separate solution. The residual legal risk is accepted by the Principal.
 
-**Alternatives:** Integrate now (rejected: unknown requirement, delays); ignore fields (rejected: rework).
+**Alternatives:** Integrate now (rejected: unknown requirement, delays); ignore fields (rejected: rework); wait for an accountant (rejected: no accountant will arrive and it blocks delivery).
 
-**Consequences:** Customers with a legal obligation need a separate solution. Must be disclosed in the sales conversation.
+**Consequences:** The disclosure must appear in the demo, onboarding and sales conversation. Fields stay reserved so a future integration does not require rework. No Gate 9 accountant condition remains. The risk is recorded in `08-RISK-REGISTER.md` R-010 and accepted.
 
-**Evidence:** Legal confirmation; invoice template review.
+**Evidence:** Principal direction 2026-11-09; invoice template review; the disclosure text used in the café demo.
 
 **Reversal cost:** Medium.
 
@@ -514,6 +515,32 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 
 ---
 
+## ADR-025: Default-driven delivery — no external inputs
+
+**Status:** **Accepted (Principal, 2026-11-09)**
+**Date / approver:** 2026-11-09 / Principal; recorded by TD
+
+**Context:** The finished product will be demoed to cafés, and each café decides whether to subscribe. The product must be a flexible, maintainable best fit, not a bespoke install. No further external inputs will arrive: no specific hardware models, no accountant, no lawyer. Documents and briefs that wait on such inputs block delivery indefinitely.
+
+**Decision:**
+
+1. From now until the installer `.exe` is built, every open input is resolved with a documented default or best fit. Record the decision and its residual risk **once**, then proceed. Do not re-open it at every gate unless evidence or a customer requirement changes.
+2. **Printers (D-011 final):** generic ESC/POS on 80 mm and 58 mm paper, with the Epson TM-T20III as the reference model. Printer profiles stay configurable so a café's own printer is bound at setup.
+3. **Scale (D-021):** weighing is **disabled in v1** behind the existing `ScalePort` adapter. It is enabled per café only after a protocol is chosen and tested on real hardware.
+4. **E-invoicing (ADR-023 / D-008 final):** no submission to the tax authority; legal fields reserved; A4 invoice; café-facing disclosure; no accountant condition before Gate 9.
+5. **MongoDB (ADR-019 final):** never bundle the server; MongoDB Community from the official distribution is a documented prerequisite; no legal-review gate; residual SSPL risk accepted.
+6. Optimise for a product that can be demoed and subscribed to without a bespoke installation. Configuration replaces customisation.
+
+**Alternatives:** Wait for external inputs (rejected: none will arrive; blocks delivery); choose a single fixed configuration per customer (rejected: not maintainable, not demoable); build bespoke integrations (rejected: cost and support burden).
+
+**Consequences:** Delivery proceeds on recorded defaults. The residual risks in `08-RISK-REGISTER.md` are accepted. A future input can replace a default only through a change request and, where the decision is a one-way door, a new ADR. Slice briefs must not block on missing external inputs.
+
+**Evidence:** Principal direction 2026-11-09; this decision log; `08-RISK-REGISTER.md` §3 risk acceptance; amended Slice 1.2 and 1.3 briefs.
+
+**Reversal cost:** Low — a default is isolated in configuration; a later input replaces it by change request.
+
+---
+
 ## 2. Provisional defaults (reversible, isolated, dated)
 
 A default is not a signed requirement. Each is isolated in configuration and confirmed by a named gate.
@@ -522,24 +549,25 @@ A default is not a signed requirement. Each is isolated in configuration and con
 |---|---|---|---|---|---|---|---|
 | D-001 | Single terminal per store in v1 | Boundary reserved; LAN is a transport change | `settings.topology` | Principal | Setup guide | Medium (re-plan Phase 9) | Decided (Gate 0) |
 | D-002 | EGP, 2 decimals | Config before first sale | `settings.currency` | Principal | Receipts, UI | Low before sale, high after | Decided (Gate 0) |
-| D-003 | VAT 14%, tax-inclusive | Config before first sale; rates versioned | `settings.tax` | Principal/accountant | Receipts, tax report | Low before sale, high after | Decided (Gate 0) |
+| D-003 | VAT 14%, tax-inclusive | Config before first sale; rates versioned | `settings.tax` | Principal | Receipts, tax report | Low before sale, high after | Decided (Gate 0) |
 | D-004 | Timezone `Africa/Cairo` | Config | `settings.timezone` | Principal | Timestamps, reports | Low | Decided (Gate 0) |
 | D-005 | Default locale `ar-EG`, English available | Per-user setting | `settings.locale` | Principal | UI language | Low | Decided (Gate 0) |
 | D-006 | Business day boundary 04:00 | Config before first sale | `settings.businessDay` | Principal | Reports, Z | Medium after data | Gate 2 |
 | D-007 | Manual card terminal | Adapter boundary | `payments.manual` | Principal | Payment screen | Medium | Decided (Gate 0) |
-| D-008 | E-invoicing out of scope | Fields reserved | `settings.compliance` | Principal/legal | Sales conversation | Medium | Deferred (accountant before Gate 9) |
+| D-008 | E-invoicing out of scope; no tax-authority submission | Fields reserved; A4 invoice; café-facing disclosure | `settings.compliance` | Principal | Sales conversation | Medium | Decided (Principal 2026-11-09, ADR-023) |
 | D-009 | 30-day renewable lease; principal-issued signed unlock; hardware-bound | License generator configurable | `licenses` | Principal | Sales terms | Medium | Decided (Gate 0, ADR-012) |
 | D-010 | Local encrypted backup only | Destination configurable | `settings.backup` | Principal | Support guide | Medium | Gate 8 |
-| D-011 | Receipt printer baseline: generic ESC/POS 80 mm and 58 mm; Epson TM-T20III as reference | Adapter/profile | `device_bindings` | Principal/pilot | Setup guide | Low | Gate 6 |
+| D-011 | Receipt printer baseline: generic ESC/POS 80 mm and 58 mm; Epson TM-T20III as reference; profiles configurable | Adapter/profile | `device_bindings` | Principal | Setup guide | Low | Decided (Principal 2026-11-09; final) |
 | D-012 | Inventory deducted on payment | Config; on-send is alternative | `settings.inventory.postingPoint` | Principal | Stock reports | Medium | Gate 3 |
 | D-013 | Negative stock blocked with supervisor override | Config + permission | `settings.inventory.allowNegative` | Principal | POS behavior | Low | Gate 3 |
-| D-014 | Moving weighted average valuation | Alternative FIFO needs migration | `settings.inventory.valuation` | Principal/accountant | Valuation report | Medium | Gate 3 |
+| D-014 | Moving weighted average valuation | Alternative FIFO needs migration | `settings.inventory.valuation` | Principal | Valuation report | Medium | Gate 3 |
 | D-015 | Customer PII retained 2 years after last activity; financial records 7 years | Policy config + anonymization job | `settings.retention` | Principal/legal | Privacy notice | Medium | Gate 8 |
 | D-016 | Fingerprint match policy: exact; 2-of-N components (N includes the optional hashed MAC); disk-only change allowed with audit; 0 matches → read-only | Policy in license verifier | `licensing.matchPolicy` | Principal | Activation/support | Medium | Gate 9 |
-| D-017 | Service charge taxed at default rate | Config | `settings.tax.service` | Principal/accountant | Receipts | Low | Gate 5 |
+| D-017 | Service charge taxed at default rate | Config | `settings.tax.service` | Principal | Receipts | Low | Gate 5 |
 | D-018 | Pilot: 1–2 cafés, 2 weeks | Plan | `06-DELIVERY-PLAN.md` | Principal | Contract | High if unavailable | Gate 9 |
-| D-019 | Receipt `RCP-{terminal}-{YYYYMMDD}-{seq:04}`; invoice `INV-{YYYY}-{seq:06}` | Config | `settings.numbering` | Principal/accountant | Receipts/invoices | Low | Gate 5 |
+| D-019 | Receipt `RCP-{terminal}-{YYYYMMDD}-{seq:04}`; invoice `INV-{YYYY}-{seq:06}` | Config | `settings.numbering` | Principal | Receipts/invoices | Low | Gate 5 |
 | D-020 | Hardware discovery: on-demand scan, 5-minute cache, no production polling | Config/UI | `device_bindings` | TD | Setup screen | Low | Gate 6 |
+| D-021 | Weighing scale disabled in v1 behind `ScalePort`; enable per café only after a protocol is tested on real hardware | Adapter/config; no data migration | `device_bindings.scale` | Principal | Setup guide | Low | Decided (Principal 2026-11-09, ADR-025) |
 
 ---
 
@@ -550,3 +578,4 @@ A default is not a signed requirement. Each is isolated in configuration and con
 3. A proposed ADR authorizes a spike, not production code.
 4. A provisional default is isolated, dated and confirmed. If it is expensive to reverse, stop and escalate.
 5. A decision that exists only in chat does not exist.
+6. Under the Principal direction of 2026-11-09 (ADR-025), a default chosen because no external input will arrive is recorded once with its residual risk and is not re-opened at every gate. A new input replaces it only through a change request; a one-way-door change still needs a new ADR.

@@ -1,13 +1,13 @@
 # Cafe ERP — Technical Direction & Delivery Repository
 
-**Status:** Gate 0 approved 2026-11-09; Phase 1 Slice 1.1 (repo, toolchain, CI, app shell) in review
+**Status:** Gate 0 approved 2026-11-09; Slice 1.1 accepted and merged; **Slice 1.2 authorized**
 **Product owner / principal:** Mahmoud Talaat ([@Talaat-hub](https://github.com/Talaat-hub))
 **Technical Director:** AI TD session (author of this repository)
 **Builder:** AI developer agent (separate session)
 **Repository:** private
 
 > This repository is the single source of truth for **what** we build, **why**, in what **order**, and **how it will be proven**.
-> Gate 0 is signed. **Slice 1.1 is the only authorized build step.** No business features until Gate 1.
+> Gate 0 is signed. **Slice 1.2 is the authorized build step.** No business features until Gate 1. External inputs are resolved by documented defaults and best fits (ADR-025).
 
 ---
 
@@ -36,11 +36,11 @@ It covers:
 | Item | State |
 |---|---|
 | Phase 0 documents | Complete in this commit |
-| Application code | Slice 1.1 only: monorepo, toolchain, hardened Electron shell with one typed RPC stub. No business logic |
+| Application code | Slice 1.1 merged (PR #1, `f96b174`): monorepo, toolchain, hardened Electron shell with one typed RPC stub. Slice 1.2 (Store Node + MongoDB) authorized; no business logic yet |
 | AI development governance | `CLAUDE.md`, `.claude/agents/`, `.claude/skills/`, `docs/17` — configuration only, no application code |
-| CI | `.github/workflows/ci.yml` on `windows-latest`: format, lint, typecheck, unit + coverage, build, secret scan, dependency audit, E2E smoke |
-| Gate 0 | **Approved 2026-11-09** - see `docs/16-GATE-0-REPORT.md` |
-| Pending external input | Printer/scale models; accountant confirmation of e-invoicing before Gate 9 - see `docs/16-GATE-0-REPORT.md` §6 |
+| CI | `.github/workflows/ci.yml` on `windows-latest`: format, lint, typecheck, unit + coverage, build, secret scan, dependency audit, E2E smoke. CI and `main-guard` green on `f96b174` |
+| Gate 0 | **Approved 2026-11-09** - see `docs/16-GATE-0-REPORT.md`; Principal direction addendum 2026-11-09 |
+| External inputs | **None blocking.** Printers (D-011 final), scale (disabled in v1, D-021), e-invoicing (ADR-023) and MongoDB (ADR-019) are resolved by documented defaults and best fits (ADR-025) |
 
 ---
 
@@ -93,7 +93,7 @@ When documents disagree, the higher item governs **until the conflict is formall
 | You are | Do this |
 |---|---|
 | **Principal** | Read `docs/16-GATE-0-REPORT.md`. Sign, correct, or reject. |
-| **Builder agent** | Read `CLAUDE.md`, `handoff/DEVELOPER-START-MESSAGE.md`, `docs/09-DEVELOPER-PLAYBOOK.md`, then `docs/17-AI-DEVELOPMENT-GOVERNANCE.md`. Start only Slice 1.1. |
+| **Builder agent** | Read `CLAUDE.md`, `handoff/DEVELOPER-START-MESSAGE.md`, `docs/09-DEVELOPER-PLAYBOOK.md`, then `docs/17-AI-DEVELOPMENT-GOVERNANCE.md`. Start Slice 1.2 only. |
 | **Reviewer** | Read `docs/00-INDEX.md`, `docs/09-DEVELOPER-PLAYBOOK.md`, `docs/13-TEST-STRATEGY.md`, then the slice report and diff. |
 | **Future TD session** | Read `docs/15-PROGRESS.md` first, verify the tree matches it, then continue. |
 
@@ -136,7 +136,7 @@ Full rules: `docs/09-DEVELOPER-PLAYBOOK.md`.
 
 ## 8. Development
 
-**Prerequisites:** Windows 10/11 x64, Node **24.x** (see `.nvmrc`), Git. Nothing else; Electron is installed by `npm ci`.
+**Prerequisites:** Windows 10/11 x64, Node **24.x** (see `.nvmrc`), Git. Electron is installed by `npm ci`. Slice 1.2 and later also require **MongoDB Community installed from MongoDB's official distribution**; the server is never bundled or redistributed (ADR-019).
 
 ```bash
 npm ci                 # install from the lockfile (preinstall rejects a non-24 Node with SETUP_NODE_VERSION_UNSUPPORTED)
@@ -158,7 +158,7 @@ npm run dev            # build and launch the app shell
 
 ### Layout
 
-`docs/03-ARCHITECTURE.md` §12. In Slice 1.1 only `apps/desktop` and `packages/contracts` contain code; the other folders (`apps/store-node`, `packages/{ui,format,testing}`, `resources/*`) are placeholders for later slices.
+`docs/03-ARCHITECTURE.md` §12. Slice 1.1 delivered `apps/desktop` and `packages/contracts`; Slice 1.2 adds `apps/store-node`. The remaining folders (`packages/{ui,format,testing}`, `resources/*`) are placeholders for later slices.
 
 | Path | Role |
 |---|---|

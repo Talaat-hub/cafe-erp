@@ -95,6 +95,8 @@ Rules:
 
 ## 4. ESC/POS
 
+**Baseline (D-011 final, 2026-11-09):** generic ESC/POS on 80 mm and 58 mm paper, with the Epson TM-T20III as the reference model. Profiles are configurable and bound at setup so a café's own printer can be used. Arabic and 58 mm behaviour must still be proven with golden fixtures and real hardware in Phase 6 (R-002).
+
 ### 4.1 Encoder
 
 Implement a small internal encoder with a command builder and golden byte tests. Do not couple the domain to it.
@@ -190,7 +192,7 @@ The template is versioned. A sale stores the template version used.
 - Number allocated in the sale transaction (`INV-...`).
 - Arabic shaping is handled by Chromium; verify with real content.
 - PDF path is stored with a content hash; the invoice is reproducible from the snapshot.
-- E-invoicing submission is out of scope (ADR-023); fields are reserved.
+- E-invoicing submission is out of scope and final for v1 (ADR-023, accepted 2026-11-09); fields are reserved and the café-facing disclosure is mandatory. A café with a legal e-invoicing obligation needs a separate solution.
 
 ---
 
@@ -220,7 +222,8 @@ The template is versioned. A sale stores the template version used.
 
 ## 10. Weighing scale
 
-- Optional in v1.
+- **v1 default: disabled** (D-021, ADR-025). The `ScalePort` interface and fake remain, but no weighing is enabled at the counter.
+- Enable per café only after a protocol is chosen and tested on real hardware; do not ship an untested protocol.
 - Serial/COM with a configured protocol (baud, parity, data bits, stop bits).
 - `readStable(timeoutMs)` returns a stable weight or a typed error (`SCALE_TIMEOUT`, `SCALE_UNSTABLE`, `SCALE_PROTOCOL_ERROR`).
 - The weight is converted to the item's base unit with integer math.
@@ -503,16 +506,18 @@ fingerprint      = SHA-256(canonicalJson({ v: 1, platform, componentHashes }))
 
 ---
 
-## 18. Pending external inputs
+## 18. External inputs — resolved by default
 
-| Input | Needed for | Status | Default if missing |
+No further external inputs will arrive (ADR-025). The table records the final default or best fit; each is resolved once with its residual risk.
+
+| Input | Needed for | Status | Default / decision |
 |---|---|---|---|
-| Exact receipt printer model(s) | Profile and golden tests | Pending | Generic ESC/POS 80/58; Epson TM-T20III reference |
-| Kitchen printer model | Routing tests | Pending | Same as receipt |
-| Scale model and protocol | `ScalePort` | Pending | Feature disabled |
-| Barcode scanner model | Input timing | Pending | HID keyboard wedge |
-| Card provider and terminal | Payment integration | Pending | Manual adapter |
-| Invoice legal fields / e-invoice requirement | A4 invoice | Pending | Reserved fields, no submission |
+| Exact receipt printer model(s) | Profile and golden tests | **Resolved by default** | D-011 final: generic ESC/POS 80/58; Epson TM-T20III reference; configurable profiles |
+| Kitchen printer model | Routing tests | **Resolved by default** | Same as receipt (D-011) |
+| Scale model and protocol | `ScalePort` | **Resolved by default** | Weighing disabled in v1 (D-021); enable per café after a tested protocol |
+| Barcode scanner model | Input timing | **Resolved by default** | HID keyboard wedge |
+| Card provider and terminal | Payment integration | Pending, non-blocking | Manual adapter (Gate 0 5.3=A) |
+| Invoice legal fields / e-invoice requirement | A4 invoice | **Resolved by default** | Reserved fields, no submission (ADR-023); disclosure |
 | Principal's universal code | Discovery/fingerprint | **Received and classified** | Reimplemented narrowly (ADR-021) |
 | Device-specific SDKs (if any) | Future adapters | Not received | Not integrated |
 
