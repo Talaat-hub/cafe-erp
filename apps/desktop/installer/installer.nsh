@@ -15,6 +15,22 @@
   System::Call 'Kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", t "1")'
 !macroend
 
+; The Store Node runs as SYSTEM from this install folder ("Cafe ERP.exe" as Node). electron-builder's
+; "app is running" check cannot close a SYSTEM process, so stop it first: on re-install/upgrade and
+; on uninstall. Only the SYSTEM-owned instance is touched; a user's open window is left to the
+; standard prompt.
+!macro CAFE_STOP_STORE_NODE
+  nsExec::Exec '"$SYSDIR\schtasks.exe" /End /TN "\CafeERP\StoreNode"'
+  Pop $0
+  nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM "${APP_EXECUTABLE_FILENAME}" /FI "USERNAME eq NT AUTHORITY\SYSTEM"'
+  Pop $0
+  Sleep 1000
+!macroend
+
+!macro customUnInit
+  !insertmacro CAFE_STOP_STORE_NODE
+!macroend
+
 ; Before anything is copied: is an official MongoDB Community Server 7.0+ installed?
 ; Official installs live in %ProgramFiles%\MongoDB\Server\<major.minor>\bin\mongod.exe.
 ; Provisioning re-checks the real `mongod --version` after files are copied.
@@ -45,6 +61,7 @@
     SetErrorLevel 78
     Quit
   cafe_mdb_ok:
+  !insertmacro CAFE_STOP_STORE_NODE
 !macroend
 
 ; After files are copied: provision MongoDB (Windows service), users, configs, backup key,
