@@ -347,7 +347,6 @@ describe('safe-stop, schedule and tampering (QA and security review)', () => {
   });
 
   it('scheduled backups: a due backup is taken on every check', async () => {
-    const before = listBackups(store.config.backup.directory, key).length;
     const node = await startStoreNode(store.config, {
       ...store.nodeOptions(),
       migrations: [M0001_INIT, extraMigration],
@@ -356,9 +355,18 @@ describe('safe-stop, schedule and tampering (QA and security review)', () => {
     });
     try {
       await node.ready;
+      // Same-day retention prunes older backups, so count distinct backups taken (health.lastAt).
+      const seen = new Set<string>();
       await expect
-        .poll(() => listBackups(store.config.backup.directory, key).length, { timeout: 30_000 })
-        .toBeGreaterThanOrEqual(before + 2);
+        .poll(
+          async () => {
+            const backup = (await healthOf(node))['backup'] as { lastAt: string | null };
+            if (backup.lastAt !== null) seen.add(backup.lastAt);
+            return seen.size;
+          },
+          { timeout: 30_000, interval: 100 },
+        )
+        .toBeGreaterThanOrEqual(3);
     } finally {
       await node.close();
     }

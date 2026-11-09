@@ -48,6 +48,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Bundle self-test (packaged Store Node server and logger)
+        run: node apps/store-node/dist/store-node.cjs --self-test
+
       - name: Secret scan (repository + desktop and Store Node bundles)
         run: npm run scan:secrets -- apps/desktop/dist apps/store-node/dist
 
@@ -117,6 +120,13 @@ jobs:
 
       - name: Build installer
         run: npm run dist
+
+      - name: Self-test the packaged Store Node (Electron as Node)
+        shell: pwsh
+        run: |
+          $env:ELECTRON_RUN_AS_NODE = '1'
+          & 'apps/desktop/release/win-unpacked/Cafe ERP.exe' 'apps/desktop/release/win-unpacked/resources/store-node/store-node.cjs' --self-test
+          if ($LASTEXITCODE -ne 0) { throw "packaged Store Node self-test failed: $LASTEXITCODE" }
 
       - name: Installer artefact - no MongoDB binaries, SHA-256 checksum
         shell: pwsh

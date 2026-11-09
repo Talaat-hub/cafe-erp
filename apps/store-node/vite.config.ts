@@ -30,4 +30,7 @@ export default defineConfig(({ mode }): UserConfig => ({
     },
     rolldownOptions: { external },
   },
+  // Resolve packages for Node, never their `browser` builds (pino's browser build has no
+  // `symbols`, which broke the bundled Store Node at startup).
+  resolve: { mainFields: ['module', 'main'], conditions: ['node', 'module'] },
 }));

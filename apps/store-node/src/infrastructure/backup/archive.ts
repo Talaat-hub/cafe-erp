@@ -243,6 +243,12 @@ export async function verifyArchive(
   manifest: BackupManifest,
   key: Buffer,
 ): Promise<Record<string, number>> {
+  if (manifest.keyCheck !== keyCheck(key).toString('hex')) {
+    throw new AppError(
+      ERROR_CODES.BACKUP_KEY_INVALID,
+      'The backup key does not match this backup.',
+    );
+  }
   if (!manifestIsAuthentic(key, manifest)) {
     throw new AppError(
       ERROR_CODES.BACKUP_INTEGRITY_FAILED,
