@@ -150,7 +150,7 @@ Why now: establishes the evidence pipeline before any business code
 Seam: build + process boundary
 Invariants:
   - The renderer has no Node access (checked by build + security test).
-  - CI is green on the exact commit (checked by branch protection).
+  - CI is green on the exact commit (checked by the exact-commit merge procedure and `main-guard`; branch protection unavailable, C-007).
 Rejection paths:
   - Missing Node/Electron version → setup check fails with a typed message.
   - Secret in source → secret scan fails the build.
@@ -165,7 +165,7 @@ Done:
   - TypeScript strict, ESLint, Prettier, Vitest.
   - Electron security baseline from 03-ARCHITECTURE.md §14.
   - Preload exposes a single typed, allowlisted RPC stub; no generic invoke.
-  - CI workflow committed; branch protection documented (principal applies it).
+  - CI workflow committed; main-protection controls documented and enabled (README §8; C-007).
   - README and progress record updated.
 Gate: 1
 ```

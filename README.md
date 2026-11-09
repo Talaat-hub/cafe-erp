@@ -170,13 +170,15 @@ npm run dev            # build and launch the app shell
 
 ### Protecting `main` without GitHub branch protection
 
-GitHub offers no branch protection or rulesets for a private repository on a free personal account (the API returns HTTP 403), and an upgrade is **not planned** (Principal, 2026-11-09). This is the permanent design, not a stopgap. Conflict C-007 (`docs/00-INDEX.md` §5) asks the TD to accept it in place of the Slice 1.1 brief's "checked by branch protection".
+GitHub offers no branch protection or rulesets for a private repository on a free personal account (the API returns HTTP 403), and an upgrade is **not planned** (Principal, 2026-11-09). This is the permanent design, not a stopgap. The TD accepted it on 2026-11-09 in place of the Slice 1.1 brief's "checked by branch protection" (conflict C-007, `docs/00-INDEX.md` §5).
 
 **Rules (everyone, including the owner):**
 
 1. `main` changes only by merging a pull request. Nobody pushes to `main` directly.
 2. A PR merges only when **`verify (windows-latest)`** is green on its exact head commit, and that commit is the one named in the slice report.
-3. No force-push and no deletion of `main`. No force-push on any shared branch (`09-DEVELOPER-PLAYBOOK` §7).
+3. `main` changes only by **merge commit** (no squash or rebase merges), so the commit CI verified is in `main`'s history.
+4. No force-push and no deletion of `main`. No force-push on any shared branch (`09-DEVELOPER-PLAYBOOK` §7).
+5. `git push --no-verify` is **forbidden** (TD, 2026-11-09).
 
 **How they are enforced:**
 
@@ -184,7 +186,7 @@ GitHub offers no branch protection or rulesets for a private repository on a fre
 |---|---|---|
 | `.githooks/pre-push` (enabled automatically by `npm ci` through the `prepare` script, which sets `core.hooksPath`) | Prevent (local) | Refuses any push to `main` (`PUSH_TO_MAIN_BLOCKED`), deleting `main`, and any force-push that would drop commits (`FORCE_PUSH_BLOCKED`) |
 | Merge procedure (below) | Prevent | `--match-head-commit` makes GitHub refuse the merge if the PR head is not the exact commit CI verified |
-| `.github/workflows/main-guard.yml` | Detect | On every push to `main`: fails if it was a force-push, if the commit did not come from a merged PR, or if that PR's head had no green `verify (windows-latest)`. A failure turns `main` red and emails the owner |
+| `.github/workflows/main-guard.yml` | Detect | On every push to `main` (and on manual dispatch): fails on a force-push (`MAIN_FORCE_PUSHED`), on a commit that is not a two-parent merge commit (`MAIN_NOT_MERGE_COMMIT`), on a merge commit not created by merging a PR (`MAIN_DIRECT_PUSH`), or when the merge commit's second parent, the exact merged head, has no green `verify (windows-latest)` (`MAIN_MERGED_WITHOUT_GREEN_CI`). A failure turns `main` red and emails the owner |
 | `.github/workflows/ci.yml` | Detect | Re-runs the full gate on every push, including the merge commit on `main` |
 | Review of each slice by the TD / a fresh session | Prevent | No merge without written acceptance (`09-DEVELOPER-PLAYBOOK` §5) |
 
@@ -195,11 +197,11 @@ gh pr checks <N> --watch --fail-fast
 gh pr merge <N> --merge --match-head-commit <SHA>
 ```
 
-Use a merge commit, not a squash, so the commit CI verified stays in `main`'s history.
+Always `--merge` (never `--squash` or `--rebase`): `main-guard` checks the merge commit's second parent, so other merge styles fail it.
 
 **If `main-guard` fails:** stop all merges, tell the TD, and fix forward with a revert PR. Never force-push `main` to undo it.
 
-**Limits (accepted, not hidden):** the pre-push hook only protects clones where `npm ci` has run, and `git push --no-verify` skips it. Never use `--no-verify` here: `main-guard` will still catch the push after the fact. Nothing on GitHub's side *prevents* a direct or force push to `main`. Someone with write access can also disable or delete the guard workflow, which would show up in `main`'s history. GitHub Actions minutes are capped on this plan (2,000/month; Windows minutes count double).
+**Limits (accepted, not hidden):** the pre-push hook only protects clones where `npm ci` has run, and `git push --no-verify` skips it (forbidden; `main-guard` still catches the result after the fact). Nothing on GitHub's side *prevents* a direct or force push to `main`. Someone with write access can also disable or delete the guard workflow, which would show up in `main`'s history. GitHub Actions minutes are capped on this plan (2,000/month; Windows minutes count double).
 
 ## 9. License
 

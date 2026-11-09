@@ -13,7 +13,7 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 - One typed, allowlisted RPC (`app:get-info`) with strict Zod validation, sender check and typed error envelope.
 - `scripts/check-env.mjs` (typed `SETUP_*` codes) and `scripts/scan-secrets.mjs` (zero-dependency secret scan).
 - CI on `windows-latest`: format, lint, typecheck, unit + coverage, build, secret scan, `npm audit --audit-level=high`, E2E smoke. Actions pinned by SHA.
-- `main-guard` workflow, an exact-commit merge procedure and a `.githooks/pre-push` hook (enabled by `npm ci`), replacing GitHub branch protection, which is not available on the repository's plan (C-007).
+- `main-guard` workflow (requires a PR merge commit whose second parent had green CI), an exact-commit merge procedure and a `.githooks/pre-push` hook (enabled by `npm ci`), replacing GitHub branch protection, which is not available on the repository's plan (C-007, accepted by the TD 2026-11-09).
 
 ### Added
 - `docs/17-AI-DEVELOPMENT-GOVERNANCE.md` — authority hierarchy, agent roster, skill roster, activation policy, TD↔Developer protocol, conflict resolutions.

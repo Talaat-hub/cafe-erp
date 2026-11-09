@@ -111,7 +111,7 @@ When two documents disagree, the higher item governs **until the conflict is for
 
 | ID | Date | Between | Summary | Governing ref | Status | Deadline |
 |---|---|---|---|---|---|---|
-| C-007 | 2026-11-09 | `06-DELIVERY-PLAN` §4.1 (Slice 1.1 invariant "CI is green on the exact commit (checked by branch protection)") vs. the repository's GitHub plan | Branch protection and rulesets return HTTP 403 for a private repo on a free personal account, and the Principal does not plan to upgrade. The invariant cannot be checked the way the brief names. Proposed replacement: local pre-push hook (prevent) + exact-commit merge procedure (prevent) + `main-guard` workflow (detect); see README §8 | `06-DELIVERY-PLAN` §4.1; Principal decision 2026-11-09 | **Open: TD to accept or amend the brief** | Before Slice 1.1 merges |
+| C-007 | 2026-11-09 | `06-DELIVERY-PLAN` §4.1 (Slice 1.1 invariant "CI is green on the exact commit (checked by branch protection)") vs. the repository's GitHub plan | Branch protection and rulesets return HTTP 403 for a private repo on a free personal account, and the Principal does not plan to upgrade. The invariant cannot be checked the way the brief names. Proposed replacement: local pre-push hook (prevent) + exact-commit merge procedure (prevent) + `main-guard` workflow (detect); see README §8 | `06-DELIVERY-PLAN` §4.1; Principal decision 2026-11-09 | **Accepted (TD, 2026-11-09), option A.** `06-DELIVERY-PLAN` §4.1 amended | Closed |
 
 ---
 

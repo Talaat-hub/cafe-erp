@@ -19,7 +19,7 @@
 | Application code | Slice 1.1 shell only (no business logic, no MongoDB) |
 | Gate 0 | **Approved 2026-11-09** — 5.1=A, 5.2=A, 5.3=A, 5.4=C, 5.5=C (custom) |
 | Next authorized slice | None. Slice 1.2 needs TD acceptance of 1.1 and a brief |
-| Harness | Claude Code (desktop app), model Opus 5.5, with the Ponytail plugin. One harness per branch |
+| Harness | Claude Code (desktop app), model Opus 5.5. One harness per branch. Ponytail is enabled on the builder's machine at user scope only; pinning it in the repo is PR #2 (not merged) |
 
 ---
 
@@ -61,7 +61,7 @@
 
 ## 4. Next three actions
 
-1. **TD:** review the Slice 1.1 PR and report against the exact head commit; decide the open items in the report §8 (secret-scan tool, dev-mode loading) and conflict C-007 (how `main` is protected without branch protection).
+1. **TD:** review the Slice 1.1 PR and report against the exact head commit; TD decisions on Q1/Q2/C-007/Q4 are recorded in the report; merge with the README §8 procedure once clean.
 2. **Principal:** review the `chore/ponytail-plugin` PR.
 3. **Builder:** wait. Do not start Slice 1.2 until the TD accepts 1.1 and issues its brief. Principal still owes printer/scale models and the e-invoicing confirmation before Gate 9.
 
@@ -99,7 +99,7 @@
 | ID | Type | Description | Governing reference | Deadline |
 |---|---|---|---|---|
 | — | — | No open blockers | — | — |
-| N-001 | Constraint | `main` has no GitHub-enforced protection: private repo on a free personal account (HTTP 403), and an upgrade is not planned. Permanent posture: local pre-push hook (enabled by `npm ci`) + exact-commit merge procedure + `main-guard` workflow (README §8). Principal approved the hook 2026-11-09. Raised as C-007 against the Slice 1.1 brief | `00-INDEX` §5 C-007; `09-DEVELOPER-PLAYBOOK` §7 | TD decision before Slice 1.1 merges |
+| N-001 | Constraint | `main` has no GitHub-enforced protection: private repo on a free personal account (HTTP 403), and an upgrade is not planned. Permanent posture: local pre-push hook (enabled by `npm ci`) + exact-commit merge procedure + `main-guard` workflow (README §8). Principal approved the hook 2026-11-09. C-007 **accepted by the TD 2026-11-09** (option A); brief amended | `00-INDEX` §5 C-007; `09-DEVELOPER-PLAYBOOK` §7 | Closed (accepted by TD 2026-11-09) |
 
 ---
 
