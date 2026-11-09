@@ -168,14 +168,16 @@ npm run dev            # build and launch the app shell
 | `packages/contracts` | RPC allowlist, Zod schemas, typed error codes |
 | `scripts/` | `check-env.mjs`, `scan-secrets.mjs` |
 
-### Branch protection (Principal applies)
+### Branch protection (process-only until a GitHub Pro upgrade)
 
-On `main` in GitHub → Settings → Branches (or Rulesets):
+GitHub does not offer branch protection or rulesets for a private repository on a free personal account (API returns HTTP 403). Decided by the Principal on 2026-11-09: **process-only for now**. Until the plan changes, these rules are enforced by discipline (`09-DEVELOPER-PLAYBOOK` §7), not by GitHub:
 
-1. Require a pull request before merging (at least 1 approval).
-2. Require status check **`verify (windows-latest)`** to pass, and require branches to be up to date.
-3. Block force pushes and branch deletion.
-4. Include administrators.
+1. Every change reaches `main` through a pull request; nobody pushes to `main` directly.
+2. Merge only when check **`verify (windows-latest)`** is green on the PR's exact head commit, and the branch is up to date with `main`.
+3. No force-push and no branch deletion on `main`.
+4. These rules apply to the repository owner as well.
+
+When the account is upgraded, apply the same rules in GitHub with **0 required approvals**. The owner is the only collaborator and GitHub does not allow approving your own PR, so a 1-approval rule with "include administrators" would block every merge.
 
 ## 9. License
 

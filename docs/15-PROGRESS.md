@@ -62,7 +62,7 @@
 ## 4. Next three actions
 
 1. **TD:** review the Slice 1.1 PR and report against the exact head commit; decide the open items in the report §8 (secret-scan tool, dev-mode loading).
-2. **Principal:** apply branch protection on `main` (README §8); review the `chore/ponytail-plugin` PR.
+2. **Principal:** review the `chore/ponytail-plugin` PR. Branch protection is process-only (README §8) until the account is upgraded to GitHub Pro.
 3. **Builder:** wait. Do not start Slice 1.2 until the TD accepts 1.1 and issues its brief. Principal still owes printer/scale models and the e-invoicing confirmation before Gate 9.
 
 ---
@@ -99,6 +99,7 @@
 | ID | Type | Description | Governing reference | Deadline |
 |---|---|---|---|---|
 | — | — | No open blockers | — | — |
+| N-001 | Constraint | `main` has no GitHub-enforced protection: private repo on a free personal account (HTTP 403). Principal chose process-only on 2026-11-09; rules in README §8 | `09-DEVELOPER-PLAYBOOK` §7 | Revisit on a GitHub Pro upgrade |
 
 ---
 
