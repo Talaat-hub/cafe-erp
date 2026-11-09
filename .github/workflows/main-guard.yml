@@ -1,0 +1,53 @@
+# GitHub branch protection is unavailable for this repository's plan (README §8, C-007).
+# This workflow cannot prevent a bad push to main, but it fails loudly (red main + owner email)
+# when main changes by force-push, by direct push, or by merging a PR without green CI.
+name: Main guard
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+
+jobs:
+  guard:
+    name: main guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Reject force-push
+        if: github.event.forced
+        run: |
+          echo "::error::MAIN_FORCE_PUSHED: ${{ github.event.before }} -> ${{ github.sha }}"
+          exit 1
+
+      - name: Require a merged PR whose exact head had green CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          pr=""
+          # The commit-to-PR association can lag a few seconds behind the merge.
+          for attempt in 1 2 3 4 5 6; do
+            pr=$(gh api "repos/$REPO/commits/$SHA/pulls" \
+              --jq '[.[] | select(.merged_at != null and .base.ref == "main")][0] // empty | "\(.number) \(.head.sha)"')
+            [ -n "$pr" ] && break
+            sleep 10
+          done
+          if [ -z "$pr" ]; then
+            echo "::error::MAIN_DIRECT_PUSH: $SHA did not arrive through a merged pull request."
+            exit 1
+          fi
+          set -- $pr
+          green=$(gh api "repos/$REPO/commits/$2/check-runs?check_name=verify%20(windows-latest)" \
+            --jq '[.check_runs[] | select(.conclusion == "success")] | length')
+          if [ "$green" = "0" ]; then
+            echo "::error::MAIN_MERGED_WITHOUT_GREEN_CI: PR #$1 head $2 has no successful verify (windows-latest) run."
+            exit 1
+          fi
+          echo "OK: $SHA came from PR #$1; its head $2 passed verify (windows-latest)."
