@@ -237,6 +237,7 @@ jobs:
           if (-not (Test-Path 'C:\ProgramData\CafeERP\db')) { throw 'data was deleted without being asked' }
           if (Test-Path 'C:\Program Files\Cafe ERP\Cafe ERP.exe') { throw 'app files remain' }
           'uninstall OK: services removed, data kept'
+          exit 0 # the expected 'task not found' above leaves a non-zero native exit code
 
       - name: Re-install over kept data, then uninstall with /PURGE - data deleted only when asked
         shell: pwsh
@@ -260,6 +261,7 @@ jobs:
           Get-Content 'C:\ProgramData\CafeERP\logs\store-node-*.log' -Tail 40 -ErrorAction SilentlyContinue
           sc.exe query CafeERP-MongoDB
           schtasks /Query /TN '\CafeERP\StoreNode' /V /FO LIST
+          exit 0
 
       - name: Upload installer and checksum
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
