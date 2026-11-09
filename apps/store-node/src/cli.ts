@@ -1,0 +1,24 @@
+import { ERROR_CODES } from '@cafe-erp/contracts/errors';
+import { isAppError } from './application/errors.ts';
+
+/** Exit code for a configuration problem a restart cannot fix (sysexits EX_CONFIG): no crash loop. */
+export const EXIT_CONFIG = 78;
+
+/** One JSON line per event on stderr; no stack traces, no secrets. */
+export function report(level: 'info' | 'fatal', fields: Record<string, unknown>): void {
+  process.stderr.write(`${JSON.stringify({ level, time: new Date().toISOString(), ...fields })}\n`);
+}
+
+/** Maps a failure to a typed report and exit code. Unknown errors are reported without details. */
+export function exitCodeFor(e: unknown, unknownCode: string = ERROR_CODES.INTERNAL_ERROR): number {
+  if (isAppError(e)) {
+    report('fatal', {
+      code: e.code,
+      message: e.message,
+      ...(e.details ? { details: e.details } : {}),
+    });
+    return EXIT_CONFIG;
+  }
+  report('fatal', { code: unknownCode, message: 'Unexpected failure.' });
+  return 1;
+}

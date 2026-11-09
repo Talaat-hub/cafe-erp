@@ -14,6 +14,9 @@
     "apps/desktop/src/main/**/*.ts",
     "apps/desktop/src/preload/**/*.ts",
     "apps/desktop/e2e/**/*.ts",
-    "apps/desktop/test/**/*.ts"
+    "apps/desktop/test/**/*.ts",
+    "apps/store-node/*.ts",
+    "apps/store-node/src/**/*.ts",
+    "apps/store-node/test/**/*.ts"
   ]
 }
