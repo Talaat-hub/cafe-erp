@@ -124,9 +124,13 @@ jobs:
       - name: Self-test the packaged Store Node (Electron as Node)
         shell: pwsh
         run: |
+          # Electron's exe is a GUI-subsystem program: PowerShell's `&` neither waits for it nor sets
+          # $LASTEXITCODE, so start it explicitly and read its exit code.
           $env:ELECTRON_RUN_AS_NODE = '1'
-          & 'apps/desktop/release/win-unpacked/Cafe ERP.exe' 'apps/desktop/release/win-unpacked/resources/store-node/store-node.cjs' --self-test
-          if ($LASTEXITCODE -ne 0) { throw "packaged Store Node self-test failed: $LASTEXITCODE" }
+          $exe = (Resolve-Path 'apps/desktop/release/win-unpacked/Cafe ERP.exe').Path
+          $cjs = (Resolve-Path 'apps/desktop/release/win-unpacked/resources/store-node/store-node.cjs').Path
+          $p = Start-Process $exe -ArgumentList "`"$cjs`"", '--self-test' -Wait -PassThru -NoNewWindow
+          if ($p.ExitCode -ne 0) { throw "packaged Store Node self-test failed: $($p.ExitCode)" }
 
       - name: Installer artefact - no MongoDB binaries, SHA-256 checksum
         shell: pwsh
@@ -206,8 +210,8 @@ jobs:
         shell: pwsh
         run: |
           $env:ELECTRON_RUN_AS_NODE = '1'
-          & 'C:\Program Files\Cafe ERP\Cafe ERP.exe' 'C:\Program Files\Cafe ERP\resources\store-node\support-bundle.cjs' --out $env:RUNNER_TEMP
-          if ($LASTEXITCODE -ne 0) { throw "support bundle failed: $LASTEXITCODE" }
+          $p = Start-Process 'C:\Program Files\Cafe ERP\Cafe ERP.exe' -ArgumentList '"C:\Program Files\Cafe ERP\resources\store-node\support-bundle.cjs"', '--out', "`"$env:RUNNER_TEMP`"" -Wait -PassThru -NoNewWindow
+          if ($p.ExitCode -ne 0) { throw "support bundle failed: $($p.ExitCode)" }
           Remove-Item Env:ELECTRON_RUN_AS_NODE
           $bundle = Get-ChildItem "$env:RUNNER_TEMP\CafeERP-support-*.json" | Select-Object -First 1
           $text = Get-Content $bundle.FullName -Raw
