@@ -31,6 +31,24 @@
   !insertmacro CAFE_STOP_STORE_NODE
 !macroend
 
+; Replaces electron-builder's running-app check (which runs before customUnInit in a silent
+; uninstall and cannot close a SYSTEM process). First stop the SYSTEM Store Node, then handle a
+; desktop window the same way the default does: ask (OK by default when silent) and close it.
+!macro customCheckAppRunning
+  !insertmacro CAFE_STOP_STORE_NODE
+  nsExec::ExecToStack '"$SYSDIR\cmd.exe" /c ""$SYSDIR\tasklist.exe" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}" /NH | "$SYSDIR\find.exe" /I "${APP_EXECUTABLE_FILENAME}""'
+  Pop $0
+  Pop $1
+  StrCmp $0 "0" 0 cafe_app_closed
+    MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "Cafe ERP is open. Click OK to close it and continue." /SD IDOK IDOK cafe_app_kill
+    Quit
+  cafe_app_kill:
+    nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM "${APP_EXECUTABLE_FILENAME}"'
+    Pop $0
+    Sleep 1000
+  cafe_app_closed:
+!macroend
+
 ; Before anything is copied: is an official MongoDB Community Server 7.0+ installed?
 ; Official installs live in %ProgramFiles%\MongoDB\Server\<major.minor>\bin\mongod.exe.
 ; Provisioning re-checks the real `mongod --version` after files are copied.
