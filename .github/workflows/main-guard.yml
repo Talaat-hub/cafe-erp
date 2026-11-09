@@ -1,0 +1,63 @@
+# GitHub branch protection is unavailable for this repository's plan (README §8, C-007, accepted by
+# the TD 2026-11-09). This workflow cannot prevent a bad push to main, but it fails loudly (red main +
+# owner email) when main changes by force-push, by direct push, by a non-merge commit (squash/rebase),
+# or by merging a PR whose verified head had no green CI.
+name: Main guard
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+
+jobs:
+  guard:
+    name: main guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Reject force-push
+        if: github.event_name == 'push' && github.event.forced
+        run: |
+          echo "::error::MAIN_FORCE_PUSHED: ${{ github.event.before }} -> ${{ github.sha }}"
+          exit 1
+
+      - name: Require a PR merge commit whose second parent had green CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          # A real merge commit has two parents; the second parent is the exact PR head that was merged.
+          parents=$(gh api "repos/$REPO/commits/$SHA" --jq '.parents | length')
+          if [ "$parents" != "2" ]; then
+            echo "::error::MAIN_NOT_MERGE_COMMIT: $SHA has $parents parent(s); main changes only by merge commit (README §8)."
+            exit 1
+          fi
+          merged_head=$(gh api "repos/$REPO/commits/$SHA" --jq '.parents[1].sha')
+
+          pr=""
+          # The commit-to-PR association can lag a few seconds behind the merge.
+          for attempt in 1 2 3 4 5 6; do
+            pr=$(gh api "repos/$REPO/commits/$SHA/pulls" \
+              --jq "[.[] | select(.merged_at != null and .base.ref == \"main\" and .merge_commit_sha == \"$SHA\")][0].number // empty")
+            [ -n "$pr" ] && break
+            sleep 10
+          done
+          if [ -z "$pr" ]; then
+            echo "::error::MAIN_DIRECT_PUSH: merge commit $SHA was not created by merging a pull request."
+            exit 1
+          fi
+
+          green=$(gh api "repos/$REPO/commits/$merged_head/check-runs?check_name=verify%20(windows-latest)" \
+            --jq '[.check_runs[] | select(.conclusion == "success")] | length')
+          if [ "$green" = "0" ]; then
+            echo "::error::MAIN_MERGED_WITHOUT_GREEN_CI: PR #$pr merged head $merged_head has no successful verify (windows-latest) run."
+            exit 1
+          fi
+          echo "OK: $SHA merges PR #$pr; merged head $merged_head passed verify (windows-latest)."

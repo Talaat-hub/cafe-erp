@@ -1,0 +1,89 @@
+import { app, BrowserWindow, ipcMain, net, protocol, session } from 'electron';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { ERROR_CODES, RPC_CHANNELS } from '@cafe-erp/contracts';
+import { handleRpc } from './rpc.ts';
+import {
+  APP_ENTRY_URL,
+  APP_SCHEME,
+  CONTENT_SECURITY_POLICY,
+  WEB_PREFERENCES,
+  isTrustedSender,
+  resolveAppAsset,
+} from './security.ts';
+
+const RENDERER_DIR = join(__dirname, '..', 'renderer');
+
+app.enableSandbox();
+protocol.registerSchemesAsPrivileged([
+  { scheme: APP_SCHEME, privileges: { standard: true, secure: true } },
+]);
+
+// Applies to every webContents, including any created later.
+app.on('web-contents-created', (_event, contents) => {
+  contents.on('will-navigate', (event) => {
+    event.preventDefault();
+  });
+  contents.on('will-attach-webview', (event) => {
+    event.preventDefault();
+  });
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+});
+
+function registerAppProtocol(): void {
+  protocol.handle(APP_SCHEME, async (request) => {
+    const file = resolveAppAsset(RENDERER_DIR, request.url);
+    if (file === null) return new Response('Not found', { status: 404 });
+    const res = await net.fetch(pathToFileURL(file).toString());
+    const headers = new Headers(res.headers);
+    headers.set('Content-Security-Policy', CONTENT_SECURITY_POLICY);
+    headers.set('X-Content-Type-Options', 'nosniff');
+    return new Response(res.body, { status: res.status, headers });
+  });
+}
+
+function registerRpc(): void {
+  const ctx = { appName: app.getName(), appVersion: app.getVersion() };
+  for (const channel of Object.values(RPC_CHANNELS)) {
+    ipcMain.handle(channel, (event, payload: unknown) => {
+      if (!isTrustedSender(event.senderFrame?.url)) {
+        return {
+          ok: false,
+          error: { code: ERROR_CODES.RPC_SENDER_NOT_TRUSTED, message: 'Untrusted sender.' },
+        };
+      }
+      return handleRpc(channel, payload, ctx);
+    });
+  }
+}
+
+function createWindow(): void {
+  const win = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    show: false,
+    webPreferences: {
+      ...WEB_PREFERENCES,
+      devTools: !app.isPackaged,
+      preload: join(__dirname, '..', 'preload', 'preload.cjs'),
+    },
+  });
+  win.once('ready-to-show', () => {
+    win.show();
+  });
+  void win.loadURL(APP_ENTRY_URL);
+}
+
+void app.whenReady().then(() => {
+  session.defaultSession.setPermissionRequestHandler((_wc, _perm, callback) => {
+    callback(false);
+  });
+  session.defaultSession.setPermissionCheckHandler(() => false);
+  registerAppProtocol();
+  registerRpc();
+  createWindow();
+});
+
+app.on('window-all-closed', () => {
+  app.quit();
+});

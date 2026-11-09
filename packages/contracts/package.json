@@ -1,0 +1,14 @@
+{
+  "name": "@cafe-erp/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./channels": "./src/channels.ts",
+    "./errors": "./src/errors.ts"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

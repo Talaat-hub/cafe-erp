@@ -1,6 +1,6 @@
 # Cafe ERP — Technical Direction & Delivery Repository
 
-**Status:** Phase 0 - Direction complete; Gate 0 approved 2026-11-09; Phase 1 authorized for Slice 1.1 only
+**Status:** Gate 0 approved 2026-11-09; Phase 1 Slice 1.1 (repo, toolchain, CI, app shell) in review
 **Product owner / principal:** Mahmoud Talaat ([@Talaat-hub](https://github.com/Talaat-hub))
 **Technical Director:** AI TD session (author of this repository)
 **Builder:** AI developer agent (separate session)
@@ -36,9 +36,9 @@ It covers:
 | Item | State |
 |---|---|
 | Phase 0 documents | Complete in this commit |
-| Application code | None. Slice 1.1 is the first authorized build step |
+| Application code | Slice 1.1 only: monorepo, toolchain, hardened Electron shell with one typed RPC stub. No business logic |
 | AI development governance | `CLAUDE.md`, `.claude/agents/`, `.claude/skills/`, `docs/17` — configuration only, no application code |
-| CI | Not created yet (Slice 1.1) |
+| CI | `.github/workflows/ci.yml` on `windows-latest`: format, lint, typecheck, unit + coverage, build, secret scan, dependency audit, E2E smoke |
 | Gate 0 | **Approved 2026-11-09** - see `docs/16-GATE-0-REPORT.md` |
 | Pending external input | Printer/scale models; accountant confirmation of e-invoicing before Gate 9 - see `docs/16-GATE-0-REPORT.md` §6 |
 
@@ -134,6 +134,75 @@ Full rules: `docs/09-DEVELOPER-PLAYBOOK.md`.
 
 ---
 
-## 8. License
+## 8. Development
+
+**Prerequisites:** Windows 10/11 x64, Node **24.x** (see `.nvmrc`), Git. Nothing else; Electron is installed by `npm ci`.
+
+```bash
+npm ci                 # install from the lockfile (preinstall rejects a non-24 Node with SETUP_NODE_VERSION_UNSUPPORTED)
+npm run build          # setup check, then build main, preload and renderer
+npm test               # unit tests (Vitest)
+npm run dev            # build and launch the app shell
+```
+
+| Command | What it proves |
+|---|---|
+| `npm run check:env` | Node 24.x and the pinned Electron are present; typed `SETUP_*` codes otherwise |
+| `npm run format:check` | Prettier formatting |
+| `npm run lint` | ESLint (typescript-eslint strict, type-checked), zero warnings; renderer may not import Node/Electron |
+| `npm run typecheck` | `tsc` strict for Node-side code and, separately, for the renderer with no Node types |
+| `npm run test:coverage` | Unit tests with a v8 coverage report in `coverage/` |
+| `npm run test:e2e` | Playwright launches the built Electron app and probes the security boundary |
+| `npm run scan:secrets -- apps/desktop/dist` | Secret scan of tracked files and the built bundles |
+| `npm audit --audit-level=high` | No high/critical advisories |
+
+### Layout
+
+`docs/03-ARCHITECTURE.md` §12. In Slice 1.1 only `apps/desktop` and `packages/contracts` contain code; the other folders (`apps/store-node`, `packages/{ui,format,testing}`, `resources/*`) are placeholders for later slices.
+
+| Path | Role |
+|---|---|
+| `apps/desktop/src/main` | Electron main: window, `app://` protocol, CSP, navigation/permission guards, RPC dispatch |
+| `apps/desktop/src/preload` | Exposes `window.cafe.getAppInfo()` only. No `ipcRenderer`, no generic invoke |
+| `apps/desktop/src/renderer` | React placeholder shell (version + health placeholder) |
+| `packages/contracts` | RPC allowlist, Zod schemas, typed error codes |
+| `scripts/` | `check-env.mjs`, `scan-secrets.mjs` |
+
+### Protecting `main` without GitHub branch protection
+
+GitHub offers no branch protection or rulesets for a private repository on a free personal account (the API returns HTTP 403), and an upgrade is **not planned** (Principal, 2026-11-09). This is the permanent design, not a stopgap. The TD accepted it on 2026-11-09 in place of the Slice 1.1 brief's "checked by branch protection" (conflict C-007, `docs/00-INDEX.md` §5).
+
+**Rules (everyone, including the owner):**
+
+1. `main` changes only by merging a pull request. Nobody pushes to `main` directly.
+2. A PR merges only when **`verify (windows-latest)`** is green on its exact head commit, and that commit is the one named in the slice report.
+3. `main` changes only by **merge commit** (no squash or rebase merges), so the commit CI verified is in `main`'s history.
+4. No force-push and no deletion of `main`. No force-push on any shared branch (`09-DEVELOPER-PLAYBOOK` §7).
+5. `git push --no-verify` is **forbidden** (TD, 2026-11-09).
+
+**How they are enforced:**
+
+| Control | Type | What it does |
+|---|---|---|
+| `.githooks/pre-push` (enabled automatically by `npm ci` through the `prepare` script, which sets `core.hooksPath`) | Prevent (local) | Refuses any push to `main` (`PUSH_TO_MAIN_BLOCKED`), deleting `main`, and any force-push that would drop commits (`FORCE_PUSH_BLOCKED`) |
+| Merge procedure (below) | Prevent | `--match-head-commit` makes GitHub refuse the merge if the PR head is not the exact commit CI verified |
+| `.github/workflows/main-guard.yml` | Detect | On every push to `main` (and on manual dispatch): fails on a force-push (`MAIN_FORCE_PUSHED`), on a commit that is not a two-parent merge commit (`MAIN_NOT_MERGE_COMMIT`), on a merge commit not created by merging a PR (`MAIN_DIRECT_PUSH`), or when the merge commit's second parent, the exact merged head, has no green `verify (windows-latest)` (`MAIN_MERGED_WITHOUT_GREEN_CI`). A failure turns `main` red and emails the owner |
+| `.github/workflows/ci.yml` | Detect | Re-runs the full gate on every push, including the merge commit on `main` |
+| Review of each slice by the TD / a fresh session | Prevent | No merge without written acceptance (`09-DEVELOPER-PLAYBOOK` §5) |
+
+**Merge procedure** (`<N>` = PR number, `<SHA>` = full head SHA from the slice report):
+
+```bash
+gh pr checks <N> --watch --fail-fast
+gh pr merge <N> --merge --match-head-commit <SHA>
+```
+
+Always `--merge` (never `--squash` or `--rebase`): `main-guard` checks the merge commit's second parent, so other merge styles fail it.
+
+**If `main-guard` fails:** stop all merges, tell the TD, and fix forward with a revert PR. Never force-push `main` to undo it.
+
+**Limits (accepted, not hidden):** the pre-push hook only protects clones where `npm ci` has run, and `git push --no-verify` skips it (forbidden; `main-guard` still catches the result after the fact). Nothing on GitHub's side *prevents* a direct or force push to `main`. Someone with write access can also disable or delete the guard workflow, which would show up in `main`'s history. GitHub Actions minutes are capped on this plan (2,000/month; Windows minutes count double).
+
+## 9. License
 
 Proprietary and confidential. All rights reserved. See [LICENSE](LICENSE).

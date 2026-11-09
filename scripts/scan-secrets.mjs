@@ -1,0 +1,87 @@
+// @ts-check
+// Zero-dependency secret scan over git-tracked files and, optionally, build output directories.
+// shortcut: pattern list, not entropy analysis; TD may replace with gitleaks (see slice 1.1 report).
+import { execFileSync } from 'node:child_process';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** @type {{ id: string, re: RegExp }[]} */
+export const RULES = [
+  { id: 'private-key', re: /-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----/ },
+  { id: 'aws-access-key', re: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/ },
+  { id: 'github-token', re: /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})\b/ },
+  { id: 'slack-token', re: /\bxox[abprs]-[A-Za-z0-9-]{10,}/ },
+  { id: 'google-api-key', re: /\bAIza[0-9A-Za-z_-]{35}\b/ },
+  { id: 'stripe-live-key', re: /\b[sr]k_live_[0-9A-Za-z]{16,}/ },
+  { id: 'jwt', re: /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/ },
+  { id: 'mongodb-uri-credentials', re: /mongodb(?:\+srv)?:\/\/[^\s:/@"'`]+:[^\s@"'`]+@/ },
+  {
+    id: 'hardcoded-credential',
+    re: /\b(?:password|passwd|secret|api[_-]?key|access[_-]?token|private[_-]?key)\b["']?\s*[:=]\s*["'][^"'\s]{8,}["']/i,
+  },
+];
+
+/**
+ * @param {string} text
+ * @returns {{ rule: string, line: number }[]}
+ */
+export function scanText(text) {
+  const findings = [];
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    for (const { id, re } of RULES) {
+      if (re.test(lines[i] ?? '')) findings.push({ rule: id, line: i + 1 });
+    }
+  }
+  return findings;
+}
+
+/** @param {string} dir @returns {string[]} */
+function walk(dir) {
+  return readdirSync(dir).flatMap((name) => {
+    const p = join(dir, name);
+    return statSync(p).isDirectory() ? walk(p) : [p];
+  });
+}
+
+export const BINARY = /\.(png|jpe?g|gif|ico|woff2?|ttf|pdf|zip|7z|exe|dll|node|asar)$/i;
+
+/**
+ * @param {string} root
+ * @param {string[]} files absolute paths
+ * @returns {{ file: string, rule: string, line: number }[]}
+ */
+export function scanFiles(root, files) {
+  const findings = [];
+  for (const file of files) {
+    if (BINARY.test(file)) continue;
+    let text;
+    try {
+      text = readFileSync(file, 'utf8');
+    } catch {
+      continue; // deleted in the working tree but still tracked
+    }
+    for (const f of scanText(text)) findings.push({ file: relative(root, file), ...f });
+  }
+  return findings;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const root = process.cwd();
+  const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
+    .split('\0')
+    .filter(Boolean)
+    .map((f) => join(root, f));
+  const extra = process.argv.slice(2).flatMap((d) => walk(join(root, d)));
+  const findings = scanFiles(root, [...tracked, ...extra]);
+  // Report location and rule only; never echo the matched value.
+  for (const f of findings)
+    console.error(`SECRET_SCAN_FINDING: ${f.file}:${String(f.line)} [${f.rule}]`);
+  if (findings.length > 0) {
+    console.error(`SECRET_SCAN_FAILED: ${String(findings.length)} finding(s).`);
+    process.exitCode = 1;
+  } else {
+    console.log(`Secret scan clean: ${String(tracked.length + extra.length)} files.`);
+  }
+}
