@@ -22,7 +22,7 @@ If this skill conflicts with a document, the document wins.
 
 1. Confirm the target: Windows 10/11 x64, per-user install, offline-first.
 2. Installer checks prerequisites (OS, arch, RAM, disk) with typed messages.
-3. Provision MongoDB per the approved distribution model. **Do not bundle SSPL server binaries until legal review clears it (ADR-019).**
+3. Detect an existing official MongoDB Community installation and verify a supported version. **Never bundle, embed, auto-download or redistribute the server (ADR-019, accepted 2026-11-09).** If missing or too old, stop with `MONGO_PREREQUISITE_MISSING` and guide the user to MongoDB's official distribution.
 4. Provision the single-node replica set idempotently; create the app DB user and roles.
 5. Install the Store Node as a Windows service; apply migrations; seed defaults; health check.
 6. Create the recovery kit and require the principal to store it off-machine.

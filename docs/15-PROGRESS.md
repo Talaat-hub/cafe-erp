@@ -1,6 +1,6 @@
 # 15 — Progress Record
 
-**Status:** Gate 0 approved 2026-11-09; Slice 1.1 implemented on its branch, awaiting TD review
+**Status:** Gate 0 approved 2026-11-09; Slice 1.1 accepted and merged; **Slice 1.2 authorized**; Gate 1 not signed
 **Owner:** Technical Director
 **Last updated:** 2026-11-09
 
@@ -12,13 +12,14 @@
 
 | Item | Value |
 |---|---|
-| Phase | 1 — Slice 1.1 implemented on `slice/1.1-repo-toolchain-ci`; awaiting TD review |
-| Branch | `slice/1.1-repo-toolchain-ci` (PR to `main`); `chore/ponytail-plugin` (separate PR, tooling only) |
-| Head commit | See `git log -1 --oneline` |
-| CI | `.github/workflows/ci.yml` on `windows-latest`; exact-commit run linked in the Slice 1.1 PR |
-| Application code | Slice 1.1 shell only (no business logic, no MongoDB) |
-| Gate 0 | **Approved 2026-11-09** — 5.1=A, 5.2=A, 5.3=A, 5.4=C, 5.5=C (custom) |
-| Next authorized slice | None. Slice 1.2 needs TD acceptance of 1.1 and a brief |
+| Phase | 1 — Slice 1.1 accepted and merged; **Slice 1.2 authorized** |
+| Branch | `main` at the PR #1 merge commit; create Slice 1.2 as `slice/1.2-store-node-mongo-ipc` from `main`. `chore/ponytail-plugin` is a separate PR (tooling only) handled by the Principal |
+| Head commit | `f96b1746076bbaa07492a39b1845f88554c1ca70` (merge commit of PR #1) |
+| CI | PR head `5c6af60`: `verify (windows-latest)` run [42547186347](https://github.com/Talaat-hub/cafe-erp/actions/runs/42547186347) success. Merge commit `f96b174`: `CI` run `42611840271` success and `Main guard` run `42611840255` success |
+| Application code | Slice 1.1 shell only (no business logic, no MongoDB yet) |
+| Gate 0 | **Approved 2026-11-09** — 5.1=A, 5.2=A, 5.3=A, 5.4=C (finalized by ADR-023), 5.5=C (custom) |
+| Gate 1 | **Not signed.** Phase gate after Slices 1.1–1.4; only the Principal signs |
+| Next authorized slice | **Slice 1.2 — Store Node + Mongo replica set + migrations + secure IPC**; brief in `06-DELIVERY-PLAN.md` §4.2 |
 | Harness | Claude Code (desktop app), model Opus 5.5. One harness per branch. Ponytail is enabled on the builder's machine at user scope only; pinning it in the repo is PR #2 (not merged) |
 
 ---
@@ -39,6 +40,7 @@
 - Developer handoff message.
 - Gate 0 report.
 - AI development governance (`docs/17`, `CLAUDE.md`, six advisory subagents, ten skills) — ADR-024. Configuration only; no application code.
+- **Slice 1.1 accepted and merged** (PR #1, merge commit `f96b174`): monorepo, strict toolchain, hardened Electron shell with one typed allowlisted RPC, CI on `windows-latest`, secret scan, dependency audit, E2E smoke, pre-push hook and `main-guard`. CI and `main-guard` green on the merge commit.
 
 ---
 
@@ -50,20 +52,22 @@
 | GitHub account | Received | `Talaat-hub`; private repo |
 | Working folder | Received | `G:\Mahmoud\Under Deployment\Cafe ERP` |
 | Universal hardware code | **Received and classified** | `UniversalHardware.js`; not adopted as code; see ADR-021 and `10-INTEGRATIONS-AND-DEVICES.md` §15 |
-| Exact printer models | Pending | Default: generic ESC/POS 80/58; Epson TM-T20III reference |
-| Scale model/protocol | Pending | Feature disabled until provided |
-| Card provider/terminal | Pending | Manual adapter in v1 (Gate 0 decision 5.3=A) |
-| E-invoicing requirement | Deferred | Gate 0 decision 5.4=C: accountant confirmation required before Gate 9; fields reserved |
+| Exact printer models | **Resolved by default** | D-011 final: generic ESC/POS 80 mm and 58 mm; Epson TM-T20III reference; profiles configurable and bound at setup |
+| Scale model/protocol | **Resolved by default** | Weighing disabled in v1 behind `ScalePort`; per-café enablement only after a tested protocol (D-021, ADR-025) |
+| Card provider/terminal | Pending, non-blocking | Manual adapter in v1 (Gate 0 decision 5.3=A); no external input needed to build |
+| E-invoicing requirement | **Resolved by default** | ADR-023 final: no tax-authority submission; legal fields reserved; A4 invoice; café-facing disclosure; no accountant condition before Gate 9 |
+| MongoDB SSPL position | **Resolved by default** | ADR-019 option (a) final: never bundle the server; MongoDB Community from the official distribution is a documented prerequisite; residual risk accepted |
 | Currency/tax confirmation | **Received** | EGP, 2 decimals, VAT 14% inclusive, `Africa/Cairo`, `ar-EG` (5.1=A) |
 | Licensing terms | **Received** | 30-day renewable lease; principal-issued signed unlock; hardware-bound (5.5=C custom, ADR-012). Price remains a principal decision |
+| Further external inputs | **None will arrive** | Standing Principal direction 2026-11-09 (ADR-025): use documented defaults or best fits; record once with the residual risk and move on |
 
 ---
 
 ## 4. Next three actions
 
-1. **TD:** review the Slice 1.1 PR and report against the exact head commit; TD decisions on Q1/Q2/C-007/Q4 are recorded in the report; merge with the README §8 procedure once clean.
-2. **Principal:** review the `chore/ponytail-plugin` PR.
-3. **Builder:** wait. Do not start Slice 1.2 until the TD accepts 1.1 and issues its brief. Principal still owes printer/scale models and the e-invoicing confirmation before Gate 9.
+1. **Builder:** start **Slice 1.2** on branch `slice/1.2-store-node-mongo-ipc` from `main`, using the brief in `06-DELIVERY-PLAN.md` §4.2. Do not start Slice 1.3.
+2. **TD:** review Slice 1.2 against the exact head commit; accept or return it. Gate 1 remains open until Slices 1.2–1.4 are accepted.
+3. **Principal:** no input required. Review Gate 1 when the TD presents it; the `chore/ponytail-plugin` PR remains the Principal's separate tooling decision.
 
 ---
 
@@ -78,10 +82,10 @@
 | D-005 | Default locale `ar-EG`, English available | Decided (Gate 0) |
 | D-006 | Business day boundary 04:00 | Gate 2 |
 | D-007 | Manual card terminal | Decided (Gate 0) |
-| D-008 | E-invoicing out of scope | Deferred (accountant before Gate 9) |
+| D-008 | E-invoicing out of scope; no tax-authority submission; disclosure | Decided (Principal 2026-11-09, ADR-023) |
 | D-009 | 30-day renewable lease; principal-issued signed unlock; hardware-bound | Decided (Gate 0, ADR-012) |
 | D-010 | Local encrypted backup only | Gate 8 |
-| D-011 | Generic ESC/POS 80/58; Epson TM-T20III reference | Gate 6 |
+| D-011 | Generic ESC/POS 80/58; Epson TM-T20III reference; configurable profiles | Decided (Principal 2026-11-09; final) |
 | D-012 | Inventory deducted on payment | Gate 3 |
 | D-013 | Negative stock blocked with override | Gate 3 |
 | D-014 | Moving weighted average valuation | Gate 3 |
@@ -91,6 +95,7 @@
 | D-018 | Pilot 1–2 cafés, 2 weeks | Gate 9 |
 | D-019 | Receipt/invoice numbering formats | Gate 5 |
 | D-020 | Hardware scan on demand, 5-minute cache, no production polling | Gate 6 |
+| D-021 | Weighing scale disabled in v1 behind `ScalePort`; per-café enablement after a tested protocol | Decided (Principal 2026-11-09, ADR-025) |
 
 ---
 
@@ -105,10 +110,14 @@
 
 ## 7. Constraints for the next session
 
-- Do not start Slice 1.2 before Gate 1.
+- Work only on the authorized slice. **Slice 1.2 is authorized.** Do not start Slice 1.3 until the TD accepts 1.2 and issues its brief. Gate 1 is signed by the Principal only after Slices 1.1–1.4 are accepted.
+- No external input blocks work. Use the documented default or best fit, record it once with its residual risk, and move on (ADR-025). Do not wait for printer models, a scale protocol, an accountant or a lawyer.
+- Never bundle, embed, auto-download or redistribute MongoDB server binaries. MongoDB Community from the official distribution is a documented prerequisite (ADR-019).
 - Do not add runtime dependencies without an ADR.
 - Do not import or copy `UniversalHardware.js`.
 - Do not change money, tax, inventory, auth or licensing rules.
+- Weighing stays disabled in v1 behind `ScalePort` (D-021). Do not enable it without a tested protocol and a per-café decision.
+- E-invoicing submission is out of v1; keep the legal fields reserved and the café-facing disclosure (ADR-023).
 - Licensing is a 30-day renewable lease (ADR-012). Expiry locks new transactions only; data stays readable and exportable. Raw MAC values are never stored or logged; the fingerprint is hashed.
 - No force-push, no history rewrite.
 - Evidence is a command or a CI run on the exact commit.
@@ -123,3 +132,5 @@
 | 2026-11-09 | TD Phase 0.3 | AI governance adopted (ADR-024): authority hierarchy, six advisory subagents, ten skills, `CLAUDE.md`; no application code |
 | 2026-11-09 | Principal + TD | Gate 0 approved: 5.1=A, 5.2=A, 5.3=A, 5.4=C, 5.5=C (custom 30-day lease). Phase 1 authorized for Slice 1.1 only |
 | 2026-11-09 | Builder (Claude Code) Slice 1.1 | Monorepo, strict toolchain, hardened Electron shell with one typed RPC, CI on windows-latest, secret scan; PR opened for TD review. Ponytail plugin pinned at project scope on its own branch |
+| 2026-11-09 | TD review Slice 1.1 | Accepted at `5c6af60` after fixing the NUL byte, RPC hardening and C-007; merged with the exact-commit procedure as `f96b174`. CI run `42611840271` and `main-guard` run `42611840255` green on `main` |
+| 2026-11-09 | Principal direction | Default-driven delivery (ADR-025): no further external inputs. D-011 and D-008 final; ADR-019 option (a) and ADR-023 accepted; weighing disabled in v1 (D-021); residual risks R-002/R-010/R-018/R-029 accepted. Slice 1.2 authorized |

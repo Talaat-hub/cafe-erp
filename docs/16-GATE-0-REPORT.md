@@ -84,7 +84,7 @@ The questions below were answered on 2026-11-09; the answers recorded above are 
 | 5.1 | Currency and tax | **A** | EGP, 2 decimals, VAT 14%, tax-inclusive, `Africa/Cairo`, `ar-EG`. |
 | 5.2 | Terminals | **A** | One terminal per store in v1; multi-terminal deferred. |
 | 5.3 | Card payments | **A** | Manual card confirmation in v1; direct integration deferred. |
-| 5.4 | E-invoicing | **C** | Deferred. Legal fields reserved; no submission. Accountant must confirm before Gate 9. |
+| 5.4 | E-invoicing | **C → final** | Final for v1 under the Principal direction 2026-11-09: no tax-authority submission; legal fields reserved; A4 invoice; café-facing disclosure; no accountant Gate 9 condition (ADR-023). |
 | 5.5 | Licensing | **C (custom)** | 30-day renewable lease, principal-issued signed unlock, hardware-bound. Recorded in ADR-012. |
 
 ### 5.1 Currency and tax
@@ -123,7 +123,7 @@ The questions below were answered on 2026-11-09; the answers recorded above are 
 - **B:** No, submission is legally required for the pilot. Provide the authority/provider and requirements; this becomes a separate project.
 - **C:** Undecided; confirm with an accountant before Gate 9.
 
-**Recorded: C.** E-invoicing submission is out of v1 scope. Invoice fields remain reserved and the A4 invoice remains compliant-looking. The Principal must confirm the legal position with an accountant before Gate 9. This does not block Slice 1.1.
+**Recorded: C, finalized 2026-11-09.** E-invoicing submission is out of v1 scope. Invoice fields remain reserved and the A4 invoice is produced. Under the Principal direction of 2026-11-09 the "accountant confirmation before Gate 9" condition is removed; ADR-023 is accepted. The café-facing disclosure is mandatory: a café with a legal e-invoicing obligation needs a separate solution. The residual legal risk is accepted by the Principal and recorded in `08-RISK-REGISTER.md` R-010.
 
 ### 5.5 Licensing model
 
@@ -152,17 +152,19 @@ The questions below were answered on 2026-11-09; the answers recorded above are 
 
 ---
 
-## 6. Inputs still needed (not blocking Gate 0)
+## 6. External inputs — resolved by default (not blocking Gate 0)
 
-| Input | Needed by | If missing |
+No further external inputs will arrive (Principal direction 2026-11-09, ADR-025). The rows below are resolved by documented defaults or best fits and are recorded once with their residual risk.
+
+| Input | Status | Default / decision |
 |---|---|---|
-| Exact receipt/kitchen printer models | Gate 6 | Generic ESC/POS 80/58; Epson TM-T20III reference |
-| Scale model and protocol | Gate 6 | Feature disabled |
-| Card provider and terminal | Gate 6 | Manual adapter only |
-| Invoice legal fields / tax registration | Gate 5 | Placeholder fields; no submission |
-| Pilot café(s) | Gate 9 | Release cannot be validated in the real world |
-| Code-signing certificate budget | Gate 9 | Checksum-verified manual installers; SmartScreen risk disclosed |
-| MongoDB SSPL legal position | Before first paid sale | Do not bundle server binaries; pilots install separately |
+| Exact receipt/kitchen printer models | **Resolved by default** | D-011 final: generic ESC/POS 80/58; Epson TM-T20III reference; configurable profiles |
+| Scale model and protocol | **Resolved by default** | Weighing disabled in v1 behind `ScalePort` (D-021); per-café enablement only after a real-hardware test |
+| Card provider and terminal | Pending, non-blocking | Manual adapter only (Gate 0 5.3=A) |
+| Invoice legal fields / tax registration | **Resolved by default** | Reserved fields; no submission (ADR-023) |
+| MongoDB SSPL legal position | **Resolved by default** | ADR-019 option (a): never bundle the server; official distribution is a documented prerequisite; residual accepted |
+| Pilot café(s) | Pending, non-blocking | Release cannot be validated in the real world; demo-to-subscribe decides |
+| Code-signing certificate budget | Pending, non-blocking | Checksum-verified manual installers; SmartScreen risk disclosed (R-008) |
 
 ---
 
@@ -172,7 +174,10 @@ The questions below were answered on 2026-11-09; the answers recorded above are 
 |---|---|---|
 | R-004 | Scope explosion | Mitigated by non-goals and change control; principal must enforce |
 | R-009 | Multi-terminal demand at pilot | Accepted for v1 if 5.2 = A |
-| R-018 | MongoDB SSPL blocks redistribution | Open; legal review required before first paid sale |
+| R-002 | Printer/device fragmentation | **Accepted residual (2026-11-09):** D-011 final baseline and configurable profiles; Arabic and 58 mm still proven in Phase 6 |
+| R-010 | Tax/e-invoicing rules apply to a café | **Accepted residual (2026-11-09):** no submission in v1; reserved fields; mandatory café-facing disclosure (ADR-023) |
+| R-018 | MongoDB SSPL blocks redistribution | **Accepted residual (2026-11-09):** never bundle the server; official distribution is a documented prerequisite (ADR-019); risk lowered, not removed |
+| R-029 | Weighing disabled in v1 | **Accepted residual (2026-11-09):** `ScalePort` reserved; per-café enablement only after a tested protocol (D-021) |
 | R-008 | Code-signing cost/SmartScreen | Open; budget decision at Gate 9 |
 | R-028 | 30-day lease renewal causes false lockout or support burden | Accepted for v1; mitigated by countdown warnings, read-only (not data lock), hashed multi-component fingerprint, and principal override |
 | R-003 | Recipe data quality | Mitigated by onboarding and flags; pilot must audit |
@@ -204,6 +209,8 @@ The principal confirms:
 
 ## 9. What happens after sign-off
 
+> **Historical record.** This section records the actions planned after the Gate 0 sign-off. Slice 1.1 is complete; the current authorization is Slice 1.2 (see §11 and `15-PROGRESS.md`).
+
 1. The principal's answers are recorded in `07-DECISIONS.md` and `15-PROGRESS.md`.
 2. The TD issues the Slice 1.1 brief (already drafted in `06-DELIVERY-PLAN.md` §4.1).
 3. The builder starts Slice 1.1 only.
@@ -217,6 +224,22 @@ The principal confirms:
 
 **Approved** on 2026-11-09 by the Principal with **5.1=A, 5.2=A, 5.3=A, 5.4=C, 5.5=C (custom)**.
 
-Phase 1 is authorized for **Slice 1.1 only**. E-invoicing remains deferred until an accountant confirms the legal position before Gate 9. The licensing model is recorded in ADR-012.
+Phase 1 was authorized for **Slice 1.1 only**. Slice 1.1 was accepted and merged on 2026-11-09; **Slice 1.2 is now authorized**. E-invoicing is final for v1 under ADR-023 (no submission; reserved fields; A4 invoice; disclosure; residual risk accepted). The licensing model is recorded in ADR-012.
 
 The plan is deliberately conservative on money, stock, audit and backup, and deliberately narrow on features. That is the correct trade for a product that a café will trust with its cash and its stock.
+
+---
+
+## 11. Addendum — Principal direction 2026-11-09 (default-driven delivery)
+
+This addendum does **not** re-open Gate 0. It finalizes the inputs that were deferred and records the Principal's standing direction.
+
+1. **No further external inputs will arrive.** No specific hardware models, no accountant, no lawyer. Every open input is resolved with a documented default or best fit; the decision and residual risk are recorded once and work proceeds (ADR-025).
+2. **Printers (D-011 final):** generic ESC/POS 80 mm and 58 mm; Epson TM-T20III reference; configurable profiles bound at setup.
+3. **Scale (D-021):** weighing is disabled in v1 behind the existing `ScalePort`. It is enabled per café only after a protocol is chosen and tested on real hardware. R-029 is accepted.
+4. **E-invoicing (ADR-023 / D-008 final):** no tax-authority submission; legal fields reserved; A4 invoice; café-facing disclosure. The "accountant confirmation before Gate 9" condition is removed. R-010 is accepted.
+5. **MongoDB (ADR-019 final, option a):** never bundle, embed or redistribute the server. MongoDB Community from the official distribution is a documented prerequisite. The installer detects it and guides the user to the official installer. The legal-review gate is replaced by the Principal's recorded acceptance. R-018 is accepted; the risk is lowered, not removed.
+6. **Slice 1.3 implication:** the installer must detect MongoDB and guide the user to the official distribution without redistributing it. The detection/guidance requirement is now part of the Slice 1.3 brief in `06-DELIVERY-PLAN.md` §4.3.
+
+**Recorded by:** Technical Director — 2026-11-09
+**Authority:** Principal direction message dated 2026-11-09; risk acceptance in `08-RISK-REGISTER.md` §3.

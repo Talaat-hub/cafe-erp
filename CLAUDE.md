@@ -25,8 +25,10 @@ If two documents disagree, **stop**, raise `C-NNN`, cite both, and name the gove
 ## 2. Current state — check before acting
 
 - Phase 0 (Direction) is complete. **Gate 0 is approved** (2026-11-09).
-- **Phase 1 is authorized for Slice 1.1 only.** No application code beyond Slice 1.1.
-- Authorized statement: "Gate 0 approved. Phase 1, Slice 1.1 authorized."
+- **Slice 1.1 is accepted and merged** (PR #1, merge commit `f96b174`). CI and `main-guard` are green on `main`.
+- **Slice 1.2 is authorized.** No application code beyond Slice 1.2. Gate 1 is not signed; only the Principal signs it, after Slices 1.1–1.4.
+- Principal direction 2026-11-09 (ADR-025): no further external inputs; use documented defaults and best fits, record once, move on. D-011 final; weighing disabled in v1; ADR-019 option (a) and ADR-023 accepted.
+- Authorized statement: "Gate 0 approved. Slice 1.1 accepted and merged. Slice 1.2 authorized."
 - If the tree, the progress record or this authorization disagree, stop and report; do not start.
 
 At the start of every session:
@@ -61,7 +63,7 @@ Read the slice's documents and follow links. Do not ingest the whole repository 
 
 ## 4. Non-negotiables
 
-1. One slice at a time. Do not start the next until its gate is signed.
+1. One slice at a time. Do not start the next slice until the TD accepts the current slice and issues its brief. Phase gates (Gate 1–10) are separate and are signed only by the Principal.
 2. No scope change without a written change request.
 3. No new runtime dependency without an approved ADR. No Mongoose, no ORM, no second database.
 4. No schema change without a forward-only migration tested from empty and the previous release.
@@ -76,6 +78,9 @@ Read the slice's documents and follow links. Do not ingest the whole repository 
 13. No import, execution, or copy-paste of untrusted files, including `UniversalHardware.js`.
 14. "Done" means a repeatable command or a green CI run on the **exact commit**.
 15. Cut scope, not quality. Report slippage; do not lower the bar silently.
+16. Never bundle, embed, auto-download or redistribute MongoDB server binaries. MongoDB Community from the official distribution is a documented prerequisite (ADR-019); detect and guide, never redistribute.
+17. Weighing stays disabled in v1 behind `ScalePort` (D-021); e-invoicing submission stays out of v1 with reserved fields and disclosure (ADR-023).
+18. No external input blocks work. Use the documented default or best fit, record it once with its residual risk, and proceed (ADR-025).
 
 ---
 
@@ -171,12 +176,14 @@ When in doubt: **stop, cite the document, state options, recommend one, ask.**
 
 ## 10. First assignment
 
-**Slice 1.1 only** — repo, toolchain, CI, app shell. Brief in `docs/06-DELIVERY-PLAN.md` §4.1.
+**Slice 1.2 only** — Store Node + Mongo replica set + migrations + secure IPC. Brief in `docs/06-DELIVERY-PLAN.md` §4.2.
 
-Branch: `slice/1.1-repo-toolchain-ci`.
+Branch: `slice/1.2-store-node-mongo-ipc`.
 
-Deliver: monorepo layout, TypeScript strict, ESLint, Prettier, Vitest, hardened Electron shell with a typed allowlisted RPC stub, CI on `windows-latest`, updated README and progress, and a slice report with exact commands and a CI link.
+Deliver: headless Store Node, idempotent single-node replica set `rs0` on an already-installed official MongoDB Community server, least-privilege app user, forward-only migration `0001`, typed health and maintenance states, loopback-only authenticated IPC with strict validation, typed errors, tests, updated README/progress/changelog, and a slice report with exact commands and a CI link.
 
-Do not build business logic. Do not add MongoDB, printing, licensing, auth, or devices. Do not start Slice 1.2.
+Use an installed official MongoDB Community server. Never vendor, download, embed or commit MongoDB server binaries; if MongoDB is missing, fail with `MONGO_PREREQUISITE_MISSING` and a clear setup message (ADR-019).
+
+Do not build business logic. Do not add printing, licensing, auth, devices or the installer. Do not start Slice 1.3.
 
 If the repository, the progress record or this authorization disagree, do not start. Report the discrepancy and wait.

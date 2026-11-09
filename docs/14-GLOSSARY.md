@@ -38,7 +38,7 @@ Use these terms consistently in code, UI, documents and tests. Do not invent syn
 | **Reversal** | A new entry that exactly offsets a previous financial or stock entry. The original is never edited. |
 | **Shift** | A cash session opened by a user on a terminal, with a float and a close (Z-report). |
 | **SKU** | Stock Keeping Unit. A unique identifier for a sellable or stock item. |
-| **SSPL** | Server Side Public License, the license of MongoDB Community Server. Requires legal review before redistribution. |
+| **SSPL** | Server Side Public License, the license of MongoDB Community Server. The server is never bundled or redistributed; MongoDB Community from the official distribution is a documented prerequisite (ADR-019). |
 | **Store Node** | The headless Node service that owns domain rules, writes and MongoDB. |
 | **Terminal** | A client machine with the Desktop app and its attached devices. |
 | **ULID** | Universally Unique Lexicographically Sortable Identifier. Used for business document IDs. |

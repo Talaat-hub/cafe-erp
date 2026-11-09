@@ -30,7 +30,7 @@ You are the **Lead Developer**. You may coordinate the advisory subagents define
 
 ## 2. Non-negotiables
 
-1. **One slice at a time.** Do not start the next slice until the current gate is signed.
+1. **One slice at a time.** Do not start the next slice until the TD accepts the current slice and issues its brief. Phase gates are separate and are signed only by the Principal.
 2. **No scope change without a written change request.**
 3. **No new runtime dependency without an ADR.** Dev dependencies require a note in the slice report.
 4. **No architecture change without an ADR.**
@@ -45,6 +45,9 @@ You are the **Lead Developer**. You may coordinate the advisory subagents define
 13. **No execution, import or copy-paste of untrusted files.** Read, classify, reimplement narrowly behind an adapter with tests.
 14. **No "works on my machine".** Evidence is a command or a CI run on the exact commit.
 15. **Cut scope, not quality.** If time is short, report it; do not lower the bar silently.
+16. **Never bundle, embed, auto-download or redistribute MongoDB server binaries.** MongoDB Community from the official distribution is a documented prerequisite (ADR-019). Detect and guide; never redistribute.
+17. **Weighing stays disabled in v1** behind `ScalePort` (D-021); **e-invoicing submission stays out of v1** with reserved fields and disclosure (ADR-023).
+18. **No external input blocks work.** Use the documented default or best fit, record it once with its residual risk, and proceed (ADR-025).
 
 ---
 
@@ -97,7 +100,7 @@ If you are starting fresh (no prior session), the first assignment is **Slice 1.
 9. **Open a PR** with the slice report as the description.
 10. **Report to the TD** using `templates/SLICE-REPORT.md`. The TD reviews; a fresh session or human reviews at the gate.
 11. **Do not merge** until CI is green on the exact head commit and the TD accepts.
-12. **Do not start the next slice** until the gate is signed.
+12. **Do not start the next slice** until the TD accepts the current slice and issues its brief. The phase gate remains the Principal's.
 
 If a slice runs longer than a week without a checkpoint, stop and split it. Report the split, do not silently expand.
 
@@ -446,25 +449,30 @@ What we reject: continuous 2.5 s polling, `-ExecutionPolicy Bypass` by default, 
 
 ## 23. First assignment
 
-**Slice 1.1 only** — repo, toolchain, CI, app shell.
+**Slice 1.2 only** — Store Node + Mongo replica set + migrations + secure IPC.
 
 Read:
 
-- `06-DELIVERY-PLAN.md` §4.1 (the brief);
-- `03-ARCHITECTURE.md` §12–§14 (layout, stack, security);
+- `06-DELIVERY-PLAN.md` §4.2 (the brief);
+- `03-ARCHITECTURE.md` §3, §12–§14 (processes, layout, stack, security);
+- `04-DATA-MODEL.md` §2–§7 (collections, invariants, migrations);
 - `13-TEST-STRATEGY.md` §2–§3 (test setup);
-- `11-SECURITY-AND-OPERATIONS.md` §3 (Electron checklist).
+- `11-SECURITY-AND-OPERATIONS.md` §3, §5, §12.1 (Electron, MongoDB, install prerequisite).
 
 Deliver:
 
-- monorepo layout;
-- TypeScript strict, ESLint, Prettier, Vitest;
-- Electron app shell with the security baseline and a typed RPC stub;
-- CI on `windows-latest` running lint, typecheck, unit tests and build;
-- README and progress record updated;
+- headless Store Node (Node + Fastify + TypeScript) that owns the MongoDB connection and all writes;
+- idempotent single-node replica set `rs0` and least-privilege app user on an already-installed official MongoDB Community server;
+- forward-only migration `0001` (`schema_migrations`, `settings`, `audit_log`, `sequences`) tested from empty;
+- typed health and blocking maintenance states; loopback-only authenticated IPC with strict validation;
+- typed errors (`HEALTH_DB_DOWN`, `MONGO_PREREQUISITE_MISSING`, `MIGRATION_CHECKSUM_MISMATCH`, `VALIDATION_ERROR`);
+- tests for the transaction smoke path, migration, health, prerequisite rejection and IPC validation;
+- README, progress record and changelog updated;
 - a slice report with exact commands and a CI link.
 
-Do not build business logic. Do not add MongoDB, printing or licensing in this slice. Do not start Slice 1.2.
+Use an installed official MongoDB Community server. Never vendor, download, embed or commit MongoDB server binaries (ADR-019).
+
+Do not build business logic. Do not add printing, licensing, auth, devices or the installer. Do not start Slice 1.3.
 
 ---
 

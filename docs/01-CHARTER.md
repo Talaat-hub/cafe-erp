@@ -161,7 +161,7 @@ Any of these requires a change request and a new ADR. "While we are here" is not
 | A-4 | Arabic + English are both required at launch | Pilot is English-only | RTL and Arabic printing can be deferred, not removed |
 | A-5 | No internet is required for core operation | Cloud backup or e-invoicing becomes mandatory | Offline sync design moves earlier |
 | A-6 | Manual card-terminal confirmation is acceptable | Customer demands integrated card payments | Payment integration phase and vendor dependency |
-| A-7 | E-invoicing is not legally required at launch | Legal requirement applies to pilot customers | Compliance phase before release |
+| A-7 | E-invoicing is not legally required at launch | Legal requirement applies to a café | That café needs a separate solution; v1 is unchanged and discloses this (ADR-023) |
 | A-8 | Catalogue ≤ 500 products and ≤ 300 ingredients per store | Larger catalogue | Index and UI performance work |
 | A-9 | One currency per store | Multi-currency required | Data model and reporting change |
 | A-10 | Owner maintains recipes, or accepts manual stock mode | Recipes are not maintained | Stock/COGS unreliable; must sell manual mode honestly |

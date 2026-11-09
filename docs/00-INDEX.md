@@ -1,6 +1,6 @@
 # 00 — Document Index, Authority, and Conflict Rules
 
-**Status:** Approved; Gate 0 signed 2026-11-09
+**Status:** Approved; Gate 0 signed 2026-11-09; Principal direction 2026-11-09 applied (ADR-025)
 **Owner:** Technical Director
 **Last review:** 2026-11-09
 

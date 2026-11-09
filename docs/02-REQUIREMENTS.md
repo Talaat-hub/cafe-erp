@@ -189,7 +189,7 @@ A requirement is not "done" because code exists. It is done when the acceptance 
 |---|---|---|---|
 | PRN-001 | Receipts print on 58 mm and 80 mm ESC/POS printers in Arabic and English. | Golden byte fixtures for both widths and both languages; logo and QR render; cut works. | M |
 | PRN-002 | Kitchen tickets route by category to one or more printers. | Item routing matrix tested; a failed route is visible and retryable. | M |
-| PRN-003 | A4 invoices print with legal fields and a store-unique number. | Number is allocated in the sale transaction; Arabic shaping is correct; PDF is reproducible. | M |
+| PRN-003 | A4 invoices print with legal fields and a store-unique number. | Number is allocated in the sale transaction; Arabic shaping is correct; PDF is reproducible. No tax-authority submission in v1 (ADR-023). | M |
 | PRN-004 | Print jobs are queued, retried and reprintable without blocking the sale. | Printer offline → sale succeeds, job queued, retry succeeds; reprint is audited. | M |
 | PRN-005 | Printers can be configured and tested from settings. | Test page prints on the selected printer; wrong selection produces a typed error. | M |
 | PRN-006 | The cash drawer can be opened via the printer kick command. | Drawer opens on cash sale and on authorized no-sale; event is audited. | M |
@@ -203,7 +203,7 @@ A requirement is not "done" because code exists. It is done when the acceptance 
 |---|---|---|---|
 | DEV-001 | Device I/O is behind typed adapters with deterministic fakes. | Tests run with fake printer, drawer, scanner, scale and payment; no real device required in CI. | M |
 | DEV-002 | A barcode scanner can populate search/cart as a keyboard wedge. | Scan of a known SKU adds the item once; unknown code shows a typed error; rapid scans do not duplicate. | S |
-| DEV-003 | A weighing scale can provide a stable weight over a supported protocol. | Fake scale fixture returns weight; timeout and unstable reading produce typed errors. | C |
+| DEV-003 | A weighing scale can provide a stable weight over a supported protocol. | Fake scale fixture returns weight; timeout and unstable reading produce typed errors. **v1 default: disabled (D-021); enable per café only after a tested protocol.** | C |
 | DEV-004 | Card payment is recorded through a manual confirmation adapter in v1. | Cashier confirms terminal result; reference is stored; void/refund links to the original payment. | M |
 | DEV-005 | A customer display can be added later behind an adapter. | Interface defined; no v1 implementation required. | C |
 | DEV-006 | A kitchen display (KDS) can be added later behind an adapter. | Interface defined; no v1 implementation required. | C |
