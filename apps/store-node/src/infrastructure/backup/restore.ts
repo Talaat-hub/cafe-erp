@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { Document, MongoClient } from 'mongodb';
+import type { Db, Document, MongoClient } from 'mongodb';
 import { ERROR_CODES } from '@cafe-erp/contracts/errors';
 import { AppError } from '../../application/errors.ts';
 import { BackupManifest, readArchive, verifyArchive } from './archive.ts';
@@ -60,17 +60,51 @@ export async function restoreBackup(o: {
   dbName: string;
   manifestPath: string;
   key: Buffer;
+  /** A private folder (ACL-restricted data root): the archive is copied here, then verified and
+   * restored from the copy, so a file on USB or a share cannot change between the two passes. */
+  workDir: string;
   now?: () => number;
 }): Promise<RestoreResult> {
   const now = o.now ?? (() => Date.now());
   const started = now();
   const manifest = readManifest(o.manifestPath);
-  const archivePath = join(dirname(o.manifestPath), manifest.archive);
-  await verifyArchive(archivePath, manifest, o.key);
-  await assertRestorable(o.client, o.dbName);
+  mkdirSync(o.workDir, { recursive: true });
+  const archivePath = join(o.workDir, `restore-${String(process.pid)}-${manifest.archive}`);
+  copyFileSync(join(dirname(o.manifestPath), manifest.archive), archivePath);
+  try {
+    await verifyArchive(archivePath, manifest, o.key);
+    await assertRestorable(o.client, o.dbName);
+    return await load(o.client.db(o.dbName), archivePath, manifest, o.key, now, started);
+  } finally {
+    rmSync(archivePath, { force: true });
+  }
+}
 
-  const db = o.client.db(o.dbName);
+async function load(
+  db: Db,
+  archivePath: string,
+  manifest: BackupManifest,
+  key: Buffer,
+  now: () => number,
+  started: number,
+): Promise<RestoreResult> {
   await db.dropDatabase();
+  try {
+    return await insertAll(db, archivePath, manifest, key, now, started);
+  } catch (e) {
+    await db.dropDatabase(); // never leave a half-restored store
+    throw e;
+  }
+}
+
+async function insertAll(
+  db: Db,
+  archivePath: string,
+  manifest: BackupManifest,
+  key: Buffer,
+  now: () => number,
+  started: number,
+): Promise<RestoreResult> {
   let batch: Document[] = [];
   let current: string | null = null;
   const flush = async () => {
@@ -78,7 +112,7 @@ export async function restoreBackup(o: {
       await db.collection(current).insertMany(batch, { ordered: true });
     batch = [];
   };
-  for await (const line of readArchive(archivePath, o.key)) {
+  for await (const line of readArchive(archivePath, key)) {
     if ('header' in line) {
       await flush();
       current = line.header.collection;

@@ -51,8 +51,43 @@ export const BackupManifest = z.strictObject({
   sizeBytes: z.int().min(0),
   keyCheck: z.string().regex(/^[0-9a-f]{16}$/),
   collections: z.record(z.string(), z.int().min(0)),
+  /** HMAC-SHA256 of the other fields under a key derived from the backup key (security review M3). */
+  mac: z.string().regex(/^[0-9a-f]{64}$/),
 });
 export type BackupManifest = z.infer<typeof BackupManifest>;
+export type UnsignedManifest = Omit<BackupManifest, 'mac'>;
+
+function manifestMac(key: Buffer, m: UnsignedManifest): string {
+  const macKey = createHmac('sha256', key).update('cafe-erp-manifest-mac').digest();
+  const { format, formatVersion, appVersion, schemaVersion, dbName, createdAt } = m;
+  const { archive, sha256, sizeBytes, keyCheck: check, collections } = m;
+  const canonical = JSON.stringify([
+    format,
+    formatVersion,
+    appVersion,
+    schemaVersion,
+    dbName,
+    createdAt,
+    archive,
+    sha256,
+    sizeBytes,
+    check,
+    Object.entries(collections).sort(([a], [b]) => a.localeCompare(b)),
+  ]);
+  return createHmac('sha256', macKey).update(canonical).digest('hex');
+}
+
+export function signManifest(key: Buffer, m: UnsignedManifest): BackupManifest {
+  return { ...m, mac: manifestMac(key, m) };
+}
+
+/** True when the manifest was written by a holder of this backup key and is unchanged. */
+export function manifestIsAuthentic(key: Buffer, m: BackupManifest): boolean {
+  const { mac, ...rest } = m;
+  const expected = Buffer.from(manifestMac(key, rest), 'hex');
+  const given = Buffer.from(mac, 'hex');
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
 
 export interface CollectionHeader {
   collection: string;
@@ -106,7 +141,8 @@ export async function writeArchive(
 ): Promise<{ sha256: string; sizeBytes: number }> {
   const iv = randomBytes(IV_LEN);
   const cipher = createCipheriv('aes-256-gcm', key, iv);
-  const out = createWriteStream(path, { mode: 0o600 });
+  // 'wx': never overwrite an existing file (another backup, or something planted).
+  const out = createWriteStream(path, { mode: 0o600, flags: 'wx' });
   out.write(Buffer.concat([MAGIC, keyCheck(key), iv]));
   async function* encode() {
     for await (const line of lines) {
@@ -207,6 +243,12 @@ export async function verifyArchive(
   manifest: BackupManifest,
   key: Buffer,
 ): Promise<Record<string, number>> {
+  if (!manifestIsAuthentic(key, manifest)) {
+    throw new AppError(
+      ERROR_CODES.BACKUP_INTEGRITY_FAILED,
+      'The backup manifest was not written with this key or was altered.',
+    );
+  }
   if ((await sha256File(archivePath)) !== manifest.sha256) {
     throw new AppError(
       ERROR_CODES.BACKUP_INTEGRITY_FAILED,

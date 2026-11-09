@@ -1,13 +1,24 @@
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  truncateSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Double, Int32, Long, type Document } from 'mongodb';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
   keyCheck,
+  manifestIsAuthentic,
   parseKey,
   readArchive,
+  signManifest,
   verifyArchive,
   writeArchive,
   type ArchiveLine,
@@ -16,6 +27,7 @@ import {
 import {
   backupBaseName,
   checkDestination,
+  pruneBackups,
   selectForDeletion,
 } from '../src/infrastructure/backup/backup.ts';
 
@@ -48,7 +60,7 @@ async function collect(path: string, k: Buffer): Promise<ArchiveLine[]> {
 async function newArchive(name: string) {
   const path = join(dir, name);
   const { sha256, sizeBytes } = await writeArchive(path, key, lines());
-  const manifest: BackupManifest = {
+  const manifest: BackupManifest = signManifest(key, {
     format: 'cafe-erp-backup',
     formatVersion: 1,
     appVersion: '0.1.0',
@@ -60,7 +72,7 @@ async function newArchive(name: string) {
     sizeBytes,
     keyCheck: keyCheck(key).toString('hex'),
     collections: { sequences: 3, empty: 0 },
-  };
+  });
   return { path, manifest };
 }
 
@@ -133,6 +145,17 @@ describe('backup archive format (OPS-003)', () => {
     ).rejects.toMatchObject({ code: 'BACKUP_INTEGRITY_FAILED' });
   });
 
+  it('a manifest edited after writing, or signed with another key, is rejected', async () => {
+    const { path, manifest } = await newArchive('mac.cebak');
+    expect(manifestIsAuthentic(key, manifest)).toBe(true);
+    const future = { ...manifest, createdAt: '2099-01-01T00:00:00.000Z' };
+    expect(manifestIsAuthentic(key, future)).toBe(false);
+    await expect(verifyArchive(path, future, key)).rejects.toMatchObject({
+      code: 'BACKUP_INTEGRITY_FAILED',
+    });
+    expect(manifestIsAuthentic(randomBytes(32), manifest)).toBe(false);
+  });
+
   it('parseKey accepts only a 32-byte base64 key', () => {
     expect(parseKey(key.toString('base64'))).toEqual(key);
     expect(() => parseKey('c2hvcnQ=')).toThrow(
@@ -181,6 +204,41 @@ describe('backup destination and retention', () => {
       const day = new Date(start - d * 86_400_000).toISOString().slice(0, 10);
       expect(days.has(day), day).toBe(true);
     }
+  });
+
+  it('pruneBackups deletes both files of each expired backup and keeps the rest', async () => {
+    const pruneDir = join(dir, 'prune');
+    mkdirSync(pruneDir);
+    const times = [
+      '2026-11-09T10:00:00.000Z',
+      '2026-11-09T09:00:00.000Z',
+      '2026-11-08T09:00:00.000Z',
+    ];
+    for (const t of times) {
+      const base = backupBaseName(new Date(t));
+      const archivePath = join(pruneDir, `${base}.cebak`);
+      const { sha256, sizeBytes } = await writeArchive(archivePath, key, lines());
+      const m = signManifest(key, {
+        format: 'cafe-erp-backup',
+        formatVersion: 1,
+        appVersion: '0.1.0',
+        schemaVersion: null,
+        dbName: 'cafe_erp',
+        createdAt: t,
+        archive: `${base}.cebak`,
+        sha256,
+        sizeBytes,
+        keyCheck: keyCheck(key).toString('hex'),
+        collections: { sequences: 3, empty: 0 },
+      });
+      writeFileSync(join(pruneDir, `${base}.manifest.json`), JSON.stringify(m));
+    }
+    // daily=1, monthly=1: only the newest backup survives; the 09:00 one on the same day goes.
+    expect(pruneBackups(pruneDir, key, 1, 1)).toBe(2);
+    expect(readdirSync(pruneDir).sort()).toEqual([
+      'cafe-erp-20261109T100000000Z.cebak',
+      'cafe-erp-20261109T100000000Z.manifest.json',
+    ]);
   });
 
   it('never deletes the only backup', () => {

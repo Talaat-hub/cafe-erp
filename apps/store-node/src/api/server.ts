@@ -79,7 +79,12 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
     logger:
       opts.logStream === undefined
         ? false
-        : { stream: opts.logStream, redact: { paths: LOG_REDACT_PATHS, censor: '[redacted]' } },
+        : {
+            stream: opts.logStream,
+            // No hostname in log lines: logs end up in support bundles.
+            base: { pid: process.pid },
+            redact: { paths: LOG_REDACT_PATHS, censor: '[redacted]' },
+          },
   });
 
   app.addHook('onRequest', async (req, reply) => {

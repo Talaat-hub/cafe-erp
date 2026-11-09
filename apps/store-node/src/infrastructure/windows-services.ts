@@ -1,6 +1,5 @@
 import { spawnSync } from 'node:child_process';
 import { rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ERROR_CODES } from '@cafe-erp/contracts/errors';
 import { AppError } from '../application/errors.ts';
@@ -50,14 +49,23 @@ export function installMongodService(mongodPath: string, mongodArgs: string[]): 
   }
 }
 
+/** Synchronous sleep (the uninstaller path is synchronous). */
+function pause(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+/** Stops the service, waits until it is STOPPED, deletes it and waits until it is gone. */
 export function removeMongodService(): void {
   if (!serviceExists(MONGO_SERVICE)) return;
   run(system32('sc.exe'), ['stop', MONGO_SERVICE]);
-  for (let i = 0; i < 60; i++) {
-    if (!run(system32('sc.exe'), ['query', MONGO_SERVICE]).out.includes('RUNNING')) break;
-    spawnSync(system32('timeout.exe'), ['/t', '1', '/nobreak'], { windowsHide: true });
+  for (let i = 0; i < 120; i++) {
+    if (/STATE\s*:\s*1\s/.test(run(system32('sc.exe'), ['query', MONGO_SERVICE]).out)) break; // 1 = STOPPED
+    pause(500);
   }
   run(system32('sc.exe'), ['delete', MONGO_SERVICE]);
+  for (let i = 0; i < 60 && serviceExists(MONGO_SERVICE); i++) pause(500);
+  if (serviceExists(MONGO_SERVICE))
+    throw fail(`The ${MONGO_SERVICE} service could not be removed.`);
 }
 
 function xmlEscape(s: string): string {
@@ -94,8 +102,9 @@ export function storeNodeTaskXml(command: string): string {
 }
 
 /** Registers (or replaces) and starts the Store Node task. */
-export function installStoreNodeTask(command: string): void {
-  const xmlPath = join(tmpdir(), `cafe-erp-task-${String(process.pid)}.xml`);
+export function installStoreNodeTask(command: string, privateDir: string): void {
+  // In the ACL-restricted config folder, not %TEMP%: nobody else can swap the definition.
+  const xmlPath = join(privateDir, 'store-node-task.xml');
   // schtasks reads task XML as UTF-16 with a byte-order mark.
   writeFileSync(xmlPath, Buffer.from(`\ufeff${storeNodeTaskXml(command)}`, 'utf16le'));
   try {
@@ -124,6 +133,65 @@ export function removeStoreNodeTask(): void {
   if (!taskExists()) return;
   run(system32('schtasks.exe'), ['/End', '/TN', STORE_NODE_TASK]);
   run(system32('schtasks.exe'), ['/Delete', '/TN', STORE_NODE_TASK, '/F']);
+}
+
+const OWNER_OK = new Set(['S-1-5-18', 'S-1-5-32-544']); // SYSTEM, Administrators
+
+/**
+ * Owner SID of a file or folder. A fixed PowerShell command; the path travels in an environment
+ * variable, never in the command text.
+ */
+export function ownerSid(path: string): string {
+  const r = spawnSync(
+    join(
+      process.env['SystemRoot'] ?? 'C:\\Windows',
+      'System32',
+      'WindowsPowerShell',
+      'v1.0',
+      'powershell.exe',
+    ),
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      '(Get-Acl -LiteralPath $env:CAFE_ACL_PATH).GetOwner([System.Security.Principal.SecurityIdentifier]).Value',
+    ],
+    {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 60_000,
+      env: { ...process.env, CAFE_ACL_PATH: path },
+    },
+  );
+  if (r.status !== 0) throw fail(`Could not read the owner of ${path}.`);
+  return r.stdout.trim();
+}
+
+/**
+ * Security review H1: a folder or secret that a non-administrator created or now owns may have been
+ * planted, and its owner could re-open its ACL later. Refuse it rather than trust it.
+ */
+export function assertAdminOwned(paths: string[]): void {
+  for (const p of paths) {
+    const sid = ownerSid(p);
+    if (!OWNER_OK.has(sid)) {
+      throw fail(
+        `${p} is owned by ${sid}, not by SYSTEM or Administrators. It may have been created by ` +
+          'another user. Delete the Cafe ERP data folder (after taking a copy if it holds data) and run setup again.',
+      );
+    }
+  }
+}
+
+/** Hands the whole tree to Administrators and drops every explicit ACE (re-applied afterwards). */
+export function resetOwnershipAndAcl(root: string): void {
+  for (const args of [
+    [root, '/setowner', '*S-1-5-32-544', '/T', '/Q'],
+    [root, '/reset', '/T', '/Q'],
+  ]) {
+    const r = run(system32('icacls.exe'), args);
+    if (r.status !== 0) throw fail(`Could not secure ${root} (icacls ${String(args[1])}).`);
+  }
 }
 
 /** Lets the desktop user read the client config (port + service token) and nothing else. */

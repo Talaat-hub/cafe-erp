@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { hostname } from 'node:os';
+import { PassThrough } from 'node:stream';
 import { afterAll, describe, expect, it } from 'vitest';
 import { ErrorEnvelope, StoreHealth } from '@cafe-erp/contracts/store-node';
 import { BODY_LIMIT_BYTES, buildServer } from '../src/api/server.ts';
@@ -131,5 +133,25 @@ describe('Store Node API boundary (TB-2)', () => {
     expect(res.statusCode).toBe(500);
     expect(res.body).not.toContain('secret internal detail');
     expect(envelope(res.body)?.code).toBe('INTERNAL_ERROR');
+  });
+});
+
+describe('Store Node logs (OPS-007)', () => {
+  it('redact the bearer token and carry no host name', async () => {
+    const out = new PassThrough();
+    let text = '';
+    out.on('data', (b: Buffer) => (text += b.toString()));
+    const logged = buildServer({
+      port: PORT,
+      tokenSha256: createHash('sha256').update(TOKEN).digest('hex'),
+      getHealth: () => Promise.resolve(okHealth),
+      logStream: out,
+    });
+    await logged.inject({ method: 'GET', url: '/api/v1/health', headers: good });
+    await logged.close();
+    expect(text).toContain('"reqId"');
+    expect(text).not.toContain(TOKEN);
+    expect(text.toLowerCase()).not.toContain(hostname().toLowerCase());
+    expect(text).not.toContain('"hostname"');
   });
 });

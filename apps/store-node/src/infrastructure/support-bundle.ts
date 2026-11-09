@@ -18,7 +18,7 @@ const REDACTIONS: [RegExp, string][] = [
   [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]'],
   [/(?:\+?20|0)1[0125]\d{8}\b/g, '[phone]'], // Egyptian mobile numbers
   [/\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b/g, '[mac]'],
-  [/\b[A-Za-z0-9_-]{43}\b/g, '[token]'], // 32-byte base64url secrets (service token, passwords)
+  [/(?<![\w-])[A-Za-z0-9_-]{43}(?![\w-])/g, '[token]'], // 32-byte base64url secrets (token, passwords)
   [/\b[A-Za-z0-9+/]{43}=/g, '[key]'], // 32-byte base64 secrets (backup key)
 ];
 
@@ -65,6 +65,10 @@ export interface SupportBundleInput {
   health: unknown;
   logsDir: string;
   backupDir: string;
+  /** Lists only authentic backups; null when the key is unreadable. */
+  backupKey: Buffer | null;
+  /** Non-secret settings summary (FND-006 "config summary"). */
+  config: Record<string, string | number> | null;
   freeMb: number | null;
   now?: Date;
 }
@@ -106,7 +110,8 @@ export async function buildSupportBundle(i: SupportBundleInput): Promise<Record<
     migrations,
     auditEvents: audit,
     disk: { freeMb: i.freeMb },
-    backups: listBackups(i.backupDir)
+    config: i.config ?? 'store-node.json unreadable',
+    backups: (i.backupKey === null ? [] : listBackups(i.backupDir, i.backupKey))
       .slice(0, 10)
       .map((b) => ({
         createdAt: b.manifest.createdAt,

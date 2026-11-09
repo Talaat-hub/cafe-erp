@@ -4,6 +4,17 @@
 !define CAFE_MONGO_URL "https://www.mongodb.com/try/download/community"
 !define CAFE_PROVISION '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "$INSTDIR\resources\store-node\provision.cjs"'
 
+; Security review M1: setup runs elevated but inherits the user's environment. Clear every variable
+; that could redirect it (which mongod to register, where data lives, Node options), then set only
+; what the Store Node CLIs need.
+!macro CAFE_CLEAN_ENV
+  System::Call 'Kernel32::SetEnvironmentVariable(t "CAFE_ERP_MONGOD_PATH", n)'
+  System::Call 'Kernel32::SetEnvironmentVariable(t "CAFE_ERP_DATA_DIR", n)'
+  System::Call 'Kernel32::SetEnvironmentVariable(t "NODE_OPTIONS", n)'
+  System::Call 'Kernel32::SetEnvironmentVariable(t "NODE_PATH", n)'
+  System::Call 'Kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", t "1")'
+!macroend
+
 ; Before anything is copied: is an official MongoDB Community Server 7.0+ installed?
 ; Official installs live in %ProgramFiles%\MongoDB\Server\<major.minor>\bin\mongod.exe.
 ; Provisioning re-checks the real `mongod --version` after files are copied.
@@ -39,7 +50,7 @@
 ; After files are copied: provision MongoDB (Windows service), users, configs, backup key,
 ; recovery kit and the Store Node task. Re-running setup is safe and keeps data and secrets.
 !macro customInstall
-  System::Call 'Kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", t "1")'
+  !insertmacro CAFE_CLEAN_ENV
   nsExec::ExecToLog '${CAFE_PROVISION} --service --store-node-command "$INSTDIR\resources\store-node\store-node.cmd"'
   Pop $0
   System::Call 'Kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", n)'
@@ -69,7 +80,7 @@
   cafe_un_purge:
     StrCpy $R8 "--purge"
   cafe_un_run:
-  System::Call 'Kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", t "1")'
+  !insertmacro CAFE_CLEAN_ENV
   nsExec::ExecToLog '${CAFE_PROVISION} --uninstall $R8'
   Pop $0
   System::Call 'Kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", n)'

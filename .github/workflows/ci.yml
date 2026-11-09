@@ -131,17 +131,24 @@ jobs:
           Get-Content "$($setup.FullName).sha256"
           "SETUP=$($setup.FullName)" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
 
-      - name: Setup without MongoDB stops with MONGO_PREREQUISITE_MISSING (exit 78), installs nothing
+      - name: Setup without MongoDB, or with MongoDB older than 7.0, stops with exit 78 and installs nothing
         shell: pwsh
         run: |
           Rename-Item 'C:\Program Files\MongoDB' 'MongoDB.hidden'
           try {
-            $p = Start-Process $env:SETUP -ArgumentList '/S' -Wait -PassThru
-            "setup exit code: $($p.ExitCode)"
-            if ($p.ExitCode -ne 78) { throw "expected exit 78, got $($p.ExitCode)" }
-            if (Test-Path 'C:\Program Files\Cafe ERP') { throw 'the app was installed' }
-            if (Test-Path 'C:\ProgramData\CafeERP') { throw 'the data folder was created' }
+            foreach ($case in 'missing', 'too old (6.0)') {
+              if ($case -ne 'missing') {
+                New-Item -ItemType Directory -Force 'C:\Program Files\MongoDB\Server\6.0\bin' | Out-Null
+                New-Item -ItemType File 'C:\Program Files\MongoDB\Server\6.0\bin\mongod.exe' | Out-Null
+              }
+              $p = Start-Process $env:SETUP -ArgumentList '/S' -Wait -PassThru
+              "MongoDB $case -> setup exit code $($p.ExitCode)"
+              if ($p.ExitCode -ne 78) { throw "MongoDB $case`: expected exit 78, got $($p.ExitCode)" }
+              if (Test-Path 'C:\Program Files\Cafe ERP') { throw 'the app was installed' }
+              if (Test-Path 'C:\ProgramData\CafeERP') { throw 'the data folder was created' }
+            }
           } finally {
+            Remove-Item -Recurse -Force 'C:\Program Files\MongoDB' -ErrorAction SilentlyContinue
             Rename-Item 'C:\Program Files\MongoDB.hidden' 'MongoDB'
           }
 
@@ -159,7 +166,7 @@ jobs:
           $health = $null
           for ($i = 0; $i -lt 120 -and $health.status -ne 'ok'; $i++) {
             Start-Sleep -Milliseconds 500
-            try { $health = Invoke-RestMethod "http://127.0.0.1:$($c.port)/api/v1/health" -Headers @{ Authorization = "Bearer $($c.token)" } } catch { }
+            try { $health = Invoke-RestMethod -TimeoutSec 2 "http://127.0.0.1:$($c.port)/api/v1/health" -Headers @{ Authorization = "Bearer $($c.token)" } } catch { }
           }
           $health | ConvertTo-Json -Depth 4
           if ($health.status -ne 'ok') { Get-ChildItem C:\ProgramData\CafeERP\logs; throw 'health did not turn green' }
@@ -180,7 +187,7 @@ jobs:
           $health = $null
           for ($i = 0; $i -lt 120 -and $health.status -ne 'ok'; $i++) {
             Start-Sleep -Milliseconds 500
-            try { $health = Invoke-RestMethod "http://127.0.0.1:$($c.port)/api/v1/health" -Headers @{ Authorization = "Bearer $($c.token)" } } catch { }
+            try { $health = Invoke-RestMethod -TimeoutSec 2 "http://127.0.0.1:$($c.port)/api/v1/health" -Headers @{ Authorization = "Bearer $($c.token)" } } catch { }
           }
           if ($health.status -ne 'ok') { throw 'health not green after re-run' }
           "re-run OK; backup status: $($health.backup.status)"
@@ -199,7 +206,9 @@ jobs:
           $secrets += $sn.mongo.app.password, $sn.mongo.migrator.password, $sn.mongo.backup.password
           $secrets += (Get-Content 'C:\ProgramData\CafeERP\config\backup.key').Trim()
           foreach ($s in $secrets) { if ($text.Contains($s)) { throw 'a secret leaked into the support bundle' } }
-          if ($text.Contains($env:COMPUTERNAME)) { throw 'the computer name leaked into the support bundle' }
+          foreach ($h in [Net.Dns]::GetHostName(), $env:COMPUTERNAME) {
+            if ($text.IndexOf($h, [StringComparison]::OrdinalIgnoreCase) -ge 0) { throw 'the computer name leaked into the support bundle' }
+          }
           "bundle $($bundle.Name): $($bundle.Length) bytes, no secrets, no computer name"
 
       - name: Uninstall silently - services removed, data kept
@@ -214,6 +223,18 @@ jobs:
           if (-not (Test-Path 'C:\ProgramData\CafeERP\db')) { throw 'data was deleted without being asked' }
           if (Test-Path 'C:\Program Files\Cafe ERP\Cafe ERP.exe') { throw 'app files remain' }
           'uninstall OK: services removed, data kept'
+
+      - name: Re-install over kept data, then uninstall with /PURGE - data deleted only when asked
+        shell: pwsh
+        run: |
+          $p = Start-Process $env:SETUP -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "re-install over kept data failed: $($p.ExitCode)" }
+          if ((Get-Service CafeERP-MongoDB).Status -ne 'Running') { throw 'MongoDB service not running after re-install' }
+          $p = Start-Process 'C:\Program Files\Cafe ERP\Uninstall Cafe ERP.exe' -ArgumentList '/S', '/PURGE', '_?=C:\Program Files\Cafe ERP' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw 'purge uninstall failed' }
+          if (Test-Path 'C:\ProgramData\CafeERP') { throw 'data still present after /PURGE' }
+          if (Get-Service CafeERP-MongoDB -ErrorAction SilentlyContinue) { throw 'MongoDB service still registered' }
+          'purge OK: data deleted because it was asked for explicitly'
 
       - name: Upload installer and checksum
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -245,7 +266,7 @@ jobs:
           CAFE_ERP_DATA_DIR: ${{ runner.temp }}\drill-a\CafeERP
         run: |
           "machine A: $env:RUNNER_NAME / $env:COMPUTERNAME"
-          npm run provision -- --mongo-port 27318 --store-node-port 4790
+          npm run provision -- --mongo-port 27318 --store-node-port 4781
           if ($LASTEXITCODE -ne 0) { exit 1 }
           node apps/store-node/test/drill/drill.ts seed "$env:RUNNER_TEMP\digest.json"
           if ($LASTEXITCODE -ne 0) { exit 1 }
@@ -292,7 +313,7 @@ jobs:
           $a = (Get-Content "$env:RUNNER_TEMP\drill-in\machine-a.txt").Trim()
           "machine A: $a; machine B: $env:RUNNER_NAME / $env:COMPUTERNAME"
           if ($a -eq $env:RUNNER_NAME) { throw 'restore must run on a different machine' }
-          npm run provision -- --mongo-port 27318 --store-node-port 4790
+          npm run provision -- --mongo-port 27318 --store-node-port 4781
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $manifest = (Get-ChildItem "$env:RUNNER_TEMP\drill-in\*.manifest.json" | Select-Object -First 1).FullName
           $start = Get-Date
@@ -306,7 +327,7 @@ jobs:
           $health = $null
           for ($i = 0; $i -lt 60 -and $health.status -ne 'ok'; $i++) {
             Start-Sleep -Milliseconds 500
-            try { $health = Invoke-RestMethod http://127.0.0.1:4790/api/v1/health -Headers @{ Authorization = "Bearer $token" } } catch { }
+            try { $health = Invoke-RestMethod -TimeoutSec 2 http://127.0.0.1:4781/api/v1/health -Headers @{ Authorization = "Bearer $token" } } catch { }
           }
           Stop-Process -Id $node.Id
           $health | ConvertTo-Json -Depth 4

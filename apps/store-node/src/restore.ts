@@ -2,6 +2,7 @@
 // Restores a backup into this machine's (empty) store database (11-SECURITY §11.4). Run it after
 // provisioning a new machine and before starting the Store Node; migrations then run forward.
 import { createConnection } from 'node:net';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { ERROR_CODES } from '@cafe-erp/contracts/errors';
 import { AppError } from './application/errors.ts';
@@ -55,7 +56,13 @@ async function main(): Promise<void> {
   const { admin } = readConfig(paths.provision, ProvisionConfig);
   const client = createMongoClient({ port: config.mongo.port, credentials: admin });
   try {
-    const r = await restoreBackup({ client, dbName: config.mongo.dbName, manifestPath, key });
+    const r = await restoreBackup({
+      client,
+      dbName: config.mongo.dbName,
+      manifestPath,
+      key,
+      workDir: join(paths.root, 'restore-work'),
+    });
     report('info', {
       message: 'Restore complete; start the Store Node to apply any newer migrations',
       archive: r.manifest.archive,

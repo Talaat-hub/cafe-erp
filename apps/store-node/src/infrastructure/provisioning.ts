@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { Document, MongoClient } from 'mongodb';
@@ -22,6 +22,7 @@ import { createMongoClient, isAuthError } from './mongo.ts';
 import type { MongodInstall } from './mongo-prerequisite.ts';
 import { stopStoreNodeProcess } from './pid-file.ts';
 import {
+  assertAdminOwned,
   grantUsersRead,
   installMongodService,
   installStoreNodeTask,
@@ -282,6 +283,9 @@ export async function provision(o: ProvisionOptions): Promise<ProvisionResult> {
         'provisioning again; otherwise contact support.',
     );
   }
+  if (mode === 'service' && existsSync(paths.root)) {
+    assertAdminOwned([paths.root, paths.config, ...listFiles(paths.config)]);
+  }
   prepareDataRoot(paths, process.platform, mode === 'process');
   if (!existsSync(paths.keyFile)) {
     writeFileSync(paths.keyFile, randomBytes(600).toString('base64'), { mode: 0o600 });
@@ -361,10 +365,19 @@ export async function provision(o: ProvisionOptions): Promise<ProvisionResult> {
   writeConfig(paths.client, { port: storeNodePort, token } satisfies StoreNodeClientConfig);
 
   if (mode === 'service') {
+    prepareDataRoot(paths, process.platform, false); // files written above become admin-owned too
     grantUsersRead(paths.client);
-    installStoreNodeTask(o.storeNodeCommand ?? '');
+    installStoreNodeTask(o.storeNodeCommand ?? '', paths.config);
   }
   return { root: o.root, mongoPort, storeNodePort, dbName, startedMongod: started, recoveryKit };
+}
+
+function listFiles(dir: string): string[] {
+  try {
+    return readdirSync(dir).map((f) => join(dir, f));
+  } catch {
+    return [];
+  }
 }
 
 /** Credentials from an earlier store-node.json, even one written by an older version. */

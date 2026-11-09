@@ -5,6 +5,7 @@ import type { Db } from 'mongodb';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { STORE_NODE_API, StoreHealth, StoreNodeClientConfig } from '@cafe-erp/contracts/store-node';
+import { loadBackupKey } from './infrastructure/backup/archive.ts';
 import { freeMb } from './infrastructure/backup/backup.ts';
 import {
   StoreNodeConfig,
@@ -58,6 +59,21 @@ async function main(): Promise<void> {
       health: await health(paths.client),
       logsDir: paths.logs,
       backupDir: config.backup.directory,
+      backupKey: (() => {
+        try {
+          return loadBackupKey(paths.backupKey);
+        } catch {
+          return null;
+        }
+      })(),
+      config: {
+        storeNodePort: config.port,
+        mongoPort: config.mongo.port,
+        replicaSet: config.mongo.replicaSet,
+        dbName: config.mongo.dbName,
+        backupDirectory: config.backup.directory,
+        dataRoot: paths.root,
+      },
       freeMb: free,
     });
     const stamp = new Date()

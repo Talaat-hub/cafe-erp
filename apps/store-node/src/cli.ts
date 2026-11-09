@@ -19,6 +19,14 @@ export function exitCodeFor(e: unknown, unknownCode: string = ERROR_CODES.INTERN
     });
     return EXIT_CONFIG;
   }
-  report('fatal', { code: unknownCode, message: 'Unexpected failure.' });
+  // Class name and system code only: an unknown error's message may contain secrets.
+  const name = e instanceof Error ? e.name : typeof e;
+  const sysCode = (e as { code?: unknown } | null)?.code;
+  report('fatal', {
+    code: unknownCode,
+    message: 'Unexpected failure.',
+    errorName: name,
+    ...(typeof sysCode === 'string' ? { errorCode: sysCode } : {}),
+  });
   return 1;
 }

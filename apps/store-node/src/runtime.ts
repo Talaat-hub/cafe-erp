@@ -66,7 +66,7 @@ export async function startStoreNode(
     code: ERROR_CODES.HEALTH_STARTING,
     schemaVersion: null,
   };
-  const newest = listBackups(config.backup.directory)[0];
+  const newest = listBackups(config.backup.directory, opts.backupKey)[0];
   const backup: { lastAt: string | null; failed: ErrorCode | null; running: boolean } = {
     lastAt: newest?.manifest.createdAt ?? null,
     failed: null,
@@ -127,10 +127,12 @@ export async function startStoreNode(
   } catch (e) {
     await app.close();
     await backupClient.close();
-    if ((e as { code?: string }).code === 'EADDRINUSE') {
+    const code = (e as { code?: string }).code;
+    if (code === 'EADDRINUSE' || code === 'EACCES') {
       throw new AppError(
         ERROR_CODES.STORE_NODE_PORT_IN_USE,
-        `Port ${String(config.port)} is already in use; another Store Node may be running.`,
+        `Port ${String(config.port)} cannot be used (${code}): another Store Node may be running, ` +
+          'or Windows reserves the port. Choose another with provisioning --store-node-port.',
       );
     }
     throw e;
@@ -159,7 +161,7 @@ export async function startStoreNode(
     backup.running = true;
     try {
       await takeBackup();
-      pruneBackups(config.backup.directory);
+      pruneBackups(config.backup.directory, opts.backupKey);
     } catch (e) {
       // Loud (health, log) but never fatal: sales continue (11-SECURITY §11.1).
       backup.failed = isAppError(e) ? e.code : ERROR_CODES.BACKUP_DESTINATION_UNAVAILABLE;

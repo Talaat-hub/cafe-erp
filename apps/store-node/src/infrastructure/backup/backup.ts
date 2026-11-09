@@ -16,6 +16,8 @@ import { writeConfig } from '../config.ts';
 import {
   BackupManifest,
   keyCheck,
+  manifestIsAuthentic,
+  signManifest,
   verifyArchive,
   writeArchive,
   type ArchiveLine,
@@ -119,7 +121,7 @@ export async function createBackup(o: {
 
   try {
     const { sha256, sizeBytes } = await writeArchive(archivePath, o.key, lines());
-    const manifest: BackupManifest = {
+    const manifest: BackupManifest = signManifest(o.key, {
       format: 'cafe-erp-backup',
       formatVersion: 1,
       appVersion: o.appVersion,
@@ -131,7 +133,7 @@ export async function createBackup(o: {
       sizeBytes,
       keyCheck: keyCheck(o.key).toString('hex'),
       collections: counts,
-    };
+    });
     await verifyArchive(archivePath, manifest, o.key);
     writeConfig(manifestPath, manifest);
     return { manifestPath, archivePath, manifest };
@@ -152,8 +154,13 @@ export interface BackupEntry {
   manifest: BackupManifest;
 }
 
-/** Complete backups in a folder (manifest present and valid), newest first. */
-export function listBackups(directory: string): BackupEntry[] {
+/**
+ * Complete backups in a folder, newest first: manifest present, valid, authentic under this key,
+ * and not dated in the future. Anything else in the folder is ignored, so a planted manifest can
+ * neither suppress scheduled backups nor trigger pruning (security review M3).
+ */
+export function listBackups(directory: string, key: Buffer, now = new Date()): BackupEntry[] {
+  const latest = now.getTime() + 5 * 60_000;
   let files: string[];
   try {
     files = readdirSync(directory);
@@ -165,7 +172,13 @@ export function listBackups(directory: string): BackupEntry[] {
     const manifestPath = join(directory, f);
     try {
       const parsed = BackupManifest.safeParse(JSON.parse(readFileSync(manifestPath, 'utf8')));
-      if (parsed.success) out.push({ manifestPath, manifest: parsed.data });
+      if (
+        parsed.success &&
+        Date.parse(parsed.data.createdAt) <= latest &&
+        manifestIsAuthentic(key, parsed.data)
+      ) {
+        out.push({ manifestPath, manifest: parsed.data });
+      }
     } catch {
       // unreadable manifest: not a usable backup
     }
@@ -202,8 +215,8 @@ export function selectForDeletion<T extends { manifest: { createdAt: string } }>
   return newestFirst.filter((b) => !keep.has(b));
 }
 
-export function pruneBackups(directory: string, daily = 30, monthly = 12): number {
-  const doomed = selectForDeletion(listBackups(directory), daily, monthly);
+export function pruneBackups(directory: string, key: Buffer, daily = 30, monthly = 12): number {
+  const doomed = selectForDeletion(listBackups(directory, key), daily, monthly);
   for (const b of doomed) {
     rmSync(join(directory, b.manifest.archive), { force: true });
     rmSync(b.manifestPath, { force: true });

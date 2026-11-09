@@ -7,7 +7,7 @@
   "main": "dist/main/main.cjs",
   "scripts": {
     "build": "vite build --mode main && vite build --mode preload && vite build",
-    "dist": "electron-builder --projectDir . --win nsis --x64 --publish never"
+    "dist": "node ../../node_modules/electron/install.js && electron-builder --projectDir . --win nsis --x64 --publish never"
   },
   "devDependencies": {
     "@cafe-erp/contracts": "0.0.0",

@@ -4,6 +4,7 @@ import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import { ERROR_CODES } from '@cafe-erp/contracts/errors';
 import { AppError } from '../application/errors.ts';
+import { resetOwnershipAndAcl } from './windows-services.ts';
 
 /** `CAFE_ERP_DATA_DIR` overrides the install default `%ProgramData%\CafeERP` (03-ARCHITECTURE §11). */
 export function resolveDataRoot(env: Record<string, string | undefined> = process.env): string {
@@ -129,6 +130,7 @@ export function prepareDataRoot(
     chmodSync(paths.root, 0o700);
     return;
   }
+  if (!grantCurrentUser) resetOwnershipAndAcl(paths.root); // installed mode: admins own everything
   const grants = [
     '/grant:r',
     '*S-1-5-18:(OI)(CI)F', // SYSTEM

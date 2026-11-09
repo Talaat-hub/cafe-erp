@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Long, MongoServerError, type Db } from 'mongodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -112,7 +112,13 @@ describe('backup and restore (OPS-003, OPS-004 on one machine; CI repeats it acr
   it('restores into an empty database: same counts, documents, validators and indexes', async () => {
     const admin = await store.adminClient();
     const targetName = freshDbName();
-    const r = await restoreBackup({ client: admin, dbName: targetName, manifestPath, key });
+    const r = await restoreBackup({
+      client: admin,
+      dbName: targetName,
+      manifestPath,
+      key,
+      workDir: join(store.root, 'restore-work'),
+    });
     expect(r.counts).toEqual(r.manifest.collections);
     const target = admin.db(targetName);
     for (const name of ['settings', 'sequences', 'audit_log', 'schema_migrations']) {
@@ -120,8 +126,12 @@ describe('backup and restore (OPS-003, OPS-004 on one machine; CI repeats it acr
       const b = await target.collection(name).find({}).sort({ _id: 1 }).toArray();
       expect(b, name).toEqual(a);
     }
-    const seq = await target.collection('sequences').findOne({ _id: 'receipt:T1:2026' as never });
-    expect(seq?.['value']).toBeInstanceOf(Long);
+    // The driver promotes safe Int64 values to numbers on read; check the stored BSON type instead.
+    expect(
+      await target
+        .collection('sequences')
+        .countDocuments({ _id: 'receipt:T1:2026' as never, value: { $type: 'long' } }),
+    ).toBe(1);
     const audit = await target.listCollections({ name: 'audit_log' }).toArray();
     expect(audit[0]).toMatchObject({ options: { validationLevel: 'strict' } });
     const ix = (await target.collection('audit_log').indexes()).map((i) => i.name);
@@ -138,7 +148,13 @@ describe('backup and restore (OPS-003, OPS-004 on one machine; CI repeats it acr
     const admin = await store.adminClient();
     const before = await source.collection('audit_log').countDocuments();
     await expect(
-      restoreBackup({ client: admin, dbName: store.config.mongo.dbName, manifestPath, key }),
+      restoreBackup({
+        client: admin,
+        dbName: store.config.mongo.dbName,
+        manifestPath,
+        key,
+        workDir: join(store.root, 'restore-work'),
+      }),
     ).rejects.toMatchObject({ code: 'RESTORE_TARGET_NOT_EMPTY' });
     expect(await source.collection('audit_log').countDocuments()).toBe(before);
   });
@@ -147,7 +163,13 @@ describe('backup and restore (OPS-003, OPS-004 on one machine; CI repeats it acr
     const admin = await store.adminClient();
     const targetName = freshDbName();
     await expect(
-      restoreBackup({ client: admin, dbName: targetName, manifestPath, key: Buffer.alloc(32, 7) }),
+      restoreBackup({
+        client: admin,
+        dbName: targetName,
+        manifestPath,
+        key: Buffer.alloc(32, 7),
+        workDir: join(store.root, 'restore-work'),
+      }),
     ).rejects.toMatchObject({ code: 'BACKUP_KEY_INVALID' });
     const dbs = await admin.db('admin').admin().listDatabases({ nameOnly: true });
     expect(dbs.databases.map((d) => d.name)).not.toContain(targetName);
@@ -162,24 +184,34 @@ describe('backup and restore (OPS-003, OPS-004 on one machine; CI repeats it acr
     writeFileSync(archive, bytes);
     const targetName = freshDbName();
     await expect(
-      restoreBackup({ client: admin, dbName: targetName, manifestPath, key }),
+      restoreBackup({
+        client: admin,
+        dbName: targetName,
+        manifestPath,
+        key,
+        workDir: join(store.root, 'restore-work'),
+      }),
     ).rejects.toMatchObject({ code: 'BACKUP_INTEGRITY_FAILED' });
     const dbs = await admin.db('admin').admin().listDatabases({ nameOnly: true });
     expect(dbs.databases.map((d) => d.name)).not.toContain(targetName);
   });
 });
 
+const extraMigration: Migration = {
+  id: '209911010000_test_extra',
+  collections: [{ name: 'test_extra', validator: {}, indexes: [] }],
+};
+
 describe('Store Node backups (OPS-003, FND-004)', () => {
-  const extra: Migration = {
-    id: '209911010000_test_extra',
-    collections: [{ name: 'test_extra', validator: {}, indexes: [] }],
-  };
+  const extra = extraMigration;
 
   it('takes a backup at startup when none exists, and reports it in health', async () => {
     const node = await startStoreNode(store.config, store.nodeOptions());
     try {
       await node.ready;
-      await expect.poll(() => listBackups(store.config.backup.directory).length).toBeGreaterThan(0);
+      await expect
+        .poll(() => listBackups(store.config.backup.directory, key).length)
+        .toBeGreaterThan(0);
       const res = await node.server.inject({
         method: 'GET',
         url: '/api/v1/health',
@@ -195,7 +227,8 @@ describe('Store Node backups (OPS-003, FND-004)', () => {
   });
 
   it('FND-004: a verified backup of the old schema exists before a new migration is applied', async () => {
-    const before = listBackups(store.config.backup.directory).length;
+    const before = listBackups(store.config.backup.directory, key).length;
+    const startedAt = new Date().toISOString();
     const node = await startStoreNode(store.config, {
       ...store.nodeOptions(),
       migrations: [M0001_INIT, extra],
@@ -205,10 +238,13 @@ describe('Store Node backups (OPS-003, FND-004)', () => {
     } finally {
       await node.close();
     }
-    const backups = listBackups(store.config.backup.directory);
+    const backups = listBackups(store.config.backup.directory, key);
     expect(backups.length).toBeGreaterThan(before);
-    const preMigration = backups.find((b) => b.manifest.schemaVersion === M0001_INIT.id);
-    expect(preMigration).toBeDefined();
+    // Only backups taken by THIS startup count; the newest of them must be the pre-migration one.
+    const fromThisStart = backups.filter((b) => b.manifest.createdAt >= startedAt);
+    expect(fromThisStart.length).toBeGreaterThan(0);
+    const preMigration = fromThisStart.at(-1); // oldest of this start: taken before migrating
+    expect(preMigration?.manifest.schemaVersion).toBe(M0001_INIT.id);
     expect(Object.keys(preMigration?.manifest.collections ?? {})).not.toContain('test_extra');
     // ...and it restores.
     const admin = await store.adminClient();
@@ -217,6 +253,7 @@ describe('Store Node backups (OPS-003, FND-004)', () => {
       dbName: freshDbName(),
       manifestPath: preMigration?.manifestPath ?? '',
       key,
+      workDir: join(store.root, 'restore-work'),
     });
     expect(r.counts['audit_log']).toBe(1000);
     // The live database moved on.
@@ -274,5 +311,97 @@ describe('Store Node backups (OPS-003, FND-004)', () => {
       await node.close();
     }
     expect(existsSync(join(blocked, 'sub'))).toBe(false);
+  });
+});
+
+describe('safe-stop, schedule and tampering (QA and security review)', () => {
+  const healthOf = async (node: Awaited<ReturnType<typeof startStoreNode>>) =>
+    (
+      await node.server.inject({
+        method: 'GET',
+        url: '/api/v1/health',
+        headers: {
+          host: `127.0.0.1:${String(store.config.port)}`,
+          authorization: `Bearer ${store.token()}`,
+        },
+      })
+    ).json<Record<string, unknown>>();
+
+  it('DISK_LOW: a nearly full data drive is a blocking maintenance state', async () => {
+    const node = await startStoreNode(store.config, {
+      ...store.nodeOptions(),
+      migrations: [M0001_INIT, extraMigration],
+      minFreeMb: Number.MAX_SAFE_INTEGER,
+    });
+    try {
+      await node.ready;
+      expect(await healthOf(node)).toMatchObject({
+        status: 'maintenance',
+        code: 'DISK_LOW',
+        db: 'up',
+        disk: { status: 'low' },
+      });
+    } finally {
+      await node.close();
+    }
+  });
+
+  it('scheduled backups: a due backup is taken on every check', async () => {
+    const before = listBackups(store.config.backup.directory, key).length;
+    const node = await startStoreNode(store.config, {
+      ...store.nodeOptions(),
+      migrations: [M0001_INIT, extraMigration],
+      backupMaxAgeMs: 0,
+      backupCheckMs: 200,
+    });
+    try {
+      await node.ready;
+      await expect
+        .poll(() => listBackups(store.config.backup.directory, key).length, { timeout: 30_000 })
+        .toBeGreaterThanOrEqual(before + 2);
+    } finally {
+      await node.close();
+    }
+  });
+
+  it('a planted, future-dated or unsigned manifest is ignored by health and retention', () => {
+    const dir = store.config.backup.directory;
+    const real = listBackups(dir, key)[0];
+    expect(real).toBeDefined();
+    const planted = { ...real?.manifest, createdAt: '2099-01-01T00:00:00.000Z' };
+    writeFileSync(join(dir, 'cafe-erp-20990101T000000000Z.manifest.json'), JSON.stringify(planted));
+    expect(listBackups(dir, key)[0]?.manifest.createdAt).toBe(real?.manifest.createdAt);
+  });
+
+  it('restore verifies and loads a private copy kept in the data root (security review M2)', async () => {
+    const admin = await store.adminClient();
+    const dir = join(store.root, 'swap-test');
+    const c = backupUser();
+    let manifestPath: string;
+    try {
+      manifestPath = (
+        await createBackup({
+          client: c,
+          dbName: store.config.mongo.dbName,
+          directory: dir,
+          key,
+          appVersion: '0.1.0',
+        })
+      ).manifestPath;
+    } finally {
+      await c.close();
+    }
+    // The original may sit on USB or a share; verification and loading both read the private copy.
+    const targetName = freshDbName();
+    const r = await restoreBackup({
+      client: admin,
+      dbName: targetName,
+      manifestPath,
+      key,
+      workDir: join(store.root, 'restore-work'),
+    });
+    expect(r.counts['audit_log']).toBe(1000);
+    expect(existsSync(join(store.root, 'restore-work'))).toBe(true); // the copy is removed afterwards
+    expect(readdirSync(join(store.root, 'restore-work'))).toEqual([]);
   });
 });

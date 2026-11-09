@@ -43,6 +43,11 @@ describe('support bundle redaction (FND-006: no secrets or raw PII)', () => {
     }
   });
 
+  it('catches a 43-character token that starts or ends with a dash', () => {
+    const edgy = `-${TOKEN.slice(1, 42)}-`;
+    expect(redact(`{"msg":"x ${edgy} y"}`)).not.toContain(edgy);
+  });
+
   it('keeps ordinary log content readable', () => {
     const line = '{"level":30,"msg":"backup ok","backup":"cafe-erp-20261109T030000Z.cebak"}';
     expect(redact(line)).toBe(line);
@@ -67,6 +72,8 @@ describe('support bundle redaction (FND-006: no secrets or raw PII)', () => {
       health: 'store service not responding',
       logsDir: join(dir, 'none'),
       backupDir: join(dir, 'none'),
+      backupKey: null,
+      config: null,
       freeMb: 1234,
     });
     expect(bundle).toMatchObject({
