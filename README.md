@@ -168,16 +168,37 @@ npm run dev            # build and launch the app shell
 | `packages/contracts` | RPC allowlist, Zod schemas, typed error codes |
 | `scripts/` | `check-env.mjs`, `scan-secrets.mjs` |
 
-### Branch protection (process-only until a GitHub Pro upgrade)
+### Protecting `main` without GitHub branch protection
 
-GitHub does not offer branch protection or rulesets for a private repository on a free personal account (API returns HTTP 403). Decided by the Principal on 2026-11-09: **process-only for now**. Until the plan changes, these rules are enforced by discipline (`09-DEVELOPER-PLAYBOOK` §7), not by GitHub:
+GitHub offers no branch protection or rulesets for a private repository on a free personal account (the API returns HTTP 403), and an upgrade is **not planned** (Principal, 2026-11-09). This is the permanent design, not a stopgap. Conflict C-007 (`docs/00-INDEX.md` §5) asks the TD to accept it in place of the Slice 1.1 brief's "checked by branch protection".
 
-1. Every change reaches `main` through a pull request; nobody pushes to `main` directly.
-2. Merge only when check **`verify (windows-latest)`** is green on the PR's exact head commit, and the branch is up to date with `main`.
-3. No force-push and no branch deletion on `main`.
-4. These rules apply to the repository owner as well.
+**Rules (everyone, including the owner):**
 
-When the account is upgraded, apply the same rules in GitHub with **0 required approvals**. The owner is the only collaborator and GitHub does not allow approving your own PR, so a 1-approval rule with "include administrators" would block every merge.
+1. `main` changes only by merging a pull request. Nobody pushes to `main` directly.
+2. A PR merges only when **`verify (windows-latest)`** is green on its exact head commit, and that commit is the one named in the slice report.
+3. No force-push and no deletion of `main`. No force-push on any shared branch (`09-DEVELOPER-PLAYBOOK` §7).
+
+**How they are enforced:**
+
+| Control | Type | What it does |
+|---|---|---|
+| Merge procedure (below) | Prevent | `--match-head-commit` makes GitHub refuse the merge if the PR head is not the exact commit CI verified |
+| `.github/workflows/main-guard.yml` | Detect | On every push to `main`: fails if it was a force-push, if the commit did not come from a merged PR, or if that PR's head had no green `verify (windows-latest)`. A failure turns `main` red and emails the owner |
+| `.github/workflows/ci.yml` | Detect | Re-runs the full gate on every push, including the merge commit on `main` |
+| Review of each slice by the TD / a fresh session | Prevent | No merge without written acceptance (`09-DEVELOPER-PLAYBOOK` §5) |
+
+**Merge procedure** (`<N>` = PR number, `<SHA>` = full head SHA from the slice report):
+
+```bash
+gh pr checks <N> --watch --fail-fast
+gh pr merge <N> --merge --match-head-commit <SHA>
+```
+
+Use a merge commit, not a squash, so the commit CI verified stays in `main`'s history.
+
+**If `main-guard` fails:** stop all merges, tell the TD, and fix forward with a revert PR. Never force-push `main` to undo it.
+
+**Limits (accepted, not hidden):** nothing *prevents* a direct or force push to `main`; the guard only detects it after the fact. Someone with write access can also disable or delete the guard workflow, which would show up in `main`'s history. GitHub Actions minutes are capped on this plan (2,000/month; Windows minutes count double).
 
 ## 9. License
 
