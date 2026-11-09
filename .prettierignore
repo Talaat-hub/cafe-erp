@@ -1,0 +1,11 @@
+package-lock.json
+coverage/
+dist/
+test-results/
+playwright-report/
+docs/
+handoff/
+CHANGELOG.md
+CLAUDE.md
+README.md
+.claude/

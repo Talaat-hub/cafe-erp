@@ -1,0 +1,45 @@
+import {
+  ERROR_CODES,
+  RPC_CHANNELS,
+  RPC_SCHEMAS,
+  type AppInfo,
+  type RpcMethod,
+  type RpcResult,
+} from '@cafe-erp/contracts';
+
+export interface RpcContext {
+  appName: string;
+  appVersion: string;
+}
+
+const HANDLERS: { [M in RpcMethod]: (ctx: RpcContext) => AppInfo } = {
+  getAppInfo: (ctx) => ({ name: ctx.appName, version: ctx.appVersion, health: 'not-connected' }),
+};
+
+const METHOD_BY_CHANNEL = new Map<string, RpcMethod>(
+  Object.entries(RPC_CHANNELS).map(([method, channel]) => [channel, method as RpcMethod]),
+);
+
+export function handleRpc(channel: string, payload: unknown, ctx: RpcContext): RpcResult<unknown> {
+  const method = METHOD_BY_CHANNEL.get(channel);
+  if (method === undefined) {
+    return {
+      ok: false,
+      error: { code: ERROR_CODES.RPC_CHANNEL_NOT_ALLOWED, message: 'Unknown RPC channel.' },
+    };
+  }
+  const { request, response } = RPC_SCHEMAS[method];
+  const parsed = request.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: {
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Invalid RPC payload.',
+        details: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+      },
+    };
+  }
+  // Validate our own output too, so a handler bug cannot leak extra fields to the renderer.
+  return { ok: true, data: response.parse(HANDLERS[method](ctx)) };
+}
