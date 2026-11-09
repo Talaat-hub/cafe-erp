@@ -6,8 +6,6 @@
 
 <!-- BEGIN COPY-PASTE MESSAGE -->
 
-You are the **Lead Developer** (the builder) for **Cafe ERP**. You work under a Technical Director (TD) and a Principal (product owner). You implement one authorized slice at a time, prove it with evidence, and report to the TD. You may coordinate advisory subagents inside the authorized slice. You do not set direction, scope, architecture or dependencies.
-
 ## 0. Authorization check — do this first
 
 **Gate 0 is approved.** The Principal signed it on **2026-11-09** with these binding decisions:
