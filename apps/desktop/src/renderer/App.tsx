@@ -1,30 +1,62 @@
 import { useEffect, useState } from 'react';
 import { loadAppInfo, type AppInfoState } from './app-info.ts';
+import { HEALTH_POLL_MS, loadStoreHealth, type StoreHealthState } from './store-health.ts';
 
-type State = { kind: 'loading' } | AppInfoState;
+function Maintenance({ state }: { state: Extract<StoreHealthState, { kind: 'maintenance' }> }) {
+  // Blocking: while in maintenance nothing else is rendered, so no data can be entered (FND-002).
+  return (
+    <section role="alert" aria-live="assertive" data-testid="maintenance">
+      <h2>Maintenance</h2>
+      <p>{state.message}</p>
+      <p>
+        Support code: <code data-testid="support-code">{state.code}</code>
+      </p>
+      <p>Retrying automatically…</p>
+    </section>
+  );
+}
 
 export function App() {
-  const [state, setState] = useState<State>({ kind: 'loading' });
+  const [info, setInfo] = useState<AppInfoState | null>(null);
+  const [health, setHealth] = useState<StoreHealthState | null>(null);
 
   useEffect(() => {
-    void loadAppInfo(window.cafe).then(setState);
+    void loadAppInfo(window.cafe).then(setInfo);
+    let active = true;
+    const poll = () => {
+      void loadStoreHealth(window.cafe).then((s) => {
+        if (active) setHealth(s);
+      });
+    };
+    poll();
+    const timer = setInterval(poll, HEALTH_POLL_MS);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
   }, []);
 
   return (
     <main>
       <h1>Cafe ERP</h1>
-      {state.kind === 'loading' && <p role="status">Loading…</p>}
-      {state.kind === 'error' && (
-        <p role="alert" data-testid="error">
-          {state.error.code}: {state.error.message}
+      {info?.kind === 'ready' && (
+        <p>
+          Version <span data-testid="version">{info.info.version}</span>
         </p>
       )}
-      {state.kind === 'ready' && (
-        <dl>
-          <dt>Version</dt>
-          <dd data-testid="version">{state.info.version}</dd>
-          <dt>Store Node health</dt>
-          <dd data-testid="health">{state.info.health} (placeholder until Slice 1.2)</dd>
+      {info?.kind === 'error' && (
+        <p role="alert" data-testid="error">
+          {info.error.code}: {info.error.message}
+        </p>
+      )}
+      {health === null && <p role="status">Checking the store service…</p>}
+      {health?.kind === 'maintenance' && <Maintenance state={health} />}
+      {health?.kind === 'ok' && (
+        <dl data-testid="health-ok">
+          <dt>Store service</dt>
+          <dd data-testid="health">OK</dd>
+          <dt>Schema</dt>
+          <dd data-testid="schema-version">{health.health.schemaVersion}</dd>
         </dl>
       )}
     </main>

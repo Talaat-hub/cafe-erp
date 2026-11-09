@@ -2,25 +2,37 @@ import {
   ERROR_CODES,
   RPC_CHANNELS,
   RPC_SCHEMAS,
-  type AppInfo,
   type RpcMethod,
   type RpcResult,
+  type StoreHealth,
 } from '@cafe-erp/contracts';
 
 export interface RpcContext {
   appName: string;
   appVersion: string;
+  getStoreHealth: () => Promise<RpcResult<StoreHealth>>;
 }
 
-const HANDLERS: { [M in RpcMethod]: (ctx: RpcContext) => AppInfo } = {
-  getAppInfo: (ctx) => ({ name: ctx.appName, version: ctx.appVersion, health: 'not-connected' }),
+const HANDLERS: { [M in RpcMethod]: (ctx: RpcContext) => Promise<RpcResult<unknown>> } = {
+  getAppInfo: (ctx) =>
+    Promise.resolve({ ok: true, data: { name: ctx.appName, version: ctx.appVersion } }),
+  getStoreHealth: (ctx) => ctx.getStoreHealth(),
 };
 
 const METHOD_BY_CHANNEL = new Map<string, RpcMethod>(
   Object.entries(RPC_CHANNELS).map(([method, channel]) => [channel, method as RpcMethod]),
 );
 
-export function handleRpc(channel: string, payload: unknown, ctx: RpcContext): RpcResult<unknown> {
+const INTERNAL: RpcResult<never> = {
+  ok: false,
+  error: { code: ERROR_CODES.RPC_INTERNAL_ERROR, message: 'Internal error.' },
+};
+
+export async function handleRpc(
+  channel: string,
+  payload: unknown,
+  ctx: RpcContext,
+): Promise<RpcResult<unknown>> {
   const method = METHOD_BY_CHANNEL.get(channel);
   if (method === undefined) {
     return {
@@ -40,14 +52,15 @@ export function handleRpc(channel: string, payload: unknown, ctx: RpcContext): R
       },
     };
   }
-  // Validate our own output too, so a handler bug cannot leak extra fields to the renderer.
-  const result = response.safeParse(HANDLERS[method](ctx));
-  if (!result.success) {
-    // No details: the renderer must not see internal state. Logging arrives with Slice 1.2.
-    return {
-      ok: false,
-      error: { code: ERROR_CODES.RPC_INTERNAL_ERROR, message: 'Internal error.' },
-    };
+  let result: RpcResult<unknown>;
+  try {
+    result = await HANDLERS[method](ctx);
+  } catch {
+    return INTERNAL; // no details: the renderer must not see internal state
   }
-  return { ok: true, data: result.data };
+  if (!result.ok)
+    return { ok: false, error: { code: result.error.code, message: result.error.message } };
+  // Validate our own output too, so a handler bug cannot leak extra fields to the renderer.
+  const data = response.safeParse(result.data);
+  return data.success ? { ok: true, data: data.data } : INTERNAL;
 }

@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test';
 
@@ -8,20 +9,32 @@ const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8'
 };
 
 let app: ElectronApplication;
+// An empty data root: no Store Node is set up for this run.
+const dataDir = mkdtempSync(join(tmpdir(), 'cafe-e2e-empty-'));
 
 test.beforeAll(async () => {
-  app = await electron.launch({ args: [appDir] });
+  app = await electron.launch({
+    args: [appDir],
+    env: { ...process.env, CAFE_ERP_DATA_DIR: dataDir },
+  });
 });
 
 test.afterAll(async () => {
   await app.close();
+  rmSync(dataDir, { recursive: true, force: true });
 });
 
-test('FND-001 shell launches and shows version and health placeholder via RPC', async () => {
+test('FND-001 shell launches and shows its version via RPC', async () => {
   const win = await app.firstWindow();
   await expect(win.getByTestId('version')).toHaveText(version);
-  await expect(win.getByTestId('health')).toContainText('not-connected');
   expect(new URL(win.url()).protocol).toBe('app:');
+});
+
+test('FND-002 without a Store Node the app shows the blocking maintenance screen', async () => {
+  const win = await app.firstWindow();
+  await expect(win.getByTestId('maintenance')).toBeVisible();
+  await expect(win.getByTestId('support-code')).toHaveText('STORE_NODE_UNAVAILABLE');
+  await expect(win.getByTestId('health-ok')).toHaveCount(0);
 });
 
 test('renderer has no Node, Electron or generic IPC access', async () => {
@@ -43,7 +56,7 @@ test('renderer has no Node, Electron or generic IPC access', async () => {
     process: 'undefined',
     module: 'undefined',
     ipcRenderer: 'undefined',
-    bridgeKeys: ['getAppInfo'],
+    bridgeKeys: ['getAppInfo', 'getStoreHealth'],
     bridgeFrozen: true,
     popupBlocked: true,
   });

@@ -48,8 +48,39 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Secret scan (repository + renderer/main/preload bundles)
-        run: npm run scan:secrets -- apps/desktop/dist
+      - name: Secret scan (repository + desktop and Store Node bundles)
+        run: npm run scan:secrets -- apps/desktop/dist apps/store-node/dist
+
+      # ADR-019: MongoDB is never vendored. The server used below is the one preinstalled on the
+      # GitHub windows image (official MongoDB Community MSI); nothing downloads it.
+      - name: No MongoDB server binaries in the repository
+        shell: pwsh
+        run: |
+          $hits = git ls-files | Where-Object { $_ -match '(^|/)(mongod|mongos)(\.exe)?$' }
+          if ($hits) { Write-Error "MongoDB binaries are tracked: $hits"; exit 1 }
+
+      - name: Integration tests (real replica set from the installed MongoDB)
+        run: npm run test:integration -- --coverage
+
+      - name: Demo - provision twice and serve health from the build
+        shell: pwsh
+        env:
+          CAFE_ERP_DATA_DIR: ${{ runner.temp }}\cafe-demo
+        run: |
+          npm run provision -- --mongo-port 27217 --store-node-port 4781
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          npm run provision -- --mongo-port 27217 --store-node-port 4781
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $node = Start-Process node -ArgumentList 'apps/store-node/dist/store-node.cjs' -PassThru -NoNewWindow
+          $token = (Get-Content "$env:CAFE_ERP_DATA_DIR\config\client.json" | ConvertFrom-Json).token
+          $health = $null
+          for ($i = 0; $i -lt 60 -and $health.status -ne 'ok'; $i++) {
+            Start-Sleep -Milliseconds 500
+            try { $health = Invoke-RestMethod http://127.0.0.1:4781/api/v1/health -Headers @{ Authorization = "Bearer $token" } } catch { }
+          }
+          Stop-Process -Id $node.Id
+          $health | ConvertTo-Json
+          if ($health.status -ne 'ok') { Write-Error 'Store Node health did not turn green'; exit 1 }
 
       - name: Dependency audit (high and critical)
         run: npm audit --audit-level=high
