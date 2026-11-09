@@ -24,6 +24,8 @@
 | 9 | (provisional default) DISK_LOW threshold | **1024 MB** free on the data drive: health turns to maintenance `DISK_LOW` (safe-stop), and backups refuse to start | No threshold was specified. 1 GB leaves room for MongoDB journaling and one backup at café scale |
 | 10 | `11` §13.2 support bundle | Produced by a CLI run by an administrator (`support-bundle.cjs`). There is no UI button yet | Store-level support is done by the installer/owner. A UI entry point belongs with the settings screens (Phase 8) |
 | 11 | `11` §12.2–12.3 upgrade and rollback drills | Not in this slice. Re-running setup over an installed version is tested (idempotent). The upgrade drill is a release-gate item | The 1.3 brief demo covers install, prerequisite refusal, backup, restore elsewhere, support bundle and uninstall |
+| 13 | `03` §13 "Hardware discovery: fixed PowerShell scripts"; `11` §12.1 | Installed mode reads file owners with one fixed PowerShell command (`Get-Acl`, path passed in an environment variable, no interpolation) and refuses a data root whose secrets are not owned by SYSTEM or Administrators. It then gives the tree to Administrators and resets every explicit ACE | Security review H1: a standard user could pre-create the folder or a planted `provision.json` and keep access to the secrets |
+| 14 | `11` §12.2 upgrade | Upgrade/re-install stops only the Store Node (task and SYSTEM process). The MongoDB service stays registered and running; setup re-registers the task. A custom running-app check (`customCheckAppRunning`) stops the SYSTEM Store Node before electron-builder's check, which cannot close SYSTEM processes | Proven in CI: re-running setup over a live install keeps data, token and health green |
 | 12 | `11` §11.4 restore procedure | A `restore` CLI on a provisioned machine. It refuses a database holding data (`RESTORE_TARGET_NOT_EMPTY`) and refuses while the Store Node runs (`STORE_NODE_RUNNING`). Migrations run forward when the Store Node starts | Never overwrite data, never restore under a running writer |
 
 ## 2. Why now
@@ -57,7 +59,7 @@ Slice 1.3 cannot be accepted: no installer, no scheduled encrypted backup, no re
 
 ## 7. Recommendation
 
-Accept items 1–12. Amend `03` §3.3 and §11, `11` §11.1–§11.2 and §12.1, ADR-004 Consequences and the packaging skill to match, and record R-031.
+Accept items 1–14. Amend `03` §3.3 and §11, `11` §11.1–§11.2 and §12.1, ADR-004 Consequences and the packaging skill to match, and record R-031.
 
 ## 8. Decision
 

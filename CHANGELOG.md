@@ -25,9 +25,18 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 - CI:
   - **installer** job: artefact check, SHA-256, missing-MongoDB refusal, silent install, health, re-run, support bundle without secrets, uninstall keeping data;
   - **restore drill**: back up on machine A, restore on machine B, content digest, Store Node healthy on the restored data.
-- Fixes found by the new tests:
+- Fixes found by the new tests and the CI installer and drill jobs:
   - restore could garble multi-byte (Arabic) text split across stream chunks;
-  - two backups in the same second overwrote each other.
+  - two backups in the same second overwrote each other;
+  - the bundled Store Node crashed at start because Vite resolved pino's browser build; dependencies now resolve for Node, and a `--self-test` runs on every build and on the packaged app;
+  - re-running setup or uninstalling could not close the SYSTEM Store Node; setup now stops it first, and upgrades stop it without touching the MongoDB service;
+  - provisioning now writes `logs/provision.log`, since setup runs silently.
+- Advisory QA and security reviews applied:
+  - installed mode refuses a data root not owned by SYSTEM or Administrators, then resets ownership and ACLs;
+  - setup ignores the user's `CAFE_ERP_*`, `NODE_OPTIONS` and `NODE_PATH`;
+  - restore runs from a private copy and drops a half-restored database;
+  - manifests are HMAC-signed, and future-dated or unsigned ones are ignored;
+  - no host name appears in logs.
 - Dev dependency: `electron-builder` 26.18.0 (MIT; approved stack, `03` §13).
 
 ### Added — Slice 1.2 (Store Node, MongoDB replica set, migrations, secure IPC) [FND-002, FND-003, FND-005, GLB-001, GLB-003, GLB-006]
