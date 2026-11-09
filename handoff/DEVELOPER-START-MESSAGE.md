@@ -77,7 +77,7 @@ Branch: `slice/1.2-store-node-mongo-ipc`.
 
 ## 3. Non-negotiables
 
-1. One slice at a time. No work on the next slice until its gate is signed.
+1. One slice at a time. Do not start the next slice until the TD accepts the current slice and issues its brief. Phase gates (Gate 1–10) are separate and are signed only by the Principal.
 2. No scope change without a written change request (`docs/templates/CHANGE-REQUEST.md`).
 3. No new runtime dependency without an ADR (`docs/templates/ADR.md`) approved by the TD.
 4. No schema change without a forward-only migration tested from empty **and** the previous release.
