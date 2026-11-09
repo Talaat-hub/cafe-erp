@@ -1,24 +1,13 @@
 import { useEffect, useState } from 'react';
-import type { AppInfo, RpcError } from '@cafe-erp/contracts';
+import { loadAppInfo, type AppInfoState } from './app-info.ts';
 
-type State =
-  { kind: 'loading' } | { kind: 'ready'; info: AppInfo } | { kind: 'error'; error: RpcError };
+type State = { kind: 'loading' } | AppInfoState;
 
 export function App() {
   const [state, setState] = useState<State>({ kind: 'loading' });
 
   useEffect(() => {
-    window.cafe.getAppInfo().then(
-      (r) => {
-        setState(r.ok ? { kind: 'ready', info: r.data } : { kind: 'error', error: r.error });
-      },
-      () => {
-        setState({
-          kind: 'error',
-          error: { code: 'RPC_TRANSPORT_FAILED', message: 'RPC call failed.' },
-        });
-      },
-    );
+    void loadAppInfo(window.cafe).then(setState);
   }, []);
 
   return (

@@ -34,6 +34,15 @@ describe('handleRpc', () => {
     });
   });
 
+  it('returns RPC_INTERNAL_ERROR without details when the handler output fails its schema', () => {
+    // An empty app name violates AppInfo.name.min(1); response.parse would have thrown here.
+    const r = handleRpc('app:get-info', {}, { appName: '', appVersion: '0.1.0' });
+    expect(r).toEqual({
+      ok: false,
+      error: { code: 'RPC_INTERNAL_ERROR', message: 'Internal error.' },
+    });
+  });
+
   it('rejects an oversized payload', () => {
     const big = Object.fromEntries(Array.from({ length: 10_000 }, (_, i) => [`k${String(i)}`, i]));
     expect(handleRpc('app:get-info', big, ctx)).toMatchObject({ ok: false });

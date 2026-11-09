@@ -41,5 +41,13 @@ export function handleRpc(channel: string, payload: unknown, ctx: RpcContext): R
     };
   }
   // Validate our own output too, so a handler bug cannot leak extra fields to the renderer.
-  return { ok: true, data: response.parse(HANDLERS[method](ctx)) };
+  const result = response.safeParse(HANDLERS[method](ctx));
+  if (!result.success) {
+    // No details: the renderer must not see internal state. Logging arrives with Slice 1.2.
+    return {
+      ok: false,
+      error: { code: ERROR_CODES.RPC_INTERNAL_ERROR, message: 'Internal error.' },
+    };
+  }
+  return { ok: true, data: result.data };
 }

@@ -1,9 +1,20 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { scanFiles, scanText } from './scan-secrets.mjs';
+import { BINARY, scanFiles, scanText } from './scan-secrets.mjs';
+
+describe('repository hygiene', () => {
+  it('no tracked text file contains a NUL byte (git would show it as Bin and hide it from review)', () => {
+    const root = resolve(import.meta.dirname, '..');
+    const files = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
+      .split('\0')
+      .filter((f) => f !== '' && !BINARY.test(f));
+    const withNul = files.filter((f) => readFileSync(join(root, f)).includes(0));
+    expect(withNul).toEqual([]);
+  });
+});
 
 // Fakes are assembled at runtime so this file never contains a literal secret.
 const j = (...parts: string[]) => parts.join('');
