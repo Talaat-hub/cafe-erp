@@ -11,6 +11,7 @@
   ],
   "scripts": {
     "preinstall": "node scripts/check-env.mjs --node-only",
+    "prepare": "git config core.hooksPath .githooks || exit 0",
     "check:env": "node scripts/check-env.mjs",
     "dev": "npm run build && electron apps/desktop",
     "build": "npm run check:env && npm run build -w @cafe-erp/desktop",

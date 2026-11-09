@@ -62,7 +62,7 @@
 ## 4. Next three actions
 
 1. **TD:** review the Slice 1.1 PR and report against the exact head commit; decide the open items in the report §8 (secret-scan tool, dev-mode loading) and conflict C-007 (how `main` is protected without branch protection).
-2. **Principal:** review the `chore/ponytail-plugin` PR. Decide whether to add the optional local pre-push hook (README §8 / C-007).
+2. **Principal:** review the `chore/ponytail-plugin` PR.
 3. **Builder:** wait. Do not start Slice 1.2 until the TD accepts 1.1 and issues its brief. Principal still owes printer/scale models and the e-invoicing confirmation before Gate 9.
 
 ---
@@ -99,7 +99,7 @@
 | ID | Type | Description | Governing reference | Deadline |
 |---|---|---|---|---|
 | — | — | No open blockers | — | — |
-| N-001 | Constraint | `main` has no GitHub-enforced protection: private repo on a free personal account (HTTP 403), and an upgrade is not planned. Permanent posture: exact-commit merge procedure + `main-guard` workflow (README §8). Raised as C-007 against the Slice 1.1 brief | `00-INDEX` §5 C-007; `09-DEVELOPER-PLAYBOOK` §7 | TD decision before Slice 1.1 merges |
+| N-001 | Constraint | `main` has no GitHub-enforced protection: private repo on a free personal account (HTTP 403), and an upgrade is not planned. Permanent posture: local pre-push hook (enabled by `npm ci`) + exact-commit merge procedure + `main-guard` workflow (README §8). Principal approved the hook 2026-11-09. Raised as C-007 against the Slice 1.1 brief | `00-INDEX` §5 C-007; `09-DEVELOPER-PLAYBOOK` §7 | TD decision before Slice 1.1 merges |
 
 ---
 
