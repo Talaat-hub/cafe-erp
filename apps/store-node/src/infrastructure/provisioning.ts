@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { Document, MongoClient } from 'mongodb';
@@ -8,23 +8,37 @@ import { ERROR_CODES } from '@cafe-erp/contracts/errors';
 import { STORE_NODE_DEFAULT_PORT, StoreNodeClientConfig } from '@cafe-erp/contracts/store-node';
 import { AppError } from '../application/errors.ts';
 import {
+  Credentials,
   ProvisionConfig,
   StoreNodeConfig,
   dataPaths,
   prepareDataRoot,
   tryReadConfig,
   writeConfig,
-  type Credentials,
   type DataPaths,
 } from './config.ts';
+import { KEY_BYTES } from './backup/archive.ts';
 import { createMongoClient, isAuthError } from './mongo.ts';
 import type { MongodInstall } from './mongo-prerequisite.ts';
+import { stopStoreNodeProcess } from './pid-file.ts';
+import {
+  grantUsersRead,
+  installMongodService,
+  installStoreNodeTask,
+  removeMongodService,
+  removeStoreNodeTask,
+} from './windows-services.ts';
 
 // 03-ARCHITECTURE §11 (CR-001): not 27017, which the official installer's Windows service uses.
 export const DEFAULT_MONGO_PORT = 27018;
 export const DEFAULT_DB_NAME = 'cafe_erp';
 export const APP_ROLE = 'cafeApp';
-export const USERS = { admin: 'cafe_admin', app: 'cafe_app', migrator: 'cafe_migrator' } as const;
+export const USERS = {
+  admin: 'cafe_admin',
+  app: 'cafe_app',
+  migrator: 'cafe_migrator',
+  backup: 'cafe_backup',
+} as const;
 
 /**
  * Least privilege for the application user (11-SECURITY §5). `audit_log` is insert-only and
@@ -50,6 +64,15 @@ export interface ProvisionOptions {
   mongoPort?: number;
   storeNodePort?: number;
   dbName?: string;
+  /**
+   * `process` (default): development and CI; mongod runs as a detached process and the data root
+   * is granted to the current user. `service`: the installer (elevated); mongod runs as a Windows
+   * service, the Store Node as a SYSTEM task, and the data root belongs to SYSTEM and
+   * Administrators only, with read access on `client.json` for desktop users (R-030 closed).
+   */
+  mode?: 'process' | 'service';
+  /** Service mode: the Store Node launcher the task runs (`resources/store-node/store-node.cmd`). */
+  storeNodeCommand?: string;
 }
 
 export interface ProvisionResult {
@@ -58,6 +81,8 @@ export interface ProvisionResult {
   storeNodePort: number;
   dbName: string;
   startedMongod: boolean;
+  /** Path of a recovery kit written by this run (first install only), else null. */
+  recoveryKit: string | null;
 }
 
 const fail = (message: string) => new AppError(ERROR_CODES.MONGO_PROVISIONING_FAILED, message);
@@ -78,37 +103,46 @@ async function hello(port: number): Promise<Document | null> {
  * Starts the official mongod as a detached process with Cafe ERP's own data directory.
  * shortcut: a plain process for development and CI; Slice 1.3 registers it as a Windows service.
  */
+export function mongodArgs(paths: DataPaths, port: number): string[] {
+  return [
+    '--dbpath',
+    paths.db,
+    '--logpath',
+    paths.mongodLog,
+    '--logappend',
+    '--bind_ip',
+    '127.0.0.1',
+    '--port',
+    String(port),
+    '--replSet',
+    'rs0',
+    '--keyFile',
+    paths.keyFile,
+    '--auth',
+  ];
+}
+
 async function ensureMongodRunning(
   paths: DataPaths,
   mongod: MongodInstall,
   port: number,
+  mode: 'process' | 'service',
 ): Promise<{ started: boolean; hello: Document }> {
   const existing = await hello(port);
   if (existing !== null) return { started: false, hello: existing };
-  const child = spawn(
-    mongod.path,
-    [
-      '--dbpath',
-      paths.db,
-      '--logpath',
-      paths.mongodLog,
-      '--logappend',
-      '--bind_ip',
-      '127.0.0.1',
-      '--port',
-      String(port),
-      '--replSet',
-      'rs0',
-      '--keyFile',
-      paths.keyFile,
-      '--auth',
-    ],
-    { detached: true, stdio: 'ignore', windowsHide: true },
-  );
   const proc = { exited: false }; // an object, so the closure's write is visible to the loop
-  child.once('exit', () => (proc.exited = true));
-  child.once('error', () => (proc.exited = true));
-  child.unref();
+  if (mode === 'service') {
+    installMongodService(mongod.path, mongodArgs(paths, port));
+  } else {
+    const child = spawn(mongod.path, mongodArgs(paths, port), {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    child.once('exit', () => (proc.exited = true));
+    child.once('error', () => (proc.exited = true));
+    child.unref();
+  }
   for (let i = 0; i < 60 && !proc.exited; i++) {
     const h = await hello(port);
     if (h !== null) return { started: true, hello: h };
@@ -235,6 +269,10 @@ export async function provision(o: ProvisionOptions): Promise<ProvisionResult> {
   const mongoPort = o.mongoPort ?? DEFAULT_MONGO_PORT;
   const storeNodePort = o.storeNodePort ?? STORE_NODE_DEFAULT_PORT;
   const dbName = o.dbName ?? DEFAULT_DB_NAME;
+  const mode = o.mode ?? 'process';
+  if (mode === 'service' && o.storeNodeCommand === undefined) {
+    throw fail('Service mode needs the Store Node launcher path.');
+  }
 
   if (existsSync(paths.root) && !existsSync(paths.provision)) {
     // Someone else may own a folder they created in advance and could read our secrets later.
@@ -244,12 +282,13 @@ export async function provision(o: ProvisionOptions): Promise<ProvisionResult> {
         'provisioning again; otherwise contact support.',
     );
   }
-  prepareDataRoot(paths);
+  prepareDataRoot(paths, process.platform, mode === 'process');
   if (!existsSync(paths.keyFile)) {
     writeFileSync(paths.keyFile, randomBytes(600).toString('base64'), { mode: 0o600 });
   }
+  const recoveryKit = ensureBackupKey(paths);
 
-  const { started, hello: h } = await ensureMongodRunning(paths, o.mongod, mongoPort);
+  const { started, hello: h } = await ensureMongodRunning(paths, o.mongod, mongoPort, mode);
   if (h['setName'] === undefined) {
     if (h['isreplicaset'] !== true) {
       throw fail(
@@ -279,18 +318,23 @@ export async function provision(o: ProvisionOptions): Promise<ProvisionResult> {
   }
   await waitForPrimary(mongoPort);
 
-  const previous = tryReadConfig(paths.storeNode, StoreNodeConfig);
-  const app: Credentials = previous?.mongo.app ?? { username: USERS.app, password: newSecret() };
-  const migrator: Credentials = previous?.mongo.migrator ?? {
+  const app = previousCredentials(paths, 'app') ?? { username: USERS.app, password: newSecret() };
+  const migrator = previousCredentials(paths, 'migrator') ?? {
     username: USERS.migrator,
     password: newSecret(),
   };
+  const backup = previousCredentials(paths, 'backup') ?? {
+    username: USERS.backup,
+    password: newSecret(),
+  };
+  const isNew = (c: Credentials, role: 'app' | 'migrator' | 'backup') =>
+    previousCredentials(paths, role)?.password !== c.password;
 
   const admin = await adminClient(paths, mongoPort, started);
   try {
     await verifyTopology(admin, mongoPort);
     await upsertAppRole(admin, dbName);
-    await upsertUser(admin, app, [{ role: APP_ROLE, db: dbName }], previous === null);
+    await upsertUser(admin, app, [{ role: APP_ROLE, db: dbName }], isNew(app, 'app'));
     await upsertUser(
       admin,
       migrator,
@@ -298,8 +342,9 @@ export async function provision(o: ProvisionOptions): Promise<ProvisionResult> {
         { role: 'dbAdmin', db: dbName },
         { role: 'readWrite', db: dbName },
       ],
-      previous === null,
+      isNew(migrator, 'migrator'),
     );
+    await upsertUser(admin, backup, [{ role: 'read', db: dbName }], isNew(backup, 'backup'));
   } finally {
     await admin.close();
   }
@@ -309,12 +354,73 @@ export async function provision(o: ProvisionOptions): Promise<ProvisionResult> {
   const storeNode: StoreNodeConfig = {
     port: storeNodePort,
     tokenSha256: createHash('sha256').update(token).digest('hex'),
-    mongo: { port: mongoPort, replicaSet: 'rs0', dbName, app, migrator },
+    mongo: { port: mongoPort, replicaSet: 'rs0', dbName, app, migrator, backup },
+    backup: { directory: previousBackupDirectory(paths) ?? paths.backups },
   };
   writeConfig(paths.storeNode, storeNode);
   writeConfig(paths.client, { port: storeNodePort, token } satisfies StoreNodeClientConfig);
 
-  return { root: o.root, mongoPort, storeNodePort, dbName, startedMongod: started };
+  if (mode === 'service') {
+    grantUsersRead(paths.client);
+    installStoreNodeTask(o.storeNodeCommand ?? '');
+  }
+  return { root: o.root, mongoPort, storeNodePort, dbName, startedMongod: started, recoveryKit };
+}
+
+/** Credentials from an earlier store-node.json, even one written by an older version. */
+function previousCredentials(
+  paths: DataPaths,
+  role: 'app' | 'migrator' | 'backup',
+): Credentials | null {
+  try {
+    const raw = JSON.parse(readFileSync(paths.storeNode, 'utf8')) as {
+      mongo?: Record<string, unknown>;
+    };
+    const parsed = Credentials.safeParse(raw.mongo?.[role]);
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+function previousBackupDirectory(paths: DataPaths): string | null {
+  return tryReadConfig(paths.storeNode, StoreNodeConfig)?.backup.directory ?? null;
+}
+
+/**
+ * The backup key is generated once, at first install (11-SECURITY §11.2), and never stored in the
+ * database. On first creation a recovery kit is written for the Principal to move off the machine:
+ * without it, backups cannot be restored anywhere else. Returns the kit path when written.
+ */
+function ensureBackupKey(paths: DataPaths): string | null {
+  if (existsSync(paths.backupKey)) return null;
+  const key = randomBytes(KEY_BYTES).toString('base64');
+  writeFileSync(paths.backupKey, key, { mode: 0o600 });
+  writeConfig(paths.recoveryKit, {
+    format: 'cafe-erp-recovery-kit',
+    formatVersion: 1,
+    createdAt: new Date().toISOString(),
+    backupKey: key,
+    instructions: [
+      'Copy this file to a USB drive (or print it) and keep it away from this computer, like a safe key.',
+      'Without it, Cafe ERP backups cannot be restored on another computer.',
+      'Anyone holding this file and a backup can read that backup.',
+      'Restore: npm run restore -- --manifest <backup>.manifest.json --recovery-kit <this file>',
+      'After copying it off the machine, delete it from this computer.',
+    ],
+  });
+  return paths.recoveryKit;
+}
+
+/**
+ * Removes what the installer registered (uninstaller). Data stays unless `purge` is set: data
+ * removal is always an explicit choice (06-DELIVERY-PLAN §4.3).
+ */
+export function unprovision(o: { root: string; purge: boolean }): void {
+  removeStoreNodeTask();
+  stopStoreNodeProcess(o.root);
+  removeMongodService();
+  if (o.purge) rmSync(o.root, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
 }
 
 /**

@@ -108,7 +108,7 @@ describe('checksum mismatch blocks startup (rejection path)', () => {
       .db(dbName)
       .collection('schema_migrations')
       .updateOne({ _id: M0001_INIT.id as never }, { $set: { checksum: 'e'.repeat(64) } });
-    const node = await startStoreNode(store.config);
+    const node = await startStoreNode(store.config, store.nodeOptions());
     try {
       await expect(node.ready).rejects.toMatchObject({ code: 'MIGRATION_CHECKSUM_MISMATCH' });
     } finally {

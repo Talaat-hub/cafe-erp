@@ -79,9 +79,25 @@ export async function runMigrations(
   db: Db,
   known: readonly Migration[] = MIGRATIONS,
   now: () => Date = () => new Date(),
+  /**
+   * FND-004: runs before any migration is applied to a database that already has applied
+   * migrations (an empty database has nothing to protect). It must take and verify a backup, or
+   * throw: a failure stops the migration.
+   */
+  beforeApply?: (pending: readonly Migration[]) => Promise<void>,
 ): Promise<{ applied: string[]; schemaVersion: string | null }> {
   const records = db.collection<AppliedMigration>('schema_migrations');
-  const pending = planMigrations(known, await records.find({}).toArray());
+  const existing = await records.find({}).toArray();
+  const pending = planMigrations(known, existing);
+  if (pending.length > 0 && existing.length > 0) {
+    if (beforeApply === undefined) {
+      throw new AppError(
+        ERROR_CODES.BACKUP_DESTINATION_UNAVAILABLE,
+        'A backup is required before migrating a database that holds data, and none is configured.',
+      );
+    }
+    await beforeApply(pending);
+  }
   const applied: string[] = [];
   for (const m of pending) {
     const started = now().getTime();

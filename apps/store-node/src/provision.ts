@@ -5,7 +5,7 @@ import { ERROR_CODES } from '@cafe-erp/contracts/errors';
 import { AppError } from './application/errors.ts';
 import { resolveDataRoot } from './infrastructure/config.ts';
 import { findMongod } from './infrastructure/mongo-prerequisite.ts';
-import { provision } from './infrastructure/provisioning.ts';
+import { provision, unprovision } from './infrastructure/provisioning.ts';
 import { exitCodeFor, report } from './cli.ts';
 
 function port(value: string | undefined, name: string): number | undefined {
@@ -22,19 +22,51 @@ function port(value: string | undefined, name: string): number | undefined {
 
 async function main(): Promise<void> {
   const { values } = parseArgs({
-    options: { 'mongo-port': { type: 'string' }, 'store-node-port': { type: 'string' } },
+    options: {
+      'mongo-port': { type: 'string' },
+      'store-node-port': { type: 'string' },
+      // Installer only (elevated): Windows service + SYSTEM task, see CR-002.
+      service: { type: 'boolean' },
+      'store-node-command': { type: 'string' },
+      // Uninstaller only. Data stays unless --purge is given explicitly.
+      uninstall: { type: 'boolean' },
+      purge: { type: 'boolean' },
+      // Installer pre-check: MONGO_PREREQUISITE_MISSING (exit 78) or exit 0, changes nothing.
+      check: { type: 'boolean' },
+    },
     strict: true,
   });
+  const root = resolveDataRoot();
+  if (values.uninstall === true) {
+    unprovision({ root, purge: values.purge === true });
+    report('info', {
+      message: values.purge === true ? 'Removed, data deleted' : 'Removed, data kept',
+      root,
+    });
+    return;
+  }
   const mongoPort = port(values['mongo-port'], '--mongo-port');
   const storeNodePort = port(values['store-node-port'], '--store-node-port');
   const mongod = findMongod();
   report('info', { message: `Using MongoDB ${mongod.version} at ${mongod.path}` });
+  if (values.check === true) return;
+  const command = values['store-node-command'];
   const result = await provision({
-    root: resolveDataRoot(),
+    root,
     mongod,
     ...(mongoPort === undefined ? {} : { mongoPort }),
     ...(storeNodePort === undefined ? {} : { storeNodePort }),
+    ...(values.service === true ? { mode: 'service' as const } : {}),
+    ...(command === undefined ? {} : { storeNodeCommand: command }),
   });
+  if (result.recoveryKit !== null) {
+    report('info', {
+      message:
+        'IMPORTANT: copy the recovery kit to a USB drive or print it, keep it away from this ' +
+        'computer, then delete it here. Without it, backups cannot be restored elsewhere.',
+      recoveryKit: result.recoveryKit,
+    });
+  }
   // Paths and ports only; credentials stay in the ACL-restricted config files.
   report('info', { message: 'Provisioning complete', ...result });
 }

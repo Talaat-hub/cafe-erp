@@ -51,7 +51,7 @@ describe('provisioning on the installed official MongoDB (demo 1)', () => {
     const c = await store.adminClient();
     const users = await c.db('admin').command({ usersInfo: 1 });
     const names = (users['users'] as { user: string }[]).map((u) => u.user).sort();
-    expect(names).toEqual(['cafe_admin', 'cafe_app', 'cafe_migrator']);
+    expect(names).toEqual(['cafe_admin', 'cafe_app', 'cafe_backup', 'cafe_migrator']);
   });
 
   it('restricts the data root ACL to the user, SYSTEM and Administrators', () => {
@@ -128,7 +128,7 @@ describe('least-privilege application user (11-SECURITY §5)', () => {
 describe('Store Node on the provisioned database (demo 2)', () => {
   let node: StoreNode;
   beforeAll(async () => {
-    node = await startStoreNode(store.config);
+    node = await startStoreNode(store.config, store.nodeOptions());
     await node.ready;
   });
   afterAll(async () => {
@@ -162,7 +162,7 @@ describe('Store Node on the provisioned database (demo 2)', () => {
   });
 
   it('a second Store Node cannot take the same port (FND-005: no duplicate writers)', async () => {
-    await expect(startStoreNode(store.config)).rejects.toMatchObject({
+    await expect(startStoreNode(store.config, store.nodeOptions())).rejects.toMatchObject({
       code: 'STORE_NODE_PORT_IN_USE',
     });
   });

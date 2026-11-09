@@ -19,6 +19,8 @@ const healthy: StoreHealth = {
   status: 'ok',
   code: null,
   db: 'up',
+  disk: { status: 'ok', freeMb: 50_000 },
+  backup: { status: 'ok', lastAt: '2026-11-09T03:00:00.000Z', code: null },
   schemaVersion: '202611091200_init',
   serviceVersion: '0.1.0',
 };

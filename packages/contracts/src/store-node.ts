@@ -30,8 +30,18 @@ export const HealthQuery = z.strictObject({});
 export const StoreHealth = z.strictObject({
   status: z.enum(['ok', 'maintenance']),
   /** Why the store is in maintenance; null when status is ok. Shown as the support code. */
-  code: z.enum([ERROR_CODES.HEALTH_DB_DOWN, ERROR_CODES.HEALTH_STARTING]).nullable(),
+  code: z
+    .enum([ERROR_CODES.HEALTH_DB_DOWN, ERROR_CODES.HEALTH_STARTING, ERROR_CODES.DISK_LOW])
+    .nullable(),
   db: z.enum(['up', 'down']),
+  /** Free space on the data drive; `low` is a safe-stop (maintenance with DISK_LOW). */
+  disk: z.strictObject({ status: z.enum(['ok', 'low']), freeMb: z.int().min(0) }),
+  /** Last backup (OPS-003). A failed backup is loud but never stops sales. */
+  backup: z.strictObject({
+    status: z.enum(['ok', 'stale', 'failed', 'never']),
+    lastAt: z.iso.datetime().nullable(),
+    code: errorCode.nullable(),
+  }),
   /** Last applied migration id, or null before the first migration. */
   schemaVersion: z.string().min(1).nullable(),
   serviceVersion: z.string().min(1),
