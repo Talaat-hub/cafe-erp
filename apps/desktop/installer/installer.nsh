@@ -1,0 +1,76 @@
+; Cafe ERP installer hooks (Slice 1.3, CR-002). Included by electron-builder's NSIS template.
+; ADR-019: MongoDB is never bundled, downloaded or installed by this setup. It is a prerequisite.
+
+!define CAFE_MONGO_URL "https://www.mongodb.com/try/download/community"
+!define CAFE_PROVISION '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "$INSTDIR\resources\store-node\provision.cjs"'
+
+; Before anything is copied: is an official MongoDB Community Server 7.0+ installed?
+; Official installs live in %ProgramFiles%\MongoDB\Server\<major.minor>\bin\mongod.exe.
+; Provisioning re-checks the real `mongod --version` after files are copied.
+!macro customInit
+  StrCpy $R9 "0"
+  ClearErrors
+  FindFirst $R0 $R1 "$PROGRAMFILES64\MongoDB\Server\*.*"
+  cafe_mdb_loop:
+    IfErrors cafe_mdb_done
+    StrCmp $R1 "" cafe_mdb_done
+    StrCmp $R1 "." cafe_mdb_next
+    StrCmp $R1 ".." cafe_mdb_next
+    IfFileExists "$PROGRAMFILES64\MongoDB\Server\$R1\bin\mongod.exe" 0 cafe_mdb_next
+    IntOp $R2 $R1 + 0 ; "7.0" -> 7
+    IntCmp $R2 7 cafe_mdb_found cafe_mdb_next cafe_mdb_found
+  cafe_mdb_next:
+    ClearErrors
+    FindNext $R0 $R1
+    Goto cafe_mdb_loop
+  cafe_mdb_found:
+    StrCpy $R9 "1"
+  cafe_mdb_done:
+  FindClose $R0
+  StrCmp $R9 "1" cafe_mdb_ok
+    MessageBox MB_YESNO|MB_ICONEXCLAMATION "MONGO_PREREQUISITE_MISSING$\r$\n$\r$\nCafe ERP needs MongoDB Community Server 7.0 or later, installed from MongoDB's official download page. Cafe ERP does not download or install MongoDB for you.$\r$\n$\r$\nOpen the official download page now? Run this setup again after installing MongoDB." /SD IDNO IDNO cafe_mdb_quit
+    ExecShell "open" "${CAFE_MONGO_URL}"
+  cafe_mdb_quit:
+    SetErrorLevel 78
+    Quit
+  cafe_mdb_ok:
+!macroend
+
+; After files are copied: provision MongoDB (Windows service), users, configs, backup key,
+; recovery kit and the Store Node task. Re-running setup is safe and keeps data and secrets.
+!macro customInstall
+  System::Call 'Kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", t "1")'
+  nsExec::ExecToLog '${CAFE_PROVISION} --service --store-node-command "$INSTDIR\resources\store-node\store-node.cmd"'
+  Pop $0
+  System::Call 'Kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", n)'
+  StrCmp $0 "0" cafe_prov_ok
+    MessageBox MB_OK|MB_ICONSTOP "Cafe ERP could not prepare its database (exit code $0). The setup details list the typed error. Nothing was deleted; fix the cause and run setup again." /SD IDOK
+    SetErrorLevel 3
+    Abort
+  cafe_prov_ok:
+  IfFileExists "$APPDATA\CafeERP\config\RECOVERY-KIT-store-this-off-the-machine.json" 0 cafe_kit_done
+    MessageBox MB_OK|MB_ICONINFORMATION "IMPORTANT: your backup recovery kit is at$\r$\n$APPDATA\CafeERP\config\RECOVERY-KIT-store-this-off-the-machine.json$\r$\n$\r$\nCopy it to a USB drive (or print it), keep it away from this computer, then delete it here. Without it, backups cannot be restored on another computer." /SD IDOK
+  cafe_kit_done:
+!macroend
+
+; Uninstall: remove the Store Node task and the MongoDB service. Data is kept unless the user
+; explicitly chooses to delete it, or passes /PURGE to a silent uninstall. Upgrades (--updated)
+; stop and re-register the services but never ask about data.
+!macro customUnInstall
+  StrCpy $R8 ""
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/PURGE" $R1
+  IfErrors 0 cafe_un_purge
+  ClearErrors
+  ${GetOptions} $R0 "--updated" $R1
+  IfErrors 0 cafe_un_run
+  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also delete ALL Cafe ERP data on this computer (database, backups, logs, keys)?$\r$\n$\r$\nThis cannot be undone. Choose No to keep your data." /SD IDNO IDNO cafe_un_run
+  cafe_un_purge:
+    StrCpy $R8 "--purge"
+  cafe_un_run:
+  System::Call 'Kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", t "1")'
+  nsExec::ExecToLog '${CAFE_PROVISION} --uninstall $R8'
+  Pop $0
+  System::Call 'Kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", n)'
+!macroend

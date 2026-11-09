@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { loadAppInfo, type AppInfoState } from './app-info.ts';
-import { HEALTH_POLL_MS, loadStoreHealth, type StoreHealthState } from './store-health.ts';
+import {
+  HEALTH_POLL_MS,
+  backupWarning,
+  loadStoreHealth,
+  type StoreHealthState,
+} from './store-health.ts';
 
 function Maintenance({ state }: { state: Extract<StoreHealthState, { kind: 'maintenance' }> }) {
   // Blocking: while in maintenance nothing else is rendered, so no data can be entered (FND-002).
@@ -51,6 +56,11 @@ export function App() {
       )}
       {health === null && <p role="status">Checking the store service…</p>}
       {health?.kind === 'maintenance' && <Maintenance state={health} />}
+      {health?.kind === 'ok' && backupWarning(health.health) !== null && (
+        <p role="alert" data-testid="backup-warning">
+          {backupWarning(health.health)}
+        </p>
+      )}
       {health?.kind === 'ok' && (
         <dl data-testid="health-ok">
           <dt>Store service</dt>

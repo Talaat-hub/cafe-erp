@@ -55,7 +55,7 @@ async function newArchive(name: string) {
     schemaVersion: '202611091200_init',
     dbName: 'cafe_erp',
     createdAt: '2026-11-09T12:00:00.000Z',
-    archive: 'cafe-erp-20261109T120000Z.cebak',
+    archive: 'cafe-erp-20261109T120000000Z.cebak',
     sha256,
     sizeBytes,
     keyCheck: keyCheck(key).toString('hex'),
@@ -74,6 +74,22 @@ describe('backup archive format (OPS-003)', () => {
     expect(restored[1]?.['value']).toBeInstanceOf(Long);
     expect(restored[2]?.['ratio']).toBeInstanceOf(Double);
     await expect(verifyArchive(path, manifest, key)).resolves.toEqual({ sequences: 3, empty: 0 });
+  });
+
+  it('decodes multi-byte text split across stream chunks (regression: CI run 42701774219)', async () => {
+    const path = join(dir, 'big-arabic.cebak');
+    const many: Document[] = Array.from({ length: 3000 }, (_, i) => ({
+      _id: `d${String(i)}`,
+      action: i % 3 === 0 ? 'شيفت.فتح' : 'فاتورة ضريبية — مرحبا',
+      n: new Int32(i),
+    }));
+    function* big(): Generator<ArchiveLine> {
+      yield { header: { collection: 'audit_log', options: {}, indexes: [] } };
+      for (const doc of many) yield { collection: 'audit_log', doc };
+    }
+    await writeArchive(path, key, big());
+    const got = (await collect(path, key)).flatMap((l) => ('doc' in l ? [l.doc] : []));
+    expect(got).toEqual(many);
   });
 
   it('is encrypted: no plaintext appears in the file', async () => {
@@ -127,7 +143,9 @@ describe('backup archive format (OPS-003)', () => {
 
 describe('backup destination and retention', () => {
   it('names backups by UTC instant', () => {
-    expect(backupBaseName(new Date('2026-11-09T03:04:05.678Z'))).toBe('cafe-erp-20261109T030405Z');
+    expect(backupBaseName(new Date('2026-11-09T03:04:05.678Z'))).toBe(
+      'cafe-erp-20261109T030405678Z',
+    );
   });
 
   it('an unwritable destination is BACKUP_DESTINATION_UNAVAILABLE', () => {

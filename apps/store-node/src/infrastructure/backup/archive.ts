@@ -46,7 +46,7 @@ export const BackupManifest = z.strictObject({
   schemaVersion: z.string().min(1).nullable(),
   dbName: z.string().min(1),
   createdAt: z.iso.datetime(),
-  archive: z.string().regex(/^cafe-erp-\d{8}T\d{6}Z\.cebak$/),
+  archive: z.string().regex(/^cafe-erp-\d{8}T\d{9}Z\.cebak$/),
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
   sizeBytes: z.int().min(0),
   keyCheck: z.string().regex(/^[0-9a-f]{16}$/),
@@ -171,8 +171,10 @@ export async function* readArchive(path: string, key: Buffer): AsyncGenerator<Ar
   });
   let rest = '';
   try {
+    // Decode across chunk boundaries: a multi-byte character (Arabic) can be split between chunks.
+    gunzip.setEncoding('utf8');
     for await (const chunk of gunzip) {
-      rest += (chunk as Buffer).toString('utf8');
+      rest += chunk as string;
       let nl = rest.indexOf('\n');
       while (nl >= 0) {
         const raw = BSON.EJSON.parse(rest.slice(0, nl), { relaxed: false }) as Document;

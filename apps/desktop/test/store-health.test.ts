@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { CafeBridge, StoreHealth } from '@cafe-erp/contracts';
 import { clientConfigPath, fetchStoreHealth } from '../src/main/store-node-client.ts';
-import { loadStoreHealth } from '../src/renderer/store-health.ts';
+import { backupWarning, loadStoreHealth } from '../src/renderer/store-health.ts';
 
 const healthy: StoreHealth = {
   status: 'ok',
@@ -143,5 +143,40 @@ describe('loadStoreHealth (renderer, FND-002)', () => {
       getStoreHealth: () => Promise.reject(new Error('ipc down')),
     };
     await expect(loadStoreHealth(broken)).resolves.toMatchObject({ code: 'RPC_TRANSPORT_FAILED' });
+  });
+});
+
+describe('backupWarning (OPS-003: loud, never blocking)', () => {
+  it('is silent when the last backup is fine', () => {
+    expect(backupWarning(healthy)).toBeNull();
+  });
+
+  it.each([
+    [
+      { status: 'failed', lastAt: null, code: 'BACKUP_DESTINATION_UNAVAILABLE' },
+      'BACKUP_DESTINATION_UNAVAILABLE',
+    ],
+    [{ status: 'stale', lastAt: '2026-11-01T03:00:00.000Z', code: null }, 'more than a day old'],
+    [{ status: 'never', lastAt: null, code: null }, 'No backup'],
+  ] as const)('warns for %j', (backup, text) => {
+    expect(backupWarning({ ...healthy, backup })).toContain(text);
+  });
+
+  it('DISK_LOW is a blocking maintenance state with a plain message', async () => {
+    const full: StoreHealth = {
+      ...healthy,
+      status: 'maintenance',
+      code: 'DISK_LOW',
+      disk: { status: 'low', freeMb: 100 },
+    };
+    const bridge: CafeBridge = {
+      getAppInfo: () => Promise.reject(new Error('unused')),
+      getStoreHealth: () => Promise.resolve({ ok: true, data: full }),
+    };
+    await expect(loadStoreHealth(bridge)).resolves.toMatchObject({
+      kind: 'maintenance',
+      code: 'DISK_LOW',
+      message: expect.stringContaining('disk is almost full') as string,
+    });
   });
 });

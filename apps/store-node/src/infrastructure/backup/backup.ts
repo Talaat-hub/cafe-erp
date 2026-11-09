@@ -1,6 +1,7 @@
 import {
   accessSync,
   constants,
+  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -48,12 +49,12 @@ export function checkDestination(dir: string, minFreeMb = DISK_LOW_MB): void {
   }
 }
 
-/** `cafe-erp-YYYYMMDDTHHMMSSZ` for a UTC instant. */
+/**
+ * `cafe-erp-YYYYMMDDTHHMMSSmmmZ` for a UTC instant. Milliseconds matter: two backups in the same
+ * second (startup, then a pre-migration backup) must never share a name.
+ */
 export function backupBaseName(at: Date): string {
-  return `cafe-erp-${at
-    .toISOString()
-    .replace(/[-:]/g, '')
-    .replace(/\.\d{3}/, '')}`;
+  return `cafe-erp-${at.toISOString().replace(/[-:.]/g, '')}`;
 }
 
 export interface BackupResult {
@@ -78,7 +79,11 @@ export async function createBackup(o: {
   minFreeMb?: number;
 }): Promise<BackupResult> {
   checkDestination(o.directory, o.minFreeMb);
-  const at = o.now ?? new Date();
+  let at = o.now ?? new Date();
+  // Never overwrite an existing backup: step to the next free millisecond.
+  while (existsSync(join(o.directory, `${backupBaseName(at)}.manifest.json`))) {
+    at = new Date(at.getTime() + 1);
+  }
   const base = backupBaseName(at);
   const archivePath = join(o.directory, `${base}.cebak`);
   const manifestPath = join(o.directory, `${base}.manifest.json`);
