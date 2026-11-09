@@ -13,9 +13,9 @@
 | Item | Value |
 |---|---|
 | Phase | 1 — Slice 1.1 accepted and merged; **Slice 1.2 authorized** |
-| Branch | `main` at the PR #3 merge commit; create Slice 1.2 as `slice/1.2-store-node-mongo-ipc` from `main`. `chore/ponytail-plugin` is a separate PR (tooling only) handled by the Principal |
-| Head commit | `222b51076e3eb660bbcb1c8b9bda9ee3b02f11c6` (merge commit of PR #3, the Principal-direction docs) |
-| CI | PR #3 head `0871e3d`: `verify (windows-latest)` run [42613363713](https://github.com/Talaat-hub/cafe-erp/actions/runs/42613363713) success. Merge commit `222b510`: `CI` run `42613604739` success and `Main guard` run `42613604783` success. Earlier: PR #1 head `5c6af60` run `42547186347` success; merge `f96b174` CI `42611840271` and `Main guard` `42611840255` success |
+| Branch | `main`; create Slice 1.2 as `slice/1.2-store-node-mongo-ipc` from `main`. `chore/ponytail-plugin` is a separate PR (tooling only) handled by the Principal |
+| Head commit | See `git log -1 --oneline` on `main`. Docs-only merges after `222b510` do not change the application tree; the tree check is that `main` contains the Slice 1.1 merge `f96b174` and the Principal-direction merge `222b510` |
+| CI | Application evidence: PR #1 head `5c6af60` run [42547186347](https://github.com/Talaat-hub/cafe-erp/actions/runs/42547186347) success; merge `f96b174` `CI` `42611840271` and `Main guard` `42611840255` success. Docs evidence: PR #3 head `0871e3d` run [42613363713](https://github.com/Talaat-hub/cafe-erp/actions/runs/42613363713) success; merge `222b510` `CI` `42613604739` and `Main guard` `42613604783` success |
 | Application code | Slice 1.1 shell only (no business logic, no MongoDB yet) |
 | Gate 0 | **Approved 2026-11-09** — 5.1=A, 5.2=A, 5.3=A, 5.4=C (finalized by ADR-023), 5.5=C (custom) |
 | Gate 1 | **Not signed.** Phase gate after Slices 1.1–1.4; only the Principal signs |
