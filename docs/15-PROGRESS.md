@@ -1,6 +1,6 @@
 # 15 — Progress Record
 
-**Status:** Phase 0 complete; Gate 0 approved 2026-11-09; Phase 1 authorized for Slice 1.1 only
+**Status:** Gate 0 approved 2026-11-09; Slice 1.1 implemented on its branch, awaiting TD review
 **Owner:** Technical Director
 **Last updated:** 2026-11-09
 
@@ -12,13 +12,14 @@
 
 | Item | Value |
 |---|---|
-| Phase | 0 — Direction complete (including 0.3 AI governance); Phase 1 authorized for Slice 1.1 |
-| Branch | `main` |
+| Phase | 1 — Slice 1.1 implemented on `slice/1.1-repo-toolchain-ci`; awaiting TD review |
+| Branch | `slice/1.1-repo-toolchain-ci` (PR to `main`); `chore/ponytail-plugin` (separate PR, tooling only) |
 | Head commit | See `git log -1 --oneline` |
-| CI | Not created yet (Slice 1.1) |
-| Application code | None |
+| CI | `.github/workflows/ci.yml` on `windows-latest`; exact-commit run linked in the Slice 1.1 PR |
+| Application code | Slice 1.1 shell only (no business logic, no MongoDB) |
 | Gate 0 | **Approved 2026-11-09** — 5.1=A, 5.2=A, 5.3=A, 5.4=C, 5.5=C (custom) |
-| Next authorized slice | **1.1 — Repo, toolchain, CI, app shell** (only) |
+| Next authorized slice | None. Slice 1.2 needs TD acceptance of 1.1 and a brief |
+| Harness | Claude Code (desktop app), model Opus 5.5, with the Ponytail plugin. One harness per branch |
 
 ---
 
@@ -60,9 +61,9 @@
 
 ## 4. Next three actions
 
-1. **Builder:** read `CLAUDE.md`, `handoff/DEVELOPER-START-MESSAGE.md`, `09-DEVELOPER-PLAYBOOK.md` and `17-AI-DEVELOPMENT-GOVERNANCE.md`; start **Slice 1.1 only** on branch `slice/1.1-repo-toolchain-ci`.
-2. **TD:** review the Slice 1.1 report, verify CI on the exact commit, and issue the Slice 1.2 brief if Gate 1 scope is on track.
-3. **Principal:** provide printer/scale models and confirm the e-invoicing legal position with an accountant before Gate 9.
+1. **TD:** review the Slice 1.1 PR and report against the exact head commit; decide the open items in the report §8 (secret-scan tool, dev-mode loading).
+2. **Principal:** apply branch protection on `main` (README §8); review the `chore/ponytail-plugin` PR.
+3. **Builder:** wait. Do not start Slice 1.2 until the TD accepts 1.1 and issues its brief. Principal still owes printer/scale models and the e-invoicing confirmation before Gate 9.
 
 ---
 
@@ -120,3 +121,4 @@
 | 2026-11-09 | TD Phase 0 | Project pack created; universal code classified; Gate 0 report prepared (approved later the same day) |
 | 2026-11-09 | TD Phase 0.3 | AI governance adopted (ADR-024): authority hierarchy, six advisory subagents, ten skills, `CLAUDE.md`; no application code |
 | 2026-11-09 | Principal + TD | Gate 0 approved: 5.1=A, 5.2=A, 5.3=A, 5.4=C, 5.5=C (custom 30-day lease). Phase 1 authorized for Slice 1.1 only |
+| 2026-11-09 | Builder (Claude Code) Slice 1.1 | Monorepo, strict toolchain, hardened Electron shell with one typed RPC, CI on windows-latest, secret scan; PR opened for TD review. Ponytail plugin pinned at project scope on its own branch |

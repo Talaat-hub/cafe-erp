@@ -6,6 +6,14 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 
 ## [Unreleased]
 
+### Added — Slice 1.1 (repo, toolchain, CI, app shell) [FND-001, GLB-011]
+- npm-workspaces monorepo per `03-ARCHITECTURE` §12 (`apps/desktop`, `packages/contracts`; placeholders for the rest).
+- TypeScript 6.0 `strict`, ESLint 10 + typescript-eslint strict type-checked, Prettier, Vitest 5 with v8 coverage, Playwright Electron smoke.
+- Hardened Electron 45 shell: context isolation, sandbox, no Node integration, `app://` custom protocol with path-traversal guard, CSP (`connect-src 'none'`), navigation/window-open/webview/permission denial, DevTools off when packaged.
+- One typed, allowlisted RPC (`app:get-info`) with strict Zod validation, sender check and typed error envelope.
+- `scripts/check-env.mjs` (typed `SETUP_*` codes) and `scripts/scan-secrets.mjs` (zero-dependency secret scan).
+- CI on `windows-latest`: format, lint, typecheck, unit + coverage, build, secret scan, `npm audit --audit-level=high`, E2E smoke. Actions pinned by SHA.
+
 ### Added
 - `docs/17-AI-DEVELOPMENT-GOVERNANCE.md` — authority hierarchy, agent roster, skill roster, activation policy, TD↔Developer protocol, conflict resolutions.
 - `CLAUDE.md` — Lead Developer operating contract.

@@ -1,6 +1,6 @@
 # Cafe ERP — Technical Direction & Delivery Repository
 
-**Status:** Phase 0 - Direction complete; Gate 0 approved 2026-11-09; Phase 1 authorized for Slice 1.1 only
+**Status:** Gate 0 approved 2026-11-09; Phase 1 Slice 1.1 (repo, toolchain, CI, app shell) in review
 **Product owner / principal:** Mahmoud Talaat ([@Talaat-hub](https://github.com/Talaat-hub))
 **Technical Director:** AI TD session (author of this repository)
 **Builder:** AI developer agent (separate session)
@@ -36,9 +36,9 @@ It covers:
 | Item | State |
 |---|---|
 | Phase 0 documents | Complete in this commit |
-| Application code | None. Slice 1.1 is the first authorized build step |
+| Application code | Slice 1.1 only: monorepo, toolchain, hardened Electron shell with one typed RPC stub. No business logic |
 | AI development governance | `CLAUDE.md`, `.claude/agents/`, `.claude/skills/`, `docs/17` — configuration only, no application code |
-| CI | Not created yet (Slice 1.1) |
+| CI | `.github/workflows/ci.yml` on `windows-latest`: format, lint, typecheck, unit + coverage, build, secret scan, dependency audit, E2E smoke |
 | Gate 0 | **Approved 2026-11-09** - see `docs/16-GATE-0-REPORT.md` |
 | Pending external input | Printer/scale models; accountant confirmation of e-invoicing before Gate 9 - see `docs/16-GATE-0-REPORT.md` §6 |
 
@@ -134,6 +134,49 @@ Full rules: `docs/09-DEVELOPER-PLAYBOOK.md`.
 
 ---
 
-## 8. License
+## 8. Development
+
+**Prerequisites:** Windows 10/11 x64, Node **24.x** (see `.nvmrc`), Git. Nothing else; Electron is installed by `npm ci`.
+
+```bash
+npm ci                 # install from the lockfile (preinstall rejects a non-24 Node with SETUP_NODE_VERSION_UNSUPPORTED)
+npm run build          # setup check, then build main, preload and renderer
+npm test               # unit tests (Vitest)
+npm run dev            # build and launch the app shell
+```
+
+| Command | What it proves |
+|---|---|
+| `npm run check:env` | Node 24.x and the pinned Electron are present; typed `SETUP_*` codes otherwise |
+| `npm run format:check` | Prettier formatting |
+| `npm run lint` | ESLint (typescript-eslint strict, type-checked), zero warnings; renderer may not import Node/Electron |
+| `npm run typecheck` | `tsc` strict for Node-side code and, separately, for the renderer with no Node types |
+| `npm run test:coverage` | Unit tests with a v8 coverage report in `coverage/` |
+| `npm run test:e2e` | Playwright launches the built Electron app and probes the security boundary |
+| `npm run scan:secrets -- apps/desktop/dist` | Secret scan of tracked files and the built bundles |
+| `npm audit --audit-level=high` | No high/critical advisories |
+
+### Layout
+
+`docs/03-ARCHITECTURE.md` §12. In Slice 1.1 only `apps/desktop` and `packages/contracts` contain code; the other folders (`apps/store-node`, `packages/{ui,format,testing}`, `resources/*`) are placeholders for later slices.
+
+| Path | Role |
+|---|---|
+| `apps/desktop/src/main` | Electron main: window, `app://` protocol, CSP, navigation/permission guards, RPC dispatch |
+| `apps/desktop/src/preload` | Exposes `window.cafe.getAppInfo()` only. No `ipcRenderer`, no generic invoke |
+| `apps/desktop/src/renderer` | React placeholder shell (version + health placeholder) |
+| `packages/contracts` | RPC allowlist, Zod schemas, typed error codes |
+| `scripts/` | `check-env.mjs`, `scan-secrets.mjs` |
+
+### Branch protection (Principal applies)
+
+On `main` in GitHub → Settings → Branches (or Rulesets):
+
+1. Require a pull request before merging (at least 1 approval).
+2. Require status check **`verify (windows-latest)`** to pass, and require branches to be up to date.
+3. Block force pushes and branch deletion.
+4. Include administrators.
+
+## 9. License
 
 Proprietary and confidential. All rights reserved. See [LICENSE](LICENSE).
