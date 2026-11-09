@@ -1,4 +1,7 @@
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
 import { Double, MongoServerError, type Db } from 'mongodb';
+import { EXIT_CONFIG } from '../../src/cli.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { M0001_INIT } from '../../src/infrastructure/migrations/0001-init.ts';
 import { runMigrations } from '../../src/infrastructure/migrations/runner.ts';
@@ -111,5 +114,21 @@ describe('checksum mismatch blocks startup (rejection path)', () => {
     } finally {
       await node.close();
     }
+  });
+
+  it('the Store Node process exits once with EX_CONFIG and the typed code (no startup)', () => {
+    // The configured database was tampered with in the previous test.
+    const r = spawnSync(
+      process.execPath,
+      [join(import.meta.dirname, '..', '..', 'src', 'store-node.ts')],
+      {
+        env: { ...process.env, CAFE_ERP_DATA_DIR: store.root },
+        encoding: 'utf8',
+        timeout: 60_000,
+      },
+    );
+    expect(r.status).toBe(EXIT_CONFIG);
+    const last = JSON.parse(r.stderr.trim().split('\n').at(-1) ?? '{}') as Record<string, unknown>;
+    expect(last).toMatchObject({ level: 'fatal', code: 'MIGRATION_CHECKSUM_MISMATCH' });
   });
 });

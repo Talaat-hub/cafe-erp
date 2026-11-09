@@ -71,8 +71,9 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
 
   app.addHook('onRequest', async (req, reply) => {
     if (!isAuthorized(req, opts)) {
-      await sendError(req, reply, 401, ERROR_CODES.STORE_NODE_UNAUTHORIZED, 'Unauthorized.');
+      return sendError(req, reply, 401, ERROR_CODES.STORE_NODE_UNAUTHORIZED, 'Unauthorized.');
     }
+    return undefined;
   });
 
   app.get(STORE_NODE_API.health, async (req, reply) => {

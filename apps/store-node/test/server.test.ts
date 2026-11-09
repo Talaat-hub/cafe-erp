@@ -75,17 +75,47 @@ describe('Store Node API boundary (TB-2)', () => {
     expect(envelope(res.body)?.code).toBe('ROUTE_NOT_FOUND');
   });
 
-  it('rejects an oversized body with a typed error and no stack trace', async () => {
-    const res = await server.inject({
-      method: 'POST',
-      url: '/api/v1/health',
-      headers: { ...good, 'content-type': 'application/json' },
-      payload: JSON.stringify({ x: 'a'.repeat(BODY_LIMIT_BYTES + 1) }),
+  it('rejects an oversized body with 413 VALIDATION_ERROR and no stack trace', async () => {
+    // v1 has no POST route yet, so mount one on a separate instance to exercise bodyLimit.
+    const withPost = buildServer({
+      port: PORT,
+      tokenSha256: createHash('sha256').update(TOKEN).digest('hex'),
+      getHealth: () => Promise.resolve(okHealth),
     });
-    expect(res.statusCode).toBeGreaterThanOrEqual(400);
-    expect(res.statusCode).toBeLessThan(500);
+    withPost.post('/api/v1/echo', () => ({ ok: true }));
+    const post = (size: number) =>
+      withPost.inject({
+        method: 'POST',
+        url: '/api/v1/echo',
+        headers: { ...good, 'content-type': 'application/json' },
+        payload: JSON.stringify({ x: 'a'.repeat(size) }),
+      });
+    expect((await post(10)).statusCode).toBe(200);
+    const res = await post(BODY_LIMIT_BYTES + 1);
+    await withPost.close();
+    expect(res.statusCode).toBe(413);
     expect(res.body).not.toMatch(/at .+\.ts:\d+/);
-    expect(envelope(res.body)?.code).toMatch(/VALIDATION_ERROR|ROUTE_NOT_FOUND/);
+    expect(envelope(res.body)?.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('never reaches the handler when the caller is unauthorized', async () => {
+    let calls = 0;
+    const counted = buildServer({
+      port: PORT,
+      tokenSha256: createHash('sha256').update(TOKEN).digest('hex'),
+      getHealth: () => {
+        calls += 1;
+        return Promise.resolve(okHealth);
+      },
+    });
+    const res = await counted.inject({
+      method: 'GET',
+      url: '/api/v1/health',
+      headers: { host: good.host },
+    });
+    await counted.close();
+    expect(res.statusCode).toBe(401);
+    expect(calls).toBe(0);
   });
 
   it('maps an internal failure to INTERNAL_ERROR without leaking the message', async () => {

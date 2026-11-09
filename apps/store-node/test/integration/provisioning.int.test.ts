@@ -1,13 +1,15 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { MongoServerError } from 'mongodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { StoreHealth, StoreNodeClientConfig } from '@cafe-erp/contracts/store-node';
 import { dataPaths } from '../../src/infrastructure/config.ts';
 import { createMongoClient } from '../../src/infrastructure/mongo.ts';
 import { runMigrations } from '../../src/infrastructure/migrations/runner.ts';
+import { provision } from '../../src/infrastructure/provisioning.ts';
 import { startStoreNode, type StoreNode } from '../../src/runtime.ts';
-import { provisionTestStore, type TestStore } from './harness.ts';
+import { mongod, provisionTestStore, type TestStore } from './harness.ts';
 
 let store: TestStore;
 beforeAll(async () => {
@@ -56,6 +58,21 @@ describe('provisioning on the installed official MongoDB (demo 1)', () => {
     const acl = execFileSync('icacls', [store.root], { encoding: 'utf8' });
     expect(acl).not.toMatch(/BUILTIN\\Users|Everyone|Authenticated Users/i);
     expect(acl).toMatch(/NT AUTHORITY\\SYSTEM/);
+    // No inherited entries: proves `/inheritance:r` ran (a temp folder alone would pass the rest).
+    expect(acl).not.toMatch(/\(I\)/);
+  });
+
+  it('mongod listens on loopback only', async () => {
+    const c = await store.adminClient();
+    const opts = await c.db('admin').command({ getCmdLineOpts: 1 });
+    expect((opts['parsed'] as { net: { bindIp: string } }).net.bindIp).toBe('127.0.0.1');
+  });
+
+  it('refuses to provision against a MongoDB it did not start and cannot authenticate to', async () => {
+    const other = join(dirname(store.root), 'Other');
+    await expect(
+      provision({ root: other, mongod, mongoPort: store.config.mongo.port, storeNodePort: 4999 }),
+    ).rejects.toMatchObject({ code: 'CONFIG_INVALID' });
   });
 });
 
@@ -138,6 +155,10 @@ describe('Store Node on the provisioned database (demo 2)', () => {
 
   it('rejects a wrong token', async () => {
     expect((await health('W'.repeat(43))).status).toBe(401);
+  });
+
+  it('the Store Node listens on 127.0.0.1 only', () => {
+    expect(node.server.addresses().map((a) => a.address)).toEqual(['127.0.0.1']);
   });
 
   it('a second Store Node cannot take the same port (FND-005: no duplicate writers)', async () => {

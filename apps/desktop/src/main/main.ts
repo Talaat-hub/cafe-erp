@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ERROR_CODES, RPC_CHANNELS } from '@cafe-erp/contracts';
 import { handleRpc } from './rpc.ts';
-import { fetchStoreHealth } from './store-node-client.ts';
+import { clientConfigPath, fetchStoreHealth } from './store-node-client.ts';
 import {
   APP_ENTRY_URL,
   APP_SCHEME,
@@ -53,7 +53,13 @@ function registerRpc(): void {
   const ctx = {
     appName: app.getName(),
     appVersion: app.getVersion(),
-    getStoreHealth: () => fetchStoreHealth(),
+    // Packaged builds always use %ProgramData%\CafeERP; the override is for development and tests.
+    getStoreHealth: () =>
+      fetchStoreHealth(
+        clientConfigPath(
+          app.isPackaged ? { ProgramData: process.env['ProgramData'] } : process.env,
+        ),
+      ),
   };
   for (const channel of Object.values(RPC_CHANNELS)) {
     ipcMain.handle(channel, (event, payload: unknown) => {

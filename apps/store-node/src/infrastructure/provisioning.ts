@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { Document, MongoClient } from 'mongodb';
 import { ERROR_CODES } from '@cafe-erp/contracts/errors';
@@ -129,8 +130,16 @@ async function connect(port: number, credentials?: Credentials): Promise<MongoCl
   return c;
 }
 
-/** Returns an admin connection, creating the administrator through the localhost exception once. */
-async function adminClient(paths: DataPaths, port: number): Promise<MongoClient> {
+/**
+ * Returns an admin connection. The administrator is created through the localhost exception only
+ * on a mongod this run started itself; a server we did not start must accept our saved
+ * credentials first, so no password is ever sent to an unknown listener.
+ */
+async function adminClient(
+  paths: DataPaths,
+  port: number,
+  mayBootstrap: boolean,
+): Promise<MongoClient> {
   const saved = tryReadConfig(paths.provision, ProvisionConfig);
   if (saved !== null) {
     try {
@@ -139,6 +148,13 @@ async function adminClient(paths: DataPaths, port: number): Promise<MongoClient>
       if (!isAuthError(e)) throw e;
       // Saved but never created (a previous run stopped): fall through to the localhost exception.
     }
+  }
+  if (!mayBootstrap) {
+    throw new AppError(
+      ERROR_CODES.CONFIG_INVALID,
+      `MongoDB on port ${String(port)} was not started by this provisioning run and does not accept ` +
+        `the administrator in ${paths.provision}. Stop that server and run provisioning again.`,
+    );
   }
   const admin: Credentials = { username: USERS.admin, password: newSecret() };
   writeConfig(paths.provision, { admin }); // persist before creating, so a crash never loses it
@@ -161,19 +177,39 @@ async function adminClient(paths: DataPaths, port: number): Promise<MongoClient>
   return connect(port, admin);
 }
 
+/** Creates the user, or updates its roles; the password is re-sent only when it is new. */
 async function upsertUser(
   client: MongoClient,
   user: Credentials,
   roles: Document[],
+  passwordIsNew: boolean,
 ): Promise<void> {
   const admin = client.db('admin');
   const info = await admin.command({ usersInfo: user.username });
   const exists = Array.isArray(info['users']) && info['users'].length > 0;
-  await admin.command({
-    [exists ? 'updateUser' : 'createUser']: user.username,
-    pwd: user.password,
-    roles,
-  });
+  await admin.command(
+    exists
+      ? { updateUser: user.username, roles, ...(passwordIsNew ? { pwd: user.password } : {}) }
+      : { createUser: user.username, pwd: user.password, roles },
+  );
+}
+
+/** Fail closed if the replica set or user list is not exactly what provisioning creates. */
+async function verifyTopology(client: MongoClient, port: number): Promise<void> {
+  const admin = client.db('admin');
+  const { config } = (await admin.command({ replSetGetConfig: 1 })) as {
+    config: { members: { host: string }[] };
+  };
+  const hosts = config.members.map((m) => m.host);
+  if (hosts.length !== 1 || hosts[0] !== `127.0.0.1:${String(port)}`) {
+    throw fail(`Replica set rs0 has unexpected members: ${hosts.join(', ')}.`);
+  }
+  const { users } = (await admin.command({ usersInfo: { forAllDBs: true } })) as {
+    users: { user: string }[];
+  };
+  const ours = new Set<string>(Object.values(USERS));
+  const foreign = users.map((u) => u.user).filter((u) => !ours.has(u));
+  if (foreign.length > 0) throw fail(`MongoDB has unexpected users: ${foreign.join(', ')}.`);
 }
 
 async function upsertAppRole(client: MongoClient, dbName: string): Promise<void> {
@@ -199,6 +235,14 @@ export async function provision(o: ProvisionOptions): Promise<ProvisionResult> {
   const storeNodePort = o.storeNodePort ?? STORE_NODE_DEFAULT_PORT;
   const dbName = o.dbName ?? DEFAULT_DB_NAME;
 
+  if (existsSync(paths.root) && !existsSync(paths.provision)) {
+    // Someone else may own a folder they created in advance and could read our secrets later.
+    throw fail(
+      `${paths.root} already exists but was not created by Cafe ERP provisioning ` +
+        `(${paths.provision} is missing). If this is a fresh install, delete that folder and run ` +
+        'provisioning again; otherwise contact support.',
+    );
+  }
   prepareDataRoot(paths);
   if (!existsSync(paths.keyFile)) {
     writeFileSync(paths.keyFile, randomBytes(600).toString('base64'), { mode: 0o600 });
@@ -210,6 +254,12 @@ export async function provision(o: ProvisionOptions): Promise<ProvisionResult> {
       throw fail(
         `Port ${String(mongoPort)} is used by a MongoDB server that was not started for Cafe ERP ` +
           '(no replica set). Stop that server, or run provisioning with --mongo-port <free port>.',
+      );
+    }
+    if (!started) {
+      throw fail(
+        `MongoDB on port ${String(mongoPort)} was not started by this provisioning run. ` +
+          'Stop it and run provisioning again.',
       );
     }
     const bootstrap = await connect(mongoPort);
@@ -235,14 +285,20 @@ export async function provision(o: ProvisionOptions): Promise<ProvisionResult> {
     password: newSecret(),
   };
 
-  const admin = await adminClient(paths, mongoPort);
+  const admin = await adminClient(paths, mongoPort, started);
   try {
+    await verifyTopology(admin, mongoPort);
     await upsertAppRole(admin, dbName);
-    await upsertUser(admin, app, [{ role: APP_ROLE, db: dbName }]);
-    await upsertUser(admin, migrator, [
-      { role: 'dbAdmin', db: dbName },
-      { role: 'readWrite', db: dbName },
-    ]);
+    await upsertUser(admin, app, [{ role: APP_ROLE, db: dbName }], previous === null);
+    await upsertUser(
+      admin,
+      migrator,
+      [
+        { role: 'dbAdmin', db: dbName },
+        { role: 'readWrite', db: dbName },
+      ],
+      previous === null,
+    );
   } finally {
     await admin.close();
   }
@@ -260,9 +316,13 @@ export async function provision(o: ProvisionOptions): Promise<ProvisionResult> {
   return { root: o.root, mongoPort, storeNodePort, dbName, startedMongod: started };
 }
 
-/** Clean shutdown of a provisioned mongod (tests and support). */
+/**
+ * Clean shutdown of a provisioned mongod (tests and support). Returns once mongod has released its
+ * data files: a clean shutdown empties `mongod.lock`, so a restart cannot race the old process.
+ */
 export async function stopMongod(root: string, port: number): Promise<void> {
-  const saved = tryReadConfig(dataPaths(root).provision, ProvisionConfig);
+  const paths = dataPaths(root);
+  const saved = tryReadConfig(paths.provision, ProvisionConfig);
   if (saved === null) throw fail('No administrator credentials to stop MongoDB.');
   const c = await connect(port, saved.admin);
   try {
@@ -272,4 +332,10 @@ export async function stopMongod(root: string, port: number): Promise<void> {
   } finally {
     await c.close();
   }
+  const lock = join(paths.db, 'mongod.lock');
+  for (let i = 0; i < 120; i++) {
+    if (!existsSync(lock) || statSync(lock).size === 0) return;
+    await sleep(250);
+  }
+  throw fail('MongoDB did not shut down within 30 seconds.');
 }

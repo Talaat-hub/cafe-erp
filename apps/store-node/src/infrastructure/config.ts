@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import { ERROR_CODES } from '@cafe-erp/contracts/errors';
 import { AppError } from '../application/errors.ts';
@@ -101,8 +101,18 @@ export function writeConfig(path: string, value: unknown): void {
  * shortcut: grants the provisioning user; Slice 1.3 re-grants to the Store Node service account.
  */
 export function prepareDataRoot(paths: DataPaths, platform = process.platform): void {
+  if (!isAbsolute(paths.root)) {
+    throw new AppError(
+      ERROR_CODES.CONFIG_INVALID,
+      `Data folder must be an absolute path: ${paths.root}`,
+    );
+  }
   for (const dir of [paths.root, paths.db, paths.logs, paths.config]) {
     mkdirSync(dir, { recursive: true });
+    // A junction or symlink could redirect secrets elsewhere: refuse it.
+    if (lstatSync(dir).isSymbolicLink()) {
+      throw new AppError(ERROR_CODES.MONGO_PROVISIONING_FAILED, `Refusing a linked folder: ${dir}`);
+    }
   }
   if (platform !== 'win32') {
     chmodSync(paths.root, 0o700);
@@ -115,8 +125,10 @@ export function prepareDataRoot(paths: DataPaths, platform = process.platform): 
   }
   const account = domain !== undefined && domain !== '' ? `${domain}\\${user}` : user;
   // Fixed program and argument array: no shell, no interpolation into a command line.
+  // Absolute path: a bare program name would search the current directory first.
+  const icacls = join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'icacls.exe');
   execFileSync(
-    'icacls',
+    icacls,
     [
       paths.root,
       '/inheritance:r',

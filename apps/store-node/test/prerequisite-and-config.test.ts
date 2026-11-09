@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
@@ -8,6 +8,7 @@ import { AppError } from '../src/application/errors.ts';
 import {
   StoreNodeConfig,
   dataPaths,
+  prepareDataRoot,
   readConfig,
   resolveDataRoot,
 } from '../src/infrastructure/config.ts';
@@ -16,6 +17,7 @@ import {
   findMongod,
   type PrerequisiteProbe,
 } from '../src/infrastructure/mongo-prerequisite.ts';
+import { provision } from '../src/infrastructure/provisioning.ts';
 
 function thrown(fn: () => unknown): AppError | undefined {
   try {
@@ -175,4 +177,37 @@ describe('CLIs with MongoDB missing (demo 6)', () => {
       expect(existsSync(dataDir)).toBe(false);
     },
   );
+});
+
+describe('data root hardening (security review H1)', () => {
+  const base = mkdtempSync(join(tmpdir(), 'cafe-root-'));
+  afterAll(() => {
+    rmSync(base, { recursive: true, force: true });
+  });
+  const fakeMongod = { path: join(base, 'mongod.exe'), version: '7.0.0' };
+
+  it('refuses a data root that already exists without provision.json (pre-created by someone else)', async () => {
+    const root = join(base, 'precreated');
+    mkdirSync(root);
+    await expect(provision({ root, mongod: fakeMongod })).rejects.toMatchObject({
+      code: 'MONGO_PROVISIONING_FAILED',
+    });
+  });
+
+  it('refuses a junction inside the data root that could redirect secrets', () => {
+    const root = join(base, 'junction');
+    const elsewhere = join(base, 'elsewhere');
+    mkdirSync(root);
+    mkdirSync(elsewhere);
+    symlinkSync(elsewhere, join(root, 'config'), 'junction');
+    expect(() => {
+      prepareDataRoot(dataPaths(root));
+    }).toThrow(expect.objectContaining({ code: 'MONGO_PROVISIONING_FAILED' }) as Error);
+  });
+
+  it('refuses a relative data root', () => {
+    expect(() => {
+      prepareDataRoot(dataPaths(join('relative', 'CafeERP')));
+    }).toThrow(expect.objectContaining({ code: 'CONFIG_INVALID' }) as Error);
+  });
 });

@@ -15,8 +15,12 @@ afterAll(async () => {
 const CHILD = join(import.meta.dirname, 'fixtures', 'transaction-child.ts');
 
 /** Runs the child writer; resolves with its exit code, killing it hard when it says "killme". */
-function runChild(dbName: string, mode: 'commit' | 'kill'): Promise<number | null> {
+function runChild(
+  dbName: string,
+  mode: 'commit' | 'kill',
+): Promise<{ code: number | null; killed: boolean }> {
   return new Promise((resolve, reject) => {
+    let killed = false;
     const child = spawn(process.execPath, [CHILD], {
       env: {
         ...process.env,
@@ -30,11 +34,14 @@ function runChild(dbName: string, mode: 'commit' | 'kill'): Promise<number | nul
     });
     child.stdout.on('data', (b: Buffer) => {
       // Both documents are written inside the open transaction; kill before commit.
-      if (b.toString().includes('killme')) child.kill('SIGKILL');
+      if (b.toString().includes('killme')) {
+        killed = true;
+        child.kill('SIGKILL');
+      }
     });
     child.once('error', reject);
     child.once('exit', (code) => {
-      resolve(code);
+      resolve({ code, killed });
     });
   });
 }
@@ -44,7 +51,7 @@ describe('GLB-003: a multi-document write is atomic (demo 4)', () => {
     const dbName = freshDbName();
     const db = (await store.adminClient()).db(dbName);
     await runMigrations(db);
-    expect(await runChild(dbName, 'commit')).toBe(0);
+    expect(await runChild(dbName, 'commit')).toEqual({ code: 0, killed: false });
     expect(await db.collection('sequences').countDocuments({ _id: 'smoke:T1:2026' as never })).toBe(
       1,
     );
@@ -57,7 +64,8 @@ describe('GLB-003: a multi-document write is atomic (demo 4)', () => {
     const dbName = freshDbName();
     const db = (await store.adminClient()).db(dbName);
     await runMigrations(db);
-    expect(await runChild(dbName, 'kill')).not.toBe(0);
+    // killed === true proves both inserts ran inside the open transaction before the kill.
+    expect(await runChild(dbName, 'kill')).toMatchObject({ killed: true });
     // A fresh connection (the "restart") sees no partial write once the server aborts the orphan.
     expect(await db.collection('sequences').countDocuments({})).toBe(0);
     expect(await db.collection('audit_log').countDocuments({})).toBe(0);

@@ -21,18 +21,28 @@ import {
 /** Throws MONGO_PREREQUISITE_MISSING when MongoDB is not installed: the suite fails, never skips. */
 export const mongod = findMongod();
 
-export function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const s = createServer();
-    s.once('error', reject);
-    s.listen(0, '127.0.0.1', () => {
-      const addr = s.address();
-      s.close(() => {
-        if (addr !== null && typeof addr === 'object') resolve(addr.port);
-        else reject(new Error('no port'));
-      });
-    });
+/** Distinct free loopback ports: every listener stays open until all ports are known. */
+export async function freePorts(n: number): Promise<number[]> {
+  const servers = await Promise.all(
+    Array.from(
+      { length: n },
+      () =>
+        new Promise<ReturnType<typeof createServer>>((resolve, reject) => {
+          const s = createServer();
+          s.once('error', reject);
+          s.listen(0, '127.0.0.1', () => {
+            resolve(s);
+          });
+        }),
+    ),
+  );
+  const ports = servers.map((s) => {
+    const addr = s.address();
+    if (addr === null || typeof addr !== 'object') throw new Error('no port');
+    return addr.port;
   });
+  await Promise.all(servers.map((s) => new Promise((r) => s.close(r))));
+  return ports;
 }
 
 export interface TestStore {
@@ -49,9 +59,10 @@ export interface TestStore {
 
 /** Provisions a throwaway Cafe ERP data root and mongod on free ports. */
 export async function provisionTestStore(): Promise<TestStore> {
-  const root = mkdtempSync(join(tmpdir(), 'cafe-int-'));
-  const mongoPort = await freePort();
-  const storeNodePort = await freePort();
+  // Provisioning refuses a data root it did not create, so use a fresh child of a temp folder.
+  const parent = mkdtempSync(join(tmpdir(), 'cafe-int-'));
+  const root = join(parent, 'CafeERP');
+  const [mongoPort = 0, storeNodePort = 0] = await freePorts(2);
   const run = () => provision({ root, mongod, mongoPort, storeNodePort });
   const result = await run();
   const paths = dataPaths(root);
@@ -74,7 +85,7 @@ export async function provisionTestStore(): Promise<TestStore> {
     cleanup: async () => {
       await Promise.all(clients.map((c) => c.close()));
       await stopMongod(root, mongoPort).catch(() => undefined);
-      rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
+      rmSync(parent, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
     },
   };
   return store;

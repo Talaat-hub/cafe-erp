@@ -6,6 +6,17 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 
 ## [Unreleased]
 
+### Added — Slice 1.2 (Store Node, MongoDB replica set, migrations, secure IPC) [FND-002, FND-003, FND-005, GLB-001, GLB-003, GLB-006]
+- `apps/store-node`: headless Fastify service bound to `127.0.0.1`. It checks a Host allowlist, rejects any browser `Origin`, requires a per-install bearer token (the server stores only its SHA-256), validates with strict Zod and returns the typed error envelope with a correlation ID and no stack traces.
+- `GET /api/v1/health`: `ok`, or `maintenance` with `HEALTH_DB_DOWN` / `HEALTH_STARTING`. The node stays up and retries while MongoDB is down; it never crash-loops.
+- `npm run provision`: idempotent setup on an **already-installed official MongoDB** (ADR-019). It restricts the data-root ACL, writes a keyfile, starts `mongod` on loopback with auth, initializes `rs0` and creates `cafe_admin`, the least-privilege `cafe_app` (insert-only `audit_log`) and `cafe_migrator`. Missing or too-old MongoDB gives `MONGO_PREREQUISITE_MISSING`, exit 78 and the official download link.
+- Forward-only migration runner with checksums. A changed or unknown applied migration blocks startup with `MIGRATION_CHECKSUM_MISMATCH`.
+- Migration `202611091200_init` (0001): `schema_migrations`, `settings`, `audit_log` and `sequences`, with strict `$jsonSchema` validators (integers only) and indexes.
+- Desktop: `store:get-health` RPC through main (the token never reaches the renderer), a blocking maintenance screen with a support code, and a single-instance lock.
+- Tests: unit (server boundary, migration plan, prerequisite detection, config, RPC), integration against a real replica set (provisioning, idempotency, ACL, least privilege, migration from empty, checksum mismatch, transaction kill test, DB down/recovery), E2E (health, maintenance, recovery, token isolation, second instance).
+- CI: integration tests on the runner's preinstalled MongoDB 7.0, a provision-twice demo from the build, a check that no MongoDB binaries are tracked, and a secret scan of the Store Node bundle.
+- Dependencies (ADR-002 approved stack): `fastify` 5.12.7 (MIT), `mongodb` 7.7.0 (Apache-2.0).
+
 ### Changed — Principal direction 2026-11-09 (default-driven delivery) [ADR-025]
 - Slice 1.1 accepted at `5c6af60` and merged to `main` as `f96b174`; CI and `main-guard` green on the merge commit.
 - **Slice 1.2 authorized** (`slice/1.2-store-node-mongo-ipc`); Slice 1.3 not started.

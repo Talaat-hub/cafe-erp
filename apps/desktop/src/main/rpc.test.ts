@@ -61,7 +61,7 @@ describe('handleRpc', () => {
     });
   });
 
-  it('rejects an oversized payload', async () => {
+  it('rejects a payload with thousands of unknown keys', async () => {
     const big = Object.fromEntries(Array.from({ length: 10_000 }, (_, i) => [`k${String(i)}`, i]));
     await expect(handleRpc('app:get-info', big, ctx)).resolves.toMatchObject({ ok: false });
   });
