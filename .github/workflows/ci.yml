@@ -229,8 +229,6 @@ jobs:
     name: restore drill - backup (machine A)
     runs-on: windows-latest
     timeout-minutes: 20
-    env:
-      CAFE_ERP_DATA_DIR: ${{ runner.temp }}\drill-a\CafeERP
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -243,6 +241,8 @@ jobs:
       - run: npm run build
       - name: Provision, seed synthetic store data, back up
         shell: pwsh
+        env:
+          CAFE_ERP_DATA_DIR: ${{ runner.temp }}\drill-a\CafeERP
         run: |
           "machine A: $env:RUNNER_NAME / $env:COMPUTERNAME"
           npm run provision -- --mongo-port 27318 --store-node-port 4790
@@ -270,8 +270,6 @@ jobs:
     needs: drill-backup
     runs-on: windows-latest
     timeout-minutes: 20
-    env:
-      CAFE_ERP_DATA_DIR: ${{ runner.temp }}\drill-b\CafeERP
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -288,6 +286,8 @@ jobs:
           path: ${{ runner.temp }}/drill-in
       - name: Restore on a clean machine, verify content, start the Store Node
         shell: pwsh
+        env:
+          CAFE_ERP_DATA_DIR: ${{ runner.temp }}\drill-b\CafeERP
         run: |
           $a = (Get-Content "$env:RUNNER_TEMP\drill-in\machine-a.txt").Trim()
           "machine A: $a; machine B: $env:RUNNER_NAME / $env:COMPUTERNAME"
