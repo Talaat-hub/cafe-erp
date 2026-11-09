@@ -27,6 +27,7 @@ import {
   installMongodService,
   installStoreNodeTask,
   removeMongodService,
+  endStoreNodeTask,
   removeStoreNodeTask,
 } from './windows-services.ts';
 
@@ -429,6 +430,12 @@ function ensureBackupKey(paths: DataPaths): string | null {
  * Removes what the installer registered (uninstaller). Data stays unless `purge` is set: data
  * removal is always an explicit choice (06-DELIVERY-PLAN §4.3).
  */
+/** Upgrade/re-install: stop the Store Node only; setup re-registers its task and keeps MongoDB. */
+export function stopForUpgrade(root: string): void {
+  endStoreNodeTask();
+  stopStoreNodeProcess(root);
+}
+
 export function unprovision(o: { root: string; purge: boolean }): void {
   removeStoreNodeTask();
   stopStoreNodeProcess(o.root);

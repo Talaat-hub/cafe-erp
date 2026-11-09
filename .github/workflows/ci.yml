@@ -250,6 +250,17 @@ jobs:
           if (Get-Service CafeERP-MongoDB -ErrorAction SilentlyContinue) { throw 'MongoDB service still registered' }
           'purge OK: data deleted because it was asked for explicitly'
 
+      - name: Diagnostics (only when a step failed)
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-Content 'C:\ProgramData\CafeERP\logs\provision.log' -ErrorAction SilentlyContinue
+          Get-Content 'C:\ProgramData\CafeERP\logs\mongod.log' -Tail 40 -ErrorAction SilentlyContinue
+          Get-ChildItem 'C:\ProgramData\CafeERP\logs' -ErrorAction SilentlyContinue
+          Get-Content 'C:\ProgramData\CafeERP\logs\store-node-*.log' -Tail 40 -ErrorAction SilentlyContinue
+          sc.exe query CafeERP-MongoDB
+          schtasks /Query /TN '\CafeERP\StoreNode' /V /FO LIST
+
       - name: Upload installer and checksum
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

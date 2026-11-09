@@ -129,6 +129,10 @@ export function taskExists(): boolean {
   return run(system32('schtasks.exe'), ['/Query', '/TN', STORE_NODE_TASK]).status === 0;
 }
 
+export function endStoreNodeTask(): void {
+  if (taskExists()) run(system32('schtasks.exe'), ['/End', '/TN', STORE_NODE_TASK]);
+}
+
 export function removeStoreNodeTask(): void {
   if (!taskExists()) return;
   run(system32('schtasks.exe'), ['/End', '/TN', STORE_NODE_TASK]);

@@ -1,12 +1,28 @@
+import { appendFileSync } from 'node:fs';
 import { ERROR_CODES } from '@cafe-erp/contracts/errors';
 import { isAppError } from './application/errors.ts';
 
 /** Exit code for a configuration problem a restart cannot fix (sysexits EX_CONFIG): no crash loop. */
 export const EXIT_CONFIG = 78;
 
+const mirror: { file: string | null } = { file: null };
+
+/** Also append report lines to a file (setup runs silently; support needs to see why it failed). */
+export function mirrorReportTo(file: string): void {
+  mirror.file = file;
+}
+
 /** One JSON line per event on stderr; no stack traces, no secrets. */
 export function report(level: 'info' | 'fatal', fields: Record<string, unknown>): void {
-  process.stderr.write(`${JSON.stringify({ level, time: new Date().toISOString(), ...fields })}\n`);
+  const line = `${JSON.stringify({ level, time: new Date().toISOString(), ...fields })}\n`;
+  process.stderr.write(line);
+  if (mirror.file !== null) {
+    try {
+      appendFileSync(mirror.file, line);
+    } catch {
+      // the log folder may not exist yet (first run) or be gone (purge): stderr still has it
+    }
+  }
 }
 
 /** Maps a failure to a typed report and exit code. Unknown errors are reported without details. */

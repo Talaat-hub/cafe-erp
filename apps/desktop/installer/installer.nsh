@@ -92,10 +92,13 @@
   IfErrors 0 cafe_un_purge
   ClearErrors
   ${GetOptions} $R0 "--updated" $R1
-  IfErrors 0 cafe_un_run
+  IfErrors 0 cafe_un_upgrade
   MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also delete ALL Cafe ERP data on this computer (database, backups, logs, keys)?$\r$\n$\r$\nThis cannot be undone. Choose No to keep your data." /SD IDNO IDNO cafe_un_run
   cafe_un_purge:
     StrCpy $R8 "--purge"
+    Goto cafe_un_run
+  cafe_un_upgrade:
+    StrCpy $R8 "--upgrade"
   cafe_un_run:
   !insertmacro CAFE_CLEAN_ENV
   nsExec::ExecToLog '${CAFE_PROVISION} --uninstall $R8'

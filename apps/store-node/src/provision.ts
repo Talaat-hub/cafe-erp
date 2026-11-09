@@ -1,12 +1,13 @@
 // Provisioning CLI: `npm run provision -- [--mongo-port N] [--store-node-port N]`.
 // Uses the official MongoDB already installed on this machine; never installs it (ADR-019).
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { ERROR_CODES } from '@cafe-erp/contracts/errors';
 import { AppError } from './application/errors.ts';
-import { resolveDataRoot } from './infrastructure/config.ts';
+import { dataPaths, resolveDataRoot } from './infrastructure/config.ts';
 import { findMongod } from './infrastructure/mongo-prerequisite.ts';
-import { provision, unprovision } from './infrastructure/provisioning.ts';
-import { exitCodeFor, report } from './cli.ts';
+import { provision, stopForUpgrade, unprovision } from './infrastructure/provisioning.ts';
+import { exitCodeFor, mirrorReportTo, report } from './cli.ts';
 
 function port(value: string | undefined, name: string): number | undefined {
   if (value === undefined) return undefined;
@@ -30,6 +31,8 @@ async function main(): Promise<void> {
       'store-node-command': { type: 'string' },
       // Uninstaller only. Data stays unless --purge is given explicitly.
       uninstall: { type: 'boolean' },
+      // Uninstaller during an upgrade/re-install: stop the Store Node, keep everything else.
+      upgrade: { type: 'boolean' },
       purge: { type: 'boolean' },
       // Installer pre-check: MONGO_PREREQUISITE_MISSING (exit 78) or exit 0, changes nothing.
       check: { type: 'boolean' },
@@ -37,6 +40,12 @@ async function main(): Promise<void> {
     strict: true,
   });
   const root = resolveDataRoot();
+  mirrorReportTo(join(dataPaths(root).logs, 'provision.log'));
+  if (values.uninstall === true && values.upgrade === true) {
+    stopForUpgrade(root);
+    report('info', { message: 'Store Node stopped for upgrade; data and services kept', root });
+    return;
+  }
   if (values.uninstall === true) {
     unprovision({ root, purge: values.purge === true });
     report('info', {
