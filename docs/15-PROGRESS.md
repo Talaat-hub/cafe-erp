@@ -13,9 +13,9 @@
 | Item | Value |
 |---|---|
 | Phase | 1 — Slice 1.1 accepted and merged; **Slice 1.2 authorized** |
-| Branch | `main` at the PR #1 merge commit; create Slice 1.2 as `slice/1.2-store-node-mongo-ipc` from `main`. `chore/ponytail-plugin` is a separate PR (tooling only) handled by the Principal |
-| Head commit | `f96b1746076bbaa07492a39b1845f88554c1ca70` (merge commit of PR #1) |
-| CI | PR head `5c6af60`: `verify (windows-latest)` run [42547186347](https://github.com/Talaat-hub/cafe-erp/actions/runs/42547186347) success. Merge commit `f96b174`: `CI` run `42611840271` success and `Main guard` run `42611840255` success |
+| Branch | `main` at the PR #3 merge commit; create Slice 1.2 as `slice/1.2-store-node-mongo-ipc` from `main`. `chore/ponytail-plugin` is a separate PR (tooling only) handled by the Principal |
+| Head commit | `222b51076e3eb660bbcb1c8b9bda9ee3b02f11c6` (merge commit of PR #3, the Principal-direction docs) |
+| CI | PR #3 head `0871e3d`: `verify (windows-latest)` run [42613363713](https://github.com/Talaat-hub/cafe-erp/actions/runs/42613363713) success. Merge commit `222b510`: `CI` run `42613604739` success and `Main guard` run `42613604783` success. Earlier: PR #1 head `5c6af60` run `42547186347` success; merge `f96b174` CI `42611840271` and `Main guard` `42611840255` success |
 | Application code | Slice 1.1 shell only (no business logic, no MongoDB yet) |
 | Gate 0 | **Approved 2026-11-09** — 5.1=A, 5.2=A, 5.3=A, 5.4=C (finalized by ADR-023), 5.5=C (custom) |
 | Gate 1 | **Not signed.** Phase gate after Slices 1.1–1.4; only the Principal signs |
@@ -134,3 +134,4 @@
 | 2026-11-09 | Builder (Claude Code) Slice 1.1 | Monorepo, strict toolchain, hardened Electron shell with one typed RPC, CI on windows-latest, secret scan; PR opened for TD review. Ponytail plugin pinned at project scope on its own branch |
 | 2026-11-09 | TD review Slice 1.1 | Accepted at `5c6af60` after fixing the NUL byte, RPC hardening and C-007; merged with the exact-commit procedure as `f96b174`. CI run `42611840271` and `main-guard` run `42611840255` green on `main` |
 | 2026-11-09 | Principal direction | Default-driven delivery (ADR-025): no further external inputs. D-011 and D-008 final; ADR-019 option (a) and ADR-023 accepted; weighing disabled in v1 (D-021); residual risks R-002/R-010/R-018/R-029 accepted. Slice 1.2 authorized |
+| 2026-11-09 | TD docs merge | Principal-direction changes merged via PR #3 as `222b5107` after `verify (windows-latest)` passed on head `0871e3d`; `CI` run `42613604739` and `main-guard` run `42613604783` green on the merge commit |
