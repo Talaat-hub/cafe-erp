@@ -145,6 +145,12 @@ const OWNER_OK = new Set(['S-1-5-18', 'S-1-5-32-544']); // SYSTEM, Administrator
  * Owner SID of a file or folder. A fixed PowerShell command; the path travels in an environment
  * variable, never in the command text.
  */
+function withoutPsModulePath(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    Object.entries(env).filter(([k]) => k.toLowerCase() !== 'psmodulepath'),
+  );
+}
+
 export function ownerSid(path: string): string {
   const r = spawnSync(
     join(
@@ -164,11 +170,16 @@ export function ownerSid(path: string): string {
       encoding: 'utf8',
       windowsHide: true,
       timeout: 60_000,
-      env: { ...process.env, CAFE_ACL_PATH: path },
+      // No inherited PSModulePath: a PowerShell 7 parent's module path breaks Windows PowerShell's
+      // Get-Acl. Without the variable it uses its own defaults.
+      env: { ...withoutPsModulePath(process.env), CAFE_ACL_PATH: path },
     },
   );
-  if (r.status !== 0) throw fail(`Could not read the owner of ${path}.`);
-  return r.stdout.trim();
+  const sid = r.stdout.trim();
+  if (r.status !== 0 || !/^S-1-[0-9-]+$/.test(sid)) {
+    throw fail(`Could not read the owner of ${path}: ${r.stderr.trim().slice(0, 200)}`);
+  }
+  return sid;
 }
 
 /**
