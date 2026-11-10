@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { argon2Sync, randomBytes } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   AUDITED_ACTIONS,
@@ -12,7 +12,7 @@ import {
 import { auditHash, GENESIS_HASH } from '../src/application/audit-chain.ts';
 import { AuthService, INVALID_MESSAGE, type Scope } from '../src/application/auth-service.ts';
 import type { SecretHasher } from '../src/application/ports.ts';
-import { argon2Hasher, jwtIssuer } from '../src/infrastructure/secrets.ts';
+import { ARGON2_PARAMS, argon2Hasher, jwtIssuer } from '../src/infrastructure/secrets.ts';
 import { MemoryAuthRepo, MemoryKit } from './support/memory-auth-repo.ts';
 
 const STORE = 'store-1';
@@ -856,7 +856,7 @@ describe('AUD-002 / GLB-009 audit coverage', () => {
       const after = repo.state.audit.filter((e) => e.action === action).length;
       expect(after, action).toBeGreaterThan(before);
     }
-  });
+  }, 60_000); // runs every audited action with real Argon2id (pure JS, ADR-027)
 });
 
 describe('CR-004: one owner, owner-only peer resets, break-glass recovery code', () => {
@@ -1002,5 +1002,31 @@ describe('CR-004: one owner, owner-only peer resets, break-glass recovery code',
       entityId: idOf('hany'),
     });
     await expect(signIn('mona')).resolves.toMatchObject({ roles: ['manager'] });
+  });
+});
+
+// ADR-027: the pure-JS hasher must stay standard Argon2id, so hashes made with OpenSSL verify
+// and vice versa (system Node has OpenSSL Argon2; the installed app does not).
+describe('argon2Hasher interoperates with OpenSSL Argon2id', () => {
+  const b64 = (b: Buffer) => b.toString('base64').replace(/=+$/, '');
+  const { memory: m, passes: t, parallelism: p } = ARGON2_PARAMS;
+
+  it('verifies a hash made by OpenSSL, and rejects a wrong secret', async () => {
+    const salt = randomBytes(16);
+    const tag = argon2Sync('argon2id', { message: 'كلمة مرور 123', nonce: salt, ...ARGON2_PARAMS });
+    const phc = `$argon2id$v=19$m=${String(m)},t=${String(t)},p=${String(p)}$${b64(salt)}$${b64(tag)}`;
+    expect(await argon2Hasher.verify('كلمة مرور 123', phc)).toBe(true);
+    expect(await argon2Hasher.verify('كلمة مرور 124', phc)).toBe(false);
+  });
+
+  it('makes hashes that OpenSSL reproduces', async () => {
+    const phc = await argon2Hasher.hash('correct horse battery');
+    const [, , , , salt, hash] = phc.split('$');
+    const tag = argon2Sync('argon2id', {
+      message: 'correct horse battery',
+      nonce: Buffer.from(salt ?? '', 'base64'),
+      ...ARGON2_PARAMS,
+    });
+    expect(b64(tag)).toBe(hash);
   });
 });

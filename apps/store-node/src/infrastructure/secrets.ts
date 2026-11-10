@@ -1,27 +1,30 @@
-import { argon2, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { argon2idAsync } from '@noble/hashes/argon2.js';
 import { jwtVerify, SignJWT, errors as joseErrors } from 'jose';
 import { ERROR_CODES } from '@cafe-erp/contracts/errors';
 import { AppError } from '../application/errors.ts';
 import type { AccessClaims, SecretHasher, TokenIssuer } from '../application/ports.ts';
 
 /*
- * Argon2id via Node's built-in crypto (no native addon). Parameters: OWASP 2023 minimum for
- * Argon2id: 19 MiB memory, 2 passes, 1 lane (11-SECURITY §6 "tuned parameters").
+ * Argon2id from @noble/hashes (pure JS; Electron's Node has no Argon2 in node:crypto, ADR-027).
+ * The async form yields to the event loop. Parameters: OWASP 2023 minimum for Argon2id: 19 MiB
+ * memory, 2 passes, 1 lane (11-SECURITY §6 "tuned parameters").
  * Stored as a PHC string: $argon2id$v=19$m=19456,t=2,p=1$<salt>$<hash> (base64, no padding).
  */
 export const ARGON2_PARAMS = { memory: 19_456, passes: 2, parallelism: 1, tagLength: 32 } as const;
 
-function argon2id(
+async function argon2id(
   secret: string,
   nonce: Buffer,
   p: { memory: number; passes: number; parallelism: number; tagLength: number },
 ): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    argon2('argon2id', { message: secret, nonce, ...p }, (err, out) => {
-      if (err) reject(err);
-      else resolve(out);
-    });
+  const out = await argon2idAsync(Buffer.from(secret, 'utf8'), nonce, {
+    m: p.memory,
+    t: p.passes,
+    p: p.parallelism,
+    dkLen: p.tagLength,
   });
+  return Buffer.from(out.buffer, out.byteOffset, out.byteLength);
 }
 
 const b64 = (b: Buffer) => b.toString('base64').replace(/=+$/, '');

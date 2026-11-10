@@ -216,6 +216,37 @@ jobs:
           if ($health.status -ne 'ok') { throw 'health not green after re-run' }
           "re-run OK; backup status: $($health.backup.status)"
 
+      - name: Owner setup and sign-in on the installed Store Node (Argon2id under Electron, ADR-027)
+        shell: pwsh
+        env:
+          CAFE_ERP_RECOVERY_PASSPHRASE: ${{ env.CI_RECOVERY_PASSPHRASE }}
+        run: |
+          # Every other auth test runs on system Node (OpenSSL). This one runs the installed app,
+          # where node:crypto has no Argon2: owner setup, the recovery code in the kit, sign-in.
+          $c = Get-Content 'C:\ProgramData\CafeERP\config\client.json' | ConvertFrom-Json
+          $api = "http://127.0.0.1:$($c.port)/api/v1"
+          $h = @{ Authorization = "Bearer $($c.token)" }
+          $post = { param($path, $body) Invoke-RestMethod -TimeoutSec 60 -Method Post "$api$path" -Headers $h -ContentType 'application/json' -Body ($body | ConvertTo-Json) }
+          if (-not (Invoke-RestMethod "$api/setup" -Headers $h).setupRequired) { throw 'setup should be required on a fresh install' }
+          $pw = 'ci-owner-password-' + [guid]::NewGuid().ToString('N')
+          $s = & $post '/setup/owner' @{ username = 'owner'; displayName = 'CI Owner'; password = $pw; recoveryPassphrase = $env:CAFE_ERP_RECOVERY_PASSPHRASE }
+          if ($s.recoveryCode -notmatch '^([A-HJ-NP-Z2-9]{4}-){5}[A-HJ-NP-Z2-9]{4}$') { throw 'no recovery code from owner setup' }
+          $kit = Get-Content "$env:ProgramData\CafeERP\config\RECOVERY-KIT-store-this-off-the-machine.json" -Raw
+          if ($kit -notmatch '"ownerRecoveryCode"' -or $kit.Contains($s.recoveryCode)) { throw 'the recovery code is not sealed in the kit' }
+          $l = & $post '/auth/login' @{ username = 'owner'; password = $pw }
+          $me = Invoke-RestMethod "$api/auth/me" -Headers ($h + @{ 'x-cafe-user-token' = $l.accessToken })
+          if ($me.username -ne 'owner') { throw 'sign-in did not return the owner' }
+          try { & $post '/auth/login' @{ username = 'owner'; password = $pw.ToUpper() } | Out-Null; throw 'a wrong password signed in' }
+          catch { if ($_.Exception.Response.StatusCode.value__ -ne 401) { throw } }
+          # The recovery-kit CLI opens the kit under Electron (Argon2id KDF) and prints the same code.
+          $env:ELECTRON_RUN_AS_NODE = '1'
+          $out = "$env:RUNNER_TEMP\recovery-kit.out"
+          $p = Start-Process 'C:\Program Files\Cafe ERP\Cafe ERP.exe' -ArgumentList '"C:\Program Files\Cafe ERP\resources\store-node\recovery-kit.cjs"', '--recovery-kit', "`"$env:ProgramData\CafeERP\config\RECOVERY-KIT-store-this-off-the-machine.json`"" -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out
+          Remove-Item Env:ELECTRON_RUN_AS_NODE
+          $printed = (Get-Content $out -Raw); Remove-Item $out
+          if ($p.ExitCode -ne 0 -or -not $printed.Contains($s.recoveryCode)) { throw "recovery-kit CLI did not return the code (exit $($p.ExitCode))" }
+          'owner setup, recovery code in the kit, sign-in, wrong-password rejection and kit read-back OK under Electron'
+
       - name: Support bundle from the installed app - no secrets
         shell: pwsh
         run: |

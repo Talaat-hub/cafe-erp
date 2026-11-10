@@ -1,7 +1,8 @@
 // Passphrase-encrypted recovery kit (11-SECURITY §11.2, CR-002 item 3 as amended by CR-004).
 // The kit never holds a raw secret: each entry is AES-256-GCM under a key derived from the
 // recovery passphrase with Argon2id. The passphrase is never stored on the machine.
-import { argon2Sync, createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { argon2id } from '@noble/hashes/argon2.js';
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import type { RecoveryKitStore } from '../../application/ports.ts';
 import { z } from 'zod';
@@ -48,15 +49,14 @@ export function assertPassphraseStrength(passphrase: string): void {
   }
 }
 
-function deriveKey(passphrase: string, kdf: RecoveryKit['kdf']): Buffer {
-  return argon2Sync('argon2id', {
-    message: Buffer.from(passphrase.normalize('NFC'), 'utf8'),
-    nonce: Buffer.from(kdf.salt, 'base64'),
-    memory: kdf.memoryKiB,
-    passes: kdf.passes,
-    parallelism: kdf.parallelism,
-    tagLength: 32,
-  });
+/** @noble/hashes, not node:crypto: Electron's Node (BoringSSL) has no Argon2 (ADR-027). */
+export function deriveKey(passphrase: string, kdf: RecoveryKit['kdf']): Buffer {
+  const key = argon2id(
+    Buffer.from(passphrase.normalize('NFC'), 'utf8'),
+    Buffer.from(kdf.salt, 'base64'),
+    { m: kdf.memoryKiB, t: kdf.passes, p: kdf.parallelism, dkLen: 32 },
+  );
+  return Buffer.from(key.buffer, key.byteOffset, key.byteLength);
 }
 
 /** The entry name is authenticated (AAD), so entries cannot be swapped inside a kit. */

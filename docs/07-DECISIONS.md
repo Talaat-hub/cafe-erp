@@ -38,6 +38,7 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 | ADR-024 | AI development governance: Principal → TD → Lead Developer → advisory subagents → skills | Accepted | Low |
 | ADR-025 | Default-driven delivery: no external inputs will arrive; documented defaults and best fits | **Accepted (Principal 2026-11-09)** | Low |
 | ADR-026 | Slice 1.2 delivery decisions: installed MongoDB for tests, FND-004 in 1.3, port 27018, interim credential custody | Accepted (TD 2026-11-09) | Low |
+| ADR-027 | Argon2id from `@noble/hashes` (pure JS), because Electron's Node has no Argon2 | Accepted (Principal 2026-11-10); TD to confirm at PR #10 review | Low |
 
 ---
 
@@ -563,6 +564,30 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 **Evidence:** Slice 1.2 report §8; amended `13-TEST-STRATEGY.md` §2.3, `03-ARCHITECTURE.md` §11, `02-REQUIREMENTS.md` FND-004, `06-DELIVERY-PLAN.md` §4.2–§4.3, `08-RISK-REGISTER.md` R-030, `11-SECURITY-AND-OPERATIONS.md` §4.
 
 **Reversal cost:** Low — all four are configuration or document changes; the port is a default (D-022) and credential custody is scheduled work.
+
+---
+
+## ADR-027: Argon2id from `@noble/hashes`
+
+**Status:** Accepted (Principal 2026-11-10, after the Lead Developer raised the blocker under CLAUDE.md §8); TD to confirm at the PR #10 review
+**Date / approver:** 2026-11-10 / Principal
+
+**Context:** The installed Store Node and its CLIs run as `Cafe ERP.exe` with `ELECTRON_RUN_AS_NODE` (CR-002 item 6). Electron's Node is built on BoringSSL, so `node:crypto` `argon2`/`argon2Sync` throw `ERR_CRYPTO_ARGON2_NOT_SUPPORTED`; `process.versions.openssl` is `0.0.0`. CI's unit, integration and drill jobs run on system Node 24 (OpenSSL 3.5), where Argon2 works, so only the installer job ran Electron's crypto. It failed on PR #10 (`f80e441`, run 42837904300: setup exit 3, provision.log `ERR_CRYPTO_ARGON2_NOT_SUPPORTED`). Password, PIN and owner recovery code hashing (ADR-010, `11` §6) and the recovery-kit KDF (`11` §11.2, CR-004) all need Argon2id in that runtime.
+
+**Decision:** Use **`@noble/hashes` 2.4.0** (pinned, exact) for Argon2id in the Store Node: `argon2id` for the recovery-kit KDF (CLI, run rarely) and `argon2idAsync` for password, PIN and recovery-code hashing (yields to the event loop). Parameters, the PHC string format and stored hashes are unchanged. All other crypto stays on `node:crypto` (AES-256-GCM, HMAC, random bytes, timing-safe compare).
+
+- **License:** MIT. **Dependencies:** none. **Install scripts:** none. The Store Node build bundles it, so nothing is resolved at run time.
+- **Maintenance and security:** the `paulmillr/noble-hashes` project, independently audited, actively released (2.4.0, 2026-08-27). Already present in this lockfile at 1.8.0 through `electron-builder` (build-time only).
+- **Correctness:** a unit test checks that the kit KDF gives the same bytes as OpenSSL's Argon2id (system Node). The CI installer job derives the kit key under Electron, and from Slice 1.4 it also creates the owner and signs in on the installed Store Node.
+- **Cost (measured, this machine, Electron 45):** 19 MiB / 2 passes (passwords): about 0.3 s async; 64 MiB / 3 passes (kit): about 0.9 s sync, 1.4 s async. Sign-in is rate-limited and locked out already (`11` §6), so the slower hash does not open a denial-of-service path that did not exist.
+
+**Alternatives:** (1) `hash-wasm` (WASM) — faster, but a WebAssembly blob is harder to review and the speed is not needed; (2) scrypt from `node:crypto` — no dependency, but changes the TD's Argon2id instruction and `11` §6; (3) ship a separate Node runtime — reverses CR-002 item 6 and adds an unsigned executable to the install; (4) native `argon2` addon — needs per-Electron rebuilds and a `postinstall` script, which the `03` dependency policy rules out.
+
+**Consequences:** One new runtime dependency in `apps/store-node`. If the project disappears, the pinned version keeps working (pure JS, bundled); the exit path is `hash-wasm` or, if a later Electron ships Argon2 in `node:crypto`, the built-in, with the same PHC strings, so no stored hash or kit needs migrating. Any `node:crypto` primitive the installed app uses must now be tested under Electron, not only system Node.
+
+**Evidence:** PR #10 installer failure (run 42837904300); local check under `ELECTRON_RUN_AS_NODE=1 electron.exe`; `apps/store-node/test/recovery-kit.test.ts` (OpenSSL known-answer test); CI installer job on the PR #10 and #11 heads.
+
+**Reversal cost:** Low — one module per use site; output is standard Argon2id.
 
 ---
 
