@@ -93,6 +93,8 @@ export class AuthService {
   private readonly lockout: LockoutPolicy;
 
   private readonly d: AuthDeps;
+  /** Owner setups run one at a time: the kit file is not transactional (see setupOwner). */
+  private setupQueue: Promise<unknown> = Promise.resolve();
 
   constructor(d: AuthDeps) {
     this.d = d;
@@ -114,7 +116,18 @@ export class AuthService {
    * the recovery passphrase first (a wrong passphrase stops setup before anything is written),
    * stored here as a hash only, and returned once for the owner to write down.
    */
-  async setupOwner(
+  /*
+   * Serialized in this process so a losing setup never touches the kit: a later setup sees
+   * SETUP_ALREADY_DONE first. Without it, a loser could overwrite or roll back the winner's code
+   * in the kit. The database guard still stops a second owner from any other process.
+   */
+  setupOwner(...args: Parameters<AuthService['setupOwnerOnce']>): Promise<SetupOwnerResult> {
+    const run = this.setupQueue.then(() => this.setupOwnerOnce(...args));
+    this.setupQueue = run.catch(() => undefined);
+    return run;
+  }
+
+  private async setupOwnerOnce(
     r: {
       username: string;
       displayName: string;
@@ -135,7 +148,7 @@ export class AuthService {
     try {
       return { ...(await this.createOwner(user, codeHash, terminalId, at)), recoveryCode };
     } catch (e) {
-      undoKit(); // the database refused (a parallel setup won): the kit keeps the winner's code
+      undoKit(); // the database refused (another process won): the kit keeps the winner's code
       throw e;
     }
   }
