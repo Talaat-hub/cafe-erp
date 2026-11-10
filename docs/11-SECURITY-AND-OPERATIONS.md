@@ -74,6 +74,8 @@ A failed checklist item blocks the gate.
 
 - Bind to `127.0.0.1` in v1. No `0.0.0.0`.
 - Per-install bearer token, rotated on reinstall; stored in OS keychain; never in the renderer.
+- **Credential custody until Slice 1.3 (R-030):** `provision.json` and the migration credential file are owner-only ACL files readable by the interactive desktop user. They hold only provisioning and migration credentials, never appear in the renderer, logs or support bundles, and are a time-boxed residual for the Gate-1 skeleton.
+- **Credential custody target (Slice 1.3):** the Store Node runs under a dedicated Windows service account; provisioning secrets move to the recovery kit; the desktop user can read only `client.json`.
 - Origin check and request size limits.
 - Zod validation on every route; unknown fields rejected.
 - Rate limit on auth and sensitive endpoints.
@@ -88,6 +90,7 @@ A failed checklist item blocks the gate.
 ## 5. MongoDB security
 
 - Bind to `127.0.0.1`.
+- Cafe ERP owns its MongoDB instance on loopback port **27018** (D-022). Port 27017 is left to any customer-installed service; the provisioner must refuse to adopt or stop a foreign listener.
 - Authentication enabled; dedicated app user with least privilege.
 - Separate roles:
   - app user: read/write on application collections, no admin;
@@ -203,9 +206,10 @@ See the role matrix in `03-ARCHITECTURE.md` §9.
 ### 11.2 Key custody
 
 - A random backup key is generated at install.
-- The key is wrapped with Windows DPAPI for the service account and stored locally.
-- A **recovery kit** (encrypted key + instructions) must be stored by the principal outside the machine.
-- Without the recovery kit, offsite backups are unrecoverable. This is disclosed.
+- The key is a 32-byte file in `config\backup.key`, readable by SYSTEM and Administrators only. It is not DPAPI-wrapped while the Store Node runs as SYSTEM (CR-002 item 2); revisit with the dedicated service account required before the first pilot install (CR-004).
+- A **recovery kit** must be stored by the principal outside the machine. It holds the backup key **encrypted only**: AES-256-GCM under a key derived from the **recovery passphrase** with Argon2id (64 MiB, 3 passes, random salt). The raw backup key is never written to the kit (CR-002 item 3 as amended by CR-004).
+- The recovery passphrase is chosen at install, is **never stored on the machine**, and is **required to restore**. A wrong passphrase fails with `RECOVERY_PASSPHRASE_WRONG` and writes nothing. The kit and the passphrase are kept apart.
+- Without the recovery kit **and** its passphrase, offsite backups are unrecoverable. This is disclosed.
 - Key rotation is documented and tested.
 
 ### 11.3 Restore drill (mandatory)

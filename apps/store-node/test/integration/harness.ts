@@ -23,6 +23,8 @@ import {
 
 /** Throws MONGO_PREREQUISITE_MISSING when MongoDB is not installed: the suite fails, never skips. */
 export const mongod = findMongod();
+/** Synthetic passphrase for throwaway test stores; never used for real data. */
+export const TEST_PASSPHRASE = 'test-only recovery passphrase 1234';
 
 /** Distinct free loopback ports: every listener stays open until all ports are known. */
 export async function freePorts(n: number): Promise<number[]> {
@@ -70,7 +72,14 @@ export async function provisionTestStore(): Promise<TestStore> {
   const parent = mkdtempSync(join(tmpdir(), 'cafe-int-'));
   const root = join(parent, 'CafeERP');
   const [mongoPort = 0, storeNodePort = 0] = await freePorts(2);
-  const run = () => provision({ root, mongod, mongoPort, storeNodePort });
+  const run = () =>
+    provision({
+      root,
+      mongod,
+      mongoPort,
+      storeNodePort,
+      recoveryPassphrase: () => Promise.resolve(TEST_PASSPHRASE),
+    });
   const result = await run();
   const paths = dataPaths(root);
   const config = readConfig(paths.storeNode, StoreNodeConfig);

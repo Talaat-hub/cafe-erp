@@ -9,7 +9,8 @@ import { createMongoClient } from '../../src/infrastructure/mongo.ts';
 import { MIGRATIONS, runMigrations } from '../../src/infrastructure/migrations/runner.ts';
 import { provision } from '../../src/infrastructure/provisioning.ts';
 import { startStoreNode, type StoreNode } from '../../src/runtime.ts';
-import { mongod, provisionTestStore, type TestStore } from './harness.ts';
+import { openBackupKey, readRecoveryKit } from '../../src/infrastructure/backup/recovery-kit.ts';
+import { TEST_PASSPHRASE, mongod, provisionTestStore, type TestStore } from './harness.ts';
 
 let store: TestStore;
 beforeAll(async () => {
@@ -71,7 +72,13 @@ describe('provisioning on the installed official MongoDB (demo 1)', () => {
   it('refuses to provision against a MongoDB it did not start and cannot authenticate to', async () => {
     const other = join(dirname(store.root), 'Other');
     await expect(
-      provision({ root: other, mongod, mongoPort: store.config.mongo.port, storeNodePort: 4999 }),
+      provision({
+        root: other,
+        mongod,
+        mongoPort: store.config.mongo.port,
+        storeNodePort: 4999,
+        recoveryPassphrase: () => Promise.resolve(TEST_PASSPHRASE),
+      }),
     ).rejects.toMatchObject({ code: 'CONFIG_INVALID' });
   });
 });
@@ -166,5 +173,38 @@ describe('Store Node on the provisioned database (demo 2)', () => {
     await expect(startStoreNode(store.config, store.nodeOptions())).rejects.toMatchObject({
       code: 'STORE_NODE_PORT_IN_USE',
     });
+  });
+});
+
+describe('recovery kit (CR-002 item 3 as amended by CR-004)', () => {
+  const paths = () => dataPaths(store.root);
+
+  it('holds the backup key only encrypted: no raw key in any encoding', () => {
+    const raw = readFileSync(paths().backupKey, 'utf8').trim();
+    const key = Buffer.from(raw, 'base64');
+    const kit = readFileSync(paths().recoveryKit, 'utf8');
+    for (const form of [raw, key.toString('base64url'), key.toString('hex')]) {
+      expect(kit).not.toContain(form);
+    }
+    expect(openBackupKey(readRecoveryKit(paths().recoveryKit), TEST_PASSPHRASE)).toEqual(key);
+  });
+
+  it('a wrong passphrase fails with RECOVERY_PASSPHRASE_WRONG', () => {
+    expect(() =>
+      openBackupKey(readRecoveryKit(paths().recoveryKit), 'not the recovery passphrase'),
+    ).toThrow(expect.objectContaining({ code: 'RECOVERY_PASSPHRASE_WRONG' }));
+  });
+
+  it('re-running setup never asks for the passphrase again and keeps the kit', async () => {
+    const before = readFileSync(paths().recoveryKit, 'utf8');
+    const r = await provision({
+      root: store.root,
+      mongod,
+      mongoPort: store.config.mongo.port,
+      storeNodePort: store.config.port,
+      recoveryPassphrase: () => Promise.reject(new Error('must not be asked')),
+    });
+    expect(r.recoveryKit).toBeNull();
+    expect(readFileSync(paths().recoveryKit, 'utf8')).toBe(before);
   });
 });

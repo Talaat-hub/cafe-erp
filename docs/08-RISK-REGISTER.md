@@ -1,6 +1,6 @@
 # 08 — Risk Register
 
-**Status:** Approved; Gate 0 signed 2026-11-09; Principal direction 2026-11-09 applied (R-002, R-010, R-018 and R-029 residual risk accepted)
+**Status:** Approved; Gate 0 signed 2026-11-09; Principal direction 2026-11-09 applied (R-002, R-010, R-018 and R-029 residual risk accepted); R-030 recorded at the Slice 1.2 review
 **Owner:** Technical Director
 **Last review:** 2026-11-09
 
@@ -42,10 +42,10 @@ Every risk has an impact, likelihood, mitigation, owner, trigger and resolve-by 
 | R-026 | Disk full or filesystem corruption stops the store | M | M | Pre-flight checks, thresholds, safe stop, backups, health alerts | Builder | Slice 1.3 | Gate 1 |
 | R-027 | Auto-detected device is misclassified and the wrong printer is used | M | M | Classification is a hint only; explicit binding; test print; per-role config | Builder + TD | Slice 6.4 | Gate 6 |
 | R-028 | 30-day lease renewal causes a false lockout, blocks sales, or creates support burden | H | M | Visible countdown, warnings at 7/3/1 days, read-only (not data lock), hashed multi-component fingerprint, principal manual override, renewal test on a clean VM | TD + Principal | Slice 9.1 | Gate 9 |
-| R-032 | A manager can reset a peer manager's password and act as them (equal rights are editable) | M | L | Audited (`user.update`, fields listed); owners see the trail; can be tightened to owner-only resets of managers (CR-003) | TD + Principal | Slice 1.4 review | **Proposed (CR-003), awaiting TD** |
-| R-031 | The backup recovery kit holds the raw backup key; anyone holding the kit and a backup can read that backup, and a kit left on the machine weakens backup encryption | H | L | Setup tells the installer to copy the kit off the machine and delete it; the on-machine key is readable by SYSTEM and Administrators only; a passphrase-protected kit can follow on request (CR-002) | TD + Principal | Slice 1.3 review | **Proposed (CR-002), awaiting TD** |
-| R-030 | Until Slice 1.3, the logged-in Windows user can read the Store Node service token and the database credentials (admin, migrator, app) stored in the ACL-restricted data root | M | M | Data root restricted to that user, SYSTEM and Administrators; refuses pre-created or linked folders; Slice 1.3 moves `store-node.json` and `provision.json` to the Store Node service account, gives the desktop user `client.json` only, and moves `provision.json` to the recovery kit (CR-001) | TD + Builder | Slice 1.3 | Accepted 2026-11-09 |
+| R-032 | A manager could reset a peer manager's password and act as them | M | L | **Closed 2026-11-10 by restriction (not accepted)** (CR-003 item 10 as amended by CR-004): only the owner may reset the password or PIN of another user who holds `users.manage`; exactly one active owner per store; break-glass owner recovery code in the recovery kit | TD + Builder | Slice 1.4 | **Closed 2026-11-10** |
+| R-031 | A recovery kit holding the raw backup key would let anyone with the kit and a backup read that backup | H | L | Closed by the passphrase-encrypted recovery kit (CR-002 item 3 as amended by CR-004): Argon2id-derived key + AES-256-GCM; the raw backup key is never written to the kit; the passphrase is set at setup, never stored on the machine, and required to restore; a wrong passphrase fails with `RECOVERY_KIT_PASSPHRASE_INVALID` and writes nothing | TD + Builder | Slice 1.3 | **Closed 2026-11-10 by mitigation (not accepted)** |
 | R-029 | Weighing is disabled in v1; cafés that sell by weight cannot use the product until a scale protocol is chosen and tested | M | M | `ScalePort` adapter boundary, fake scale with recorded frames, per-café enablement only after a real-hardware test; disclose at demo; residual accepted 2026-11-09 | TD + Principal | Slice 6.x | Accepted 2026-11-09 |
+| R-030 | Provisioning and migration credentials are readable by the interactive desktop user until Slice 1.3 | M | L | Owner-only ACL files, no secrets in the renderer/logs/support bundle, credentials limited to provisioning and migration; Slice 1.3 introduces a dedicated Windows service account, moves provisioning secrets to the recovery kit and gives the desktop user only `client.json` (ADR-026) | Builder + TD | Slice 1.2 | Slice 1.3 |
 
 ---
 
@@ -87,7 +87,6 @@ Accepted risks are listed here:
 | R-002 | Principal (direction 2026-11-09) | 2026-11-09 | Generic ESC/POS 80/58 with the TM-T20III reference and configurable profiles may not cover every café printer; Arabic and 58 mm behaviour must still be proven on real hardware in Phase 6 | Gate 6 |
 | R-010 | Principal (direction 2026-11-09) | 2026-11-09 | A café with a legal e-invoicing obligation needs a separate solution; v1 does not submit to the tax authority and discloses this | Gate 9 |
 | R-018 | Principal (direction 2026-11-09) | 2026-11-09 | Requiring the official MongoDB distribution lowers but does not remove the SSPL risk; no server is bundled and no legal-review gate remains | Before first paid sale |
-| R-030 | Principal (CR-001) | 2026-11-09 | Pre-installer builds keep service credentials readable by the logged-in user; acceptable for the Gate 1 walking skeleton and demos, not for a customer install | Slice 1.3 |
 | R-029 | Principal (direction 2026-11-09) | 2026-11-09 | Weighed sales are unavailable in v1; cafés that need scales must wait for a tested protocol and per-café enablement | Gate 6 |
 
 An accepted residual risk is not re-escalated at every gate. Escalate again only if new facts change the impact or likelihood, or if a customer requirement makes the residual unacceptable.
@@ -100,3 +99,4 @@ An accepted residual risk is not re-escalated at every gate. Escalate again only
 |---|---|---|---|---|
 | 0 | 2026-11-09 | Initial register; R-028 licensing renewal lockout | — | Gate 0 approved: 1A, 2A, 3A, 4C, 5C custom |
 | — | 2026-11-09 | R-029 scale disabled in v1 | R-010, R-018 accepted (residual); R-002 and R-029 residual accepted | Principal direction: default-driven delivery (ADR-025); D-011 and D-008 final; ADR-019 and ADR-023 accepted; no external inputs will arrive |
+| — | 2026-11-09 | R-030 credential custody until Slice 1.3 | — | Slice 1.2 review (ADR-026): interim owner-only ACL files accepted for the Gate-1 skeleton; closed by the Slice 1.3 service account |

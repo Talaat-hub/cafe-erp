@@ -27,6 +27,54 @@
   Sleep 1000
 !macroend
 
+; First install only: the recovery passphrase that encrypts the recovery kit (CR-004). It is handed
+; to provisioning in this process's environment, never on a command line or in a file, and cleared
+; right after. Silent installs read CAFE_ERP_RECOVERY_PASSPHRASE from the caller's environment.
+!ifndef BUILD_UNINSTALLER
+!include nsDialogs.nsh
+!include LogicLib.nsh
+Var CafePass1
+Var CafePass2
+
+Function CafePassPageCreate
+  ReadEnvStr $1 PROGRAMDATA ; this page runs before setup switches to the all-users context
+  IfFileExists "$1\CafeERP\config\backup.key" 0 +2
+    Abort ; re-install or upgrade: the key and its kit already exist
+  nsDialogs::Create 1018
+  Pop $0
+  ${NSD_CreateLabel} 0 0 100% 52u "Choose a recovery passphrase (at least 12 characters).$\r$\n$\r$\nIt encrypts the recovery kit that lets you restore backups on another computer. Cafe ERP does not store it anywhere: write it down and keep it apart from the kit. Without both, backups cannot be restored elsewhere."
+  Pop $0
+  ${NSD_CreatePassword} 0 56u 100% 12u ""
+  Pop $CafePass1
+  ${NSD_CreateLabel} 0 74u 100% 10u "Type it again:"
+  Pop $0
+  ${NSD_CreatePassword} 0 86u 100% 12u ""
+  Pop $CafePass2
+  nsDialogs::Show
+FunctionEnd
+
+Function CafePassPageLeave
+  ${NSD_GetText} $CafePass1 $0
+  ${NSD_GetText} $CafePass2 $1
+  StrLen $2 $0
+  ${If} $2 < 12
+    MessageBox MB_OK|MB_ICONEXCLAMATION "The recovery passphrase must be at least 12 characters."
+    Abort
+  ${EndIf}
+  ${IfNot} $0 S== $1
+    MessageBox MB_OK|MB_ICONEXCLAMATION "The two passphrases differ."
+    Abort
+  ${EndIf}
+  System::Call 'Kernel32::SetEnvironmentVariable(t "CAFE_ERP_RECOVERY_PASSPHRASE", t r0)'
+  StrCpy $0 ""
+  StrCpy $1 ""
+FunctionEnd
+!endif
+
+!macro customPageAfterChangeDir
+  Page custom CafePassPageCreate CafePassPageLeave
+!macroend
+
 !macro customUnInit
   !insertmacro CAFE_STOP_STORE_NODE
 !macroend
@@ -89,13 +137,14 @@
   nsExec::ExecToLog '${CAFE_PROVISION} --service --store-node-command "$INSTDIR\resources\store-node\store-node.cmd" --log "$TEMP\cafe-erp-setup.log"'
   Pop $0
   System::Call 'Kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", n)'
+  System::Call 'Kernel32::SetEnvironmentVariable(t "CAFE_ERP_RECOVERY_PASSPHRASE", n)'
   StrCmp $0 "0" cafe_prov_ok
     MessageBox MB_OK|MB_ICONSTOP "Cafe ERP could not prepare its database (exit code $0). The setup details list the typed error. Nothing was deleted; fix the cause and run setup again." /SD IDOK
     SetErrorLevel 3
     Abort
   cafe_prov_ok:
   IfFileExists "$APPDATA\CafeERP\config\RECOVERY-KIT-store-this-off-the-machine.json" 0 cafe_kit_done
-    MessageBox MB_OK|MB_ICONINFORMATION "IMPORTANT: your backup recovery kit is at$\r$\n$APPDATA\CafeERP\config\RECOVERY-KIT-store-this-off-the-machine.json$\r$\n$\r$\nCopy it to a USB drive (or print it), keep it away from this computer, then delete it here. Without it, backups cannot be restored on another computer." /SD IDOK
+    MessageBox MB_OK|MB_ICONINFORMATION "IMPORTANT: your backup recovery kit is at$\r$\n$APPDATA\CafeERP\config\RECOVERY-KIT-store-this-off-the-machine.json$\r$\n$\r$\nIt is encrypted with your recovery passphrase. Copy it to a USB drive, keep it away from this computer, then delete it here. Keep the passphrase apart from the kit: without both, backups cannot be restored on another computer." /SD IDOK
   cafe_kit_done:
 !macroend
 

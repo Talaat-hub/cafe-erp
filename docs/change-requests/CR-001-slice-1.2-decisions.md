@@ -3,7 +3,7 @@
 **Requested by:** Lead Developer (Slice 1.2 report §8, Q1–Q4)
 **Date:** 2026-11-09
 **Type:** architecture (port), schedule (FND-004), test strategy (C-008), risk (credential custody)
-**Status:** **Accepted by the Principal 2026-11-09** ("Proceed with the recommendations"). **TD ratification pending** at the review of PR #8. Every edit below is on the unmerged Slice 1.2 branch, so nothing becomes authoritative until the TD accepts the PR.
+**Status:** **Accepted — technical decision recorded as ADR-026 (TD, 2026-11-09).** The Principal's 2026-11-09 direction ("Proceed with the recommendations") authorized the builder to start applying these items early; it was not a technical approval of each item. The governing wording is the one merged on `main` under ADR-026, C-008, D-022 and R-030; where this request's "New text" differs, `main` wins.
 
 > A change to an approved document requires this request unless it is a typo, a non-behavioral clarification, or a progress update (`00-INDEX.md` §6).
 
@@ -16,26 +16,26 @@
 | Document | Current text | New text |
 |---|---|---|
 | `13-TEST-STRATEGY` §2.3 | "Use `mongodb-memory-server` with `replSet` (or a Docker replica set) so transactions are real." | "Use a single-node replica set started from the **installed official MongoDB** (ADR-019) so transactions are real. CI uses the MongoDB Community server preinstalled on the `windows-latest` image. Without MongoDB the integration suite fails with `MONGO_PREREQUISITE_MISSING`; it never skips. Never download MongoDB in tests." |
-| `07` ADR-004 Consequences | "tests need a replica set (`mongodb-memory-server` with replSet)" | "tests need a replica set started from the installed official MongoDB (ADR-019; CR-001)" |
-| `07` ADR-020 Decision | "`mongodb-memory-server` (replica set) for DB tests" | "a replica set started from the installed official MongoDB for DB tests (ADR-019; CR-001)" |
+| `07` ADR-004 Consequences | "tests need a replica set (`mongodb-memory-server` with replSet)" | tests use a replica set started from the installed official MongoDB Community server; no test tool downloads MongoDB binaries (ADR-026) |
+| `07` ADR-020 Decision | "`mongodb-memory-server` (replica set) for DB tests" | "an installed official MongoDB Community server (single-node replica set `rs0`) for DB tests" (ADR-026) |
 
 ### 1.2 FND-004 (verified backup before migration) moves to Slice 1.3
 
 | Document | Current text | New text |
 |---|---|---|
 | `06-DELIVERY-PLAN` §3, Slice 1.3 row | `FND-006, OPS-001/003/004/005/007` | `FND-004, FND-006, OPS-001/003/004/005/007` |
-| `06-DELIVERY-PLAN` §4.3 brief | `Requirement: FND-006, OPS-001/003/004/005/007` | `Requirement: FND-004, FND-006, OPS-001/003/004/005/007` (FND-004 moved from 1.2 by CR-001) |
+| `06-DELIVERY-PLAN` §4.3 brief | `Requirement: FND-006, OPS-001/003/004/005/007` | `Requirement: FND-004, FND-006, OPS-001/003/004/005/007` (ADR-026 item 2) |
 
 ### 1.3 Default MongoDB port 27018
 
 | Document | Current text | New text |
 |---|---|---|
-| `03-ARCHITECTURE` §11 | `Ports: 4780 (Store Node, loopback), 27017 (MongoDB, loopback)` | `Ports: 4780 (Store Node, loopback), 27018 (Cafe ERP's MongoDB instance, loopback; CR-001)` |
+| `03-ARCHITECTURE` §11 | `Ports: 4780 (Store Node, loopback), 27017 (MongoDB, loopback)` | `Ports: 4780 (Store Node, loopback), 27018 (Cafe ERP MongoDB rs0, loopback)` (ADR-026 item 3, D-022) |
 | Code | `DEFAULT_MONGO_PORT = 27017` | `DEFAULT_MONGO_PORT = 27018` |
 
 ### 1.4 Credential custody until Slice 1.3
 
-New accepted residual risk **R-030** in `08-RISK-REGISTER`.
+Time-boxed residual risk **R-030** in `08-RISK-REGISTER` (ADR-026 item 4), closed by the Slice 1.3 service account.
 
 ## 2. Why now
 
@@ -75,7 +75,7 @@ Accept all four. These are the builder's recommendations in the Slice 1.2 report
 
 ## 8. Decision
 
-**Decided by:** Principal (2026-11-09). TD ratification pending.
+**Decided by:** Technical Director — **ADR-026** (Slice 1.2 review, 2026-11-09), confirmed in CR-004. The Principal's 2026-11-09 direction was the early-start authorization only.
 **Date:** 2026-11-09
-**Outcome:** Accepted (Principal); TD to ratify or reject at the PR #8 review
-**Recorded in:** `15-PROGRESS.md`, `00-INDEX.md` C-008, `08-RISK-REGISTER.md` R-030
+**Outcome:** Accepted as ADR-026 (all four items)
+**Recorded in:** `07-DECISIONS.md` ADR-026, `00-INDEX.md` C-008, D-022, `08-RISK-REGISTER.md` R-030, `15-PROGRESS.md`

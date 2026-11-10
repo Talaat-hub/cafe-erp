@@ -1,4 +1,6 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { Long, MongoServerError, type Db } from 'mongodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -10,7 +12,7 @@ import type { Migration } from '../../src/infrastructure/migrations/migration.ts
 import { MIGRATIONS, runMigrations } from '../../src/infrastructure/migrations/runner.ts';
 import { createMongoClient } from '../../src/infrastructure/mongo.ts';
 import { startStoreNode } from '../../src/runtime.ts';
-import { freshDbName, provisionTestStore, type TestStore } from './harness.ts';
+import { TEST_PASSPHRASE, freshDbName, provisionTestStore, type TestStore } from './harness.ts';
 
 let store: TestStore;
 let key: Buffer;
@@ -107,6 +109,41 @@ describe('backup and restore (OPS-003, OPS-004 on one machine; CI repeats it acr
     } finally {
       await c.close();
     }
+  });
+
+  it('the restore command needs the right recovery passphrase and writes nothing without it', async () => {
+    const restoreCli = fileURLToPath(new URL('../../src/restore.ts', import.meta.url));
+    const snapshot = () =>
+      ['config', 'backups', 'restore-work']
+        .map((d) => join(store.root, d))
+        .filter((d) => existsSync(d))
+        .flatMap((d) => readdirSync(d).map((f) => `${f}:${String(statSync(join(d, f)).mtimeMs)}`));
+    const admin = await store.adminClient();
+    const dbsBefore = (await admin.db('admin').admin().listDatabases()).databases.map(
+      (d) => d.name,
+    );
+    const filesBefore = snapshot();
+    const run = (passphrase: string | undefined) => {
+      const env: NodeJS.ProcessEnv = { ...process.env, CAFE_ERP_DATA_DIR: store.root };
+      delete env['CAFE_ERP_RECOVERY_PASSPHRASE'];
+      if (passphrase !== undefined) env['CAFE_ERP_RECOVERY_PASSPHRASE'] = passphrase;
+      const kit = dataPaths(store.root).recoveryKit;
+      return spawnSync(
+        process.execPath,
+        [restoreCli, '--manifest', manifestPath, '--recovery-kit', kit],
+        { env, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] },
+      );
+    };
+    const wrong = run(`${TEST_PASSPHRASE}x`);
+    expect(wrong.status, wrong.stderr).toBe(78);
+    expect(wrong.stderr).toContain('RECOVERY_PASSPHRASE_WRONG');
+    const missing = run(undefined); // stdin is a pipe: no terminal to ask at
+    expect(missing.status, missing.stderr).toBe(78);
+    expect(missing.stderr).toContain('RECOVERY_PASSPHRASE_REQUIRED');
+    expect(snapshot()).toEqual(filesBefore);
+    expect((await admin.db('admin').admin().listDatabases()).databases.map((d) => d.name)).toEqual(
+      dbsBefore,
+    );
   });
 
   it('restores into an empty database: same counts, documents, validators and indexes', async () => {

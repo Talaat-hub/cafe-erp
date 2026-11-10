@@ -18,6 +18,7 @@ import {
   type DataPaths,
 } from './config.ts';
 import { KEY_BYTES } from './backup/archive.ts';
+import { assertPassphraseStrength, createRecoveryKit } from './backup/recovery-kit.ts';
 import { createMongoClient, isAuthError } from './mongo.ts';
 import type { MongodInstall } from './mongo-prerequisite.ts';
 import { stopStoreNodeProcess } from './pid-file.ts';
@@ -79,6 +80,11 @@ export interface ProvisionOptions {
   mode?: 'process' | 'service';
   /** Service mode: the Store Node launcher the task runs (`resources/store-node/store-node.cmd`). */
   storeNodeCommand?: string;
+  /**
+   * Asked only on first install, when the backup key and its recovery kit are created. The
+   * passphrase encrypts the kit and is never written anywhere (CR-004).
+   */
+  recoveryPassphrase?: () => Promise<string>;
 }
 
 export interface ProvisionResult {
@@ -280,6 +286,9 @@ export async function provision(o: ProvisionOptions): Promise<ProvisionResult> {
     throw fail('Service mode needs the Store Node launcher path.');
   }
 
+  // Before anything is written, so a missing or weak passphrase leaves no half-made data root.
+  const passphrase = existsSync(paths.backupKey) ? null : await firstInstallPassphrase(o);
+
   if (existsSync(paths.root) && !existsSync(paths.provision)) {
     // Someone else may own a folder they created in advance and could read our secrets later.
     throw fail(
@@ -295,7 +304,7 @@ export async function provision(o: ProvisionOptions): Promise<ProvisionResult> {
   if (!existsSync(paths.keyFile)) {
     writeFileSync(paths.keyFile, randomBytes(600).toString('base64'), { mode: 0o600 });
   }
-  const recoveryKit = ensureBackupKey(paths);
+  const recoveryKit = passphrase === null ? null : createBackupKey(paths, passphrase);
 
   const { started, hello: h } = await ensureMongodRunning(paths, o.mongod, mongoPort, mode);
   if (h['setName'] === undefined) {
@@ -418,28 +427,27 @@ function previousBackupDirectory(paths: DataPaths): string | null {
   return tryReadConfig(paths.storeNode, StoreNodeConfig)?.backup.directory ?? null;
 }
 
+async function firstInstallPassphrase(o: ProvisionOptions): Promise<string> {
+  if (o.recoveryPassphrase === undefined) {
+    throw new AppError(
+      ERROR_CODES.RECOVERY_PASSPHRASE_REQUIRED,
+      'First install needs a recovery passphrase to encrypt the recovery kit.',
+    );
+  }
+  const passphrase = await o.recoveryPassphrase();
+  assertPassphraseStrength(passphrase);
+  return passphrase;
+}
+
 /**
  * The backup key is generated once, at first install (11-SECURITY §11.2), and never stored in the
- * database. On first creation a recovery kit is written for the Principal to move off the machine:
- * without it, backups cannot be restored anywhere else. Returns the kit path when written.
+ * database. Its recovery kit holds the key only encrypted under the recovery passphrase; the kit
+ * is written first, so a key never exists without its kit. Returns the kit path.
  */
-function ensureBackupKey(paths: DataPaths): string | null {
-  if (existsSync(paths.backupKey)) return null;
-  const key = randomBytes(KEY_BYTES).toString('base64');
-  writeFileSync(paths.backupKey, key, { mode: 0o600 });
-  writeConfig(paths.recoveryKit, {
-    format: 'cafe-erp-recovery-kit',
-    formatVersion: 1,
-    createdAt: new Date().toISOString(),
-    backupKey: key,
-    instructions: [
-      'Copy this file to a USB drive (or print it) and keep it away from this computer, like a safe key.',
-      'Without it, Cafe ERP backups cannot be restored on another computer.',
-      'Anyone holding this file and a backup can read that backup.',
-      'Restore: npm run restore -- --manifest <backup>.manifest.json --recovery-kit <this file>',
-      'After copying it off the machine, delete it from this computer.',
-    ],
-  });
+function createBackupKey(paths: DataPaths, passphrase: string): string {
+  const key = randomBytes(KEY_BYTES);
+  writeConfig(paths.recoveryKit, createRecoveryKit(key, passphrase));
+  writeFileSync(paths.backupKey, key.toString('base64'), { mode: 0o600 });
   return paths.recoveryKit;
 }
 

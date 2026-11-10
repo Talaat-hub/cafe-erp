@@ -65,11 +65,12 @@
 
 ## 4. Next actions
 
-1. **TD:** review the Slice 1.2 PR (#8) against its exact head commit; ratify or reject CR-001 (Principal accepted the builder's Q1–Q4 recommendations on 2026-11-09: C-008 option A, FND-004 to 1.3, MongoDB port 27018, R-030 accepted); accept or return the slice. Gate 1 remains open until Slices 1.2–1.4 are accepted.
-2. **TD:** review the Slice 1.3 PR (stacked on #8; started on the Principal's override 2026-11-09); decide CR-002. Merge order: #8 first, then retarget 1.3 to `main`.
-3. **TD:** review the Slice 1.4 PR (stacked on 1.3; started on the Principal's override 2026-11-10; no detailed brief in `06`); decide CR-003.
-4. **Builder:** wait. Phase 1 is complete on branches; Gate 1 is the Principal's after the TD accepts 1.2–1.4.
-5. **Principal:** no input required. Review Gate 1 when the TD presents it; the `chore/ponytail-plugin` PR remains the Principal's separate tooling decision.
+1. **TD:** review the Slice 1.2 PR (#8) against the exact head commit (CI link in the PR); CR-001 applies ADR-026 (C-008 option A, FND-004 to 1.3, port 27018 per D-022, R-030); accept or return the slice. Gate 1 remains open until Slices 1.2–1.4 are accepted.
+2. **TD:** review the Slice 1.3 PR (#10, stacked on #8; started on the Principal's early-start authorization 2026-11-09). CR-002 items 1–14 accepted by the TD with item 3 amended to the passphrase-encrypted recovery kit (CR-004). Merge order: #8 first, then retarget #10 to `main`.
+3. **Builder:** do not start Slice 1.5 or Phase 2. The Store Node moves off SYSTEM to a dedicated service/virtual account before the first pilot install (CR-004).
+4. **TD:** review the Slice 1.4 PR (#11, stacked on #10; started on the Principal's early-start authorization 2026-11-10). CR-003 items 1–16 accepted by the TD except item 10, amended to owner-only peer resets, a single active owner and a break-glass owner recovery code (CR-004). Merge order: #8, then #10, then #11, each with CI green on its exact head.
+5. **Builder:** Phase 1 is complete on branches; Gate 1 is the Principal's after the TD accepts 1.2–1.4. If the installer failure R-033 recurs, stop and report before Gate 1.
+6. **Principal:** no input required. Review Gate 1 when the TD presents it; the `chore/ponytail-plugin` PR remains the Principal's separate tooling decision.
 
 ---
 
@@ -106,7 +107,6 @@
 | ID | Type | Description | Governing reference | Deadline |
 |---|---|---|---|---|
 | — | — | No open blockers | — | — |
-| C-008 | Conflict | `13-TEST-STRATEGY` §2.3 / ADR-004 / ADR-020 named `mongodb-memory-server` (downloads MongoDB) vs. ADR-019. **Resolved by CR-001 (Principal 2026-11-09), option A**; documents amended on the 1.2 branch; TD ratification pending | `00-INDEX` §5 C-008; `docs/change-requests/CR-001` | TD review of Slice 1.2 |
 | N-001 | Constraint | `main` has no GitHub-enforced protection: private repo on a free personal account (HTTP 403), and an upgrade is not planned. Permanent posture: local pre-push hook (enabled by `npm ci`) + exact-commit merge procedure + `main-guard` workflow (README §8). Principal approved the hook 2026-11-09. C-007 **accepted by the TD 2026-11-09** (option A); brief amended | `00-INDEX` §5 C-007; `09-DEVELOPER-PLAYBOOK` §7 | Closed (accepted by TD 2026-11-09) |
 
 ---
@@ -139,8 +139,10 @@
 | 2026-11-09 | Principal direction | Default-driven delivery (ADR-025): no further external inputs. D-011 and D-008 final; ADR-019 option (a) and ADR-023 accepted; weighing disabled in v1 (D-021); residual risks R-002/R-010/R-018/R-029 accepted. Slice 1.2 authorized |
 | 2026-11-09 | TD docs merge | Principal-direction changes merged via PR #3 as `222b5107` after `verify (windows-latest)` passed on head `0871e3d`; `CI` run `42613604739` and `main-guard` run `42613604783` green on the merge commit |
 | 2026-11-09 | Builder (Claude Code) Slice 1.2 | Loopback Store Node (token, Host/Origin checks, strict Zod, typed envelope), idempotent provisioning on the installed official MongoDB (ACL, keyfile, rs0, least-privilege users), migration 0001 with checksums, health and maintenance screen, single instance. Integration tests on CI's preinstalled MongoDB. C-008 raised. PR opened for TD review |
-| 2026-11-09 | Principal + Builder | Principal accepted the Slice 1.2 report recommendations (Q1–Q4) ahead of the TD review: CR-001 records C-008 option A (installed MongoDB for tests), FND-004 moved to Slice 1.3, default MongoDB port 27018, residual risk R-030. Applied on the 1.2 branch; TD ratification pending. Slice 1.3 not started |
+| 2026-11-09 | Builder | CR-001 applies the Slice 1.2 report recommendations under the Principal's early-start authorization; the technical decision is ADR-026 (TD): C-008 option A, FND-004 to Slice 1.3, port 27018 (D-022), R-030 |
+| 2026-11-10 | Builder | PR #8 reconciled with `main` 93a19b5 (CR-004) by a merge commit, not a rebase (no force-push, `09` §7); docs take `main`'s ADR-026 / C-008 / D-022 / R-030 wording; code unchanged |
 | 2026-11-09 | Principal | Directed the builder to **start Slice 1.3 before the TD accepts 1.2** ("Start 1.3 now"); recorded as a Principal override of the one-slice-at-a-time rule. 1.3 is stacked on the unmerged 1.2 branch |
+| 2026-11-10 | Builder | PR #10 amended per CR-004: passphrase-encrypted recovery kit (Argon2id + AES-256-GCM, no raw key, passphrase never stored, required to restore; wrong passphrase writes nothing), R-031 closed, CR-002 decision recorded, `11` §11.2 amended. Merged the reconciled 1.2 branch in (no rebase) |
 | 2026-11-09 | Builder (Claude Code) Slice 1.3 | Encrypted driver-based backups (scheduled, verified, retention), FND-004 pre-migration backup, restore with verification, DISK_LOW, rotating redacted logs, support bundle, per-machine NSIS installer (MongoDB prerequisite check, MongoDB service, Store Node SYSTEM task, recovery kit, explicit data removal), CI installer job and two-machine restore drill. CR-002 records 12 design decisions for the TD. PR opened, stacked on PR #8 |
 | 2026-11-10 | Principal | Directed the builder to **start Slice 1.4 before the TD accepts 1.2 and 1.3** ("Start 1.4 now"); recorded as a Principal override. 1.4 is stacked on the 1.3 branch |
 | 2026-11-10 | Builder (Claude Code) Slice 1.4 | Role matrix, migration 0002, users/roles/sessions, password and PIN sign-in, lockout, refresh rotation, per-request authorization, audit hash chain with startup verification, AUD-002 registry, desktop setup/sign-in/sign-out with tokens in main memory. Advisory QA and security reviews applied. CR-003 records 16 decisions for the TD |

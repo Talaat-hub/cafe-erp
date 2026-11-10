@@ -6,6 +6,11 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 
 ## [Unreleased]
 
+### Changed — Slice 1.3 amended per CR-004 (TD Gate 1 confirmations, 2026-11-10)
+- **Passphrase-encrypted recovery kit** (CR-002 item 3 as amended): Argon2id (64 MiB, 3 passes, random salt) derives the key; AES-256-GCM encrypts the backup key; the raw key is never written to the kit (format version 2). The passphrase is chosen at first install (installer page; `CAFE_ERP_RECOVERY_PASSPHRASE` for silent installs and CI; a hidden prompt for the CLIs), is never stored, and is required by `restore` and `backup --recovery-kit`. A wrong passphrase fails with `RECOVERY_PASSPHRASE_WRONG` before anything is read or written. New codes `RECOVERY_PASSPHRASE_REQUIRED`, `RECOVERY_PASSPHRASE_TOO_SHORT`, `RECOVERY_PASSPHRASE_WRONG`.
+- R-031 closed by this mitigation (not accepted). CR-002 accepted by the TD (items 1–14, item 3 amended); the Store Node moves off SYSTEM before the first pilot install.
+- CI drill: machine B refuses to restore with no passphrase and with a wrong one (exit 78), then restores with the right one into the still-empty store.
+
 ### Added — Slice 1.4 (users, roles, sign-in, sessions, audit chain) [USR-001..003, AUD-001/002, GLB-007/009]
 - **Started before TD acceptance of Slices 1.2 and 1.3 on the Principal's direction (2026-11-10).** Branch `slice/1.4-users-roles-audit` is stacked on the 1.3 branch. There is no detailed brief in `06`; the scope and 16 decisions are in CR-003, awaiting the TD.
 - Executable role matrix of `03` §9 (7 roles, approval cells, password-only permissions) in `packages/contracts`, tested cell by cell and through `authorize()` for every role.
@@ -69,11 +74,11 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 - CI: integration tests on the runner's preinstalled MongoDB 7.0, a provision-twice demo from the build, a check that no MongoDB binaries are tracked, and a secret scan of the Store Node bundle.
 - Dependencies (ADR-002 approved stack): `fastify` 5.12.7 (MIT), `mongodb` 7.7.0 (Apache-2.0).
 
-### Changed — CR-001 (Principal 2026-11-09; TD ratification pending)
+### Changed — CR-001 applying ADR-026 (TD 2026-11-09)
 - C-008 resolved: `13-TEST-STRATEGY` §2.3, ADR-004 and ADR-020 now name a replica set started from the installed official MongoDB instead of `mongodb-memory-server`.
 - FND-004 (verified backup before migration) moved from Slice 1.2 to Slice 1.3.
 - Default MongoDB port is now **27018** (`03-ARCHITECTURE` §11), so Cafe ERP's instance runs beside the official installer's Windows service on 27017.
-- Risk R-030 accepted: until Slice 1.3, the logged-in user can read the service credentials in the restricted data root.
+- Risk R-030 (time-boxed, ADR-026): until Slice 1.3, the logged-in user can read the service credentials in the restricted data root.
 
 ### Changed — Principal direction 2026-11-09 (default-driven delivery) [ADR-025]
 - Slice 1.1 accepted at `5c6af60` and merged to `main` as `f96b174`; CI and `main-guard` green on the merge commit.
