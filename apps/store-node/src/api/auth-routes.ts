@@ -6,6 +6,8 @@ import {
   LoginRequest,
   PinLoginRequest,
   RefreshRequest,
+  OwnerRecoveryRequest,
+  OwnerTransferRequest,
   SetupOwnerRequest,
   UpdateUserRequest,
 } from '@cafe-erp/contracts/auth';
@@ -27,6 +29,8 @@ export const AUTH_API = {
   me: '/api/v1/auth/me',
   users: '/api/v1/users',
   auditVerify: '/api/v1/audit/verify',
+  ownerTransfer: '/api/v1/owner/transfer',
+  ownerRecovery: '/api/v1/owner/recovery',
 } as const;
 
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -148,6 +152,21 @@ function routes(app: FastifyInstance, auth: AuthService, limiter: LoginRateLimit
     return auth.updateUser(s, req.params.id, parse(UpdateUserRequest, req.body));
   });
 
+  app.post(AUTH_API.ownerTransfer, async (req) => {
+    const s = await scope(req);
+    const r = parse(OwnerTransferRequest, req.body);
+    return auth.transferOwnership(s, r.toUserId, r.password);
+  });
+
+  // Break-glass (CR-004): no user session; the recovery code is the credential, so it shares
+  // the sign-in rate limit.
+  app.post(AUTH_API.ownerRecovery, async (req, reply) => {
+    const r = parse(OwnerRecoveryRequest, req.body);
+    limiter.check('owner-recovery');
+    await auth.recoverOwner(r);
+    return reply.code(204).send();
+  });
+
   app.get(AUTH_API.auditVerify, async (req) => {
     const r = await auth.verifyAudit(await scope(req));
     return AuditVerification.parse(r);
@@ -165,6 +184,9 @@ export const STATUS_OF: Partial<Record<string, number>> = {
   USER_NOT_FOUND: 404,
   USER_USERNAME_TAKEN: 409,
   USER_LAST_OWNER: 409,
+  USER_SINGLE_OWNER: 409,
+  BACKUP_KEY_INVALID: 409, // owner setup: the recovery kit is not on this machine
+  RECOVERY_PASSPHRASE_WRONG: 400,
   SETUP_ALREADY_DONE: 409,
   CONFLICT: 409,
   AUTH_LOCKED: 423,

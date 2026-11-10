@@ -3,10 +3,11 @@ import { ERROR_CODES } from '@cafe-erp/contracts/errors';
 import { AppError } from '../../application/errors.ts';
 import { M0001_INIT } from './0001-init.ts';
 import { M0002_USERS } from './0002-users-roles-sessions.ts';
+import { M0003_OWNER_RECOVERY } from './0003-owner-recovery.ts';
 import { migrationChecksum, type Migration } from './migration.ts';
 
 /** All migrations, in order. Append only. */
-export const MIGRATIONS: readonly Migration[] = [M0001_INIT, M0002_USERS];
+export const MIGRATIONS: readonly Migration[] = [M0001_INIT, M0002_USERS, M0003_OWNER_RECOVERY];
 
 export interface AppliedMigration {
   _id: string;

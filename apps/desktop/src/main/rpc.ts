@@ -12,7 +12,10 @@ export interface RpcContext {
   appName: string;
   appVersion: string;
   getStoreHealth: () => Promise<RpcResult<StoreHealth>>;
-  session: Pick<DesktopSession, 'state' | 'setupOwner' | 'login' | 'loginPin' | 'logout'>;
+  session: Pick<
+    DesktopSession,
+    'state' | 'setupOwner' | 'login' | 'loginPin' | 'logout' | 'recoverOwner'
+  >;
 }
 
 const HANDLERS: {
@@ -26,6 +29,7 @@ const HANDLERS: {
   login: (ctx, req) => ctx.session.login(req),
   loginPin: (ctx, req) => ctx.session.loginPin(req),
   logout: (ctx) => ctx.session.logout(),
+  recoverOwner: (ctx, req) => ctx.session.recoverOwner(req),
 };
 
 const METHOD_BY_CHANNEL = new Map<string, RpcMethod>(

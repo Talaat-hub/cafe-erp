@@ -10,7 +10,9 @@ import type { StoreHealth } from '@cafe-erp/contracts';
 import { buildServer } from '../../store-node/src/api/server.ts';
 import { AuthService } from '../../store-node/src/application/auth-service.ts';
 import { argon2Hasher, jwtIssuer } from '../../store-node/src/infrastructure/secrets.ts';
-import { MemoryAuthRepo } from '../../store-node/test/support/memory-auth-repo.ts';
+import { MemoryAuthRepo, MemoryKit } from '../../store-node/test/support/memory-auth-repo.ts';
+
+const KIT = new MemoryKit();
 
 // Desktop ↔ real Store Node HTTP server over loopback. The database probe is a switch here;
 // the real MongoDB outage path is covered by apps/store-node/test/integration/db-down.int.test.ts.
@@ -70,6 +72,7 @@ test.beforeAll(async () => {
       repo,
       hasher: argon2Hasher,
       tokens: capturingIssuer,
+      kit: KIT,
       storeId: 'e2e-store',
     }),
     port,
@@ -132,6 +135,7 @@ test('FND-005: a second desktop instance exits and leaves the first running', as
 
 // ---- Slice 1.4: who is using the till (USR-001, USR-003). Tokens stay in main (11-SECURITY §6).
 const PASSWORD = 'correct horse 1';
+let recoveryCode = '';
 
 test('first run: the owner account is created from the setup screen', async () => {
   const win = await app.firstWindow();
@@ -141,7 +145,16 @@ test('first run: the owner account is created from the setup screen', async () =
   await win.getByTestId('setup-display-name').fill('منى');
   await win.getByTestId('setup-password').fill(PASSWORD);
   await win.getByTestId('setup-confirm').fill(PASSWORD);
+  await win.getByTestId('setup-passphrase').fill(KIT.passphrase);
   await win.getByTestId('setup-submit').click();
+  // CR-004: the recovery code is shown once, then the owner is signed in.
+  await expect(win.getByTestId('recovery-code')).toHaveText(
+    /^([A-HJ-NP-Z2-9]{4}-){5}[A-HJ-NP-Z2-9]{4}$/,
+  );
+  recoveryCode = (await win.getByTestId('recovery-code').textContent()) ?? '';
+  expect(KIT.codes).toEqual([recoveryCode]);
+  await win.getByTestId('recovery-code-ack').click();
+  await expect(win.getByTestId('recovery-code')).toHaveCount(0);
   await expect(win.getByTestId('user-name')).toHaveText('منى');
   await expect(win.getByTestId('user-roles')).toHaveText('owner');
 });
@@ -193,4 +206,27 @@ test('PIN sign-in is refused for a user without a PIN (same typed error)', async
   await expect(win.getByTestId('auth-error')).toContainText('AUTH_INVALID_CREDENTIALS');
   const after = repo.state.audit.filter((e) => e.action === 'auth.login.failed').length;
   expect(after).toBe(before + 1);
+});
+
+test('owner recovery: the recovery code sets a new owner password from the sign-in screen', async () => {
+  const win = await app.firstWindow();
+  await win.getByTestId('mode-password').click();
+  await win.getByTestId('owner-recovery').click();
+  await win.getByTestId('recovery-code-input').fill('AAAA-BBBB-CCCC-DDDD-EEEE-FFFF');
+  await win.getByTestId('recovery-password').fill('owner reset pass 1');
+  await win.getByTestId('recovery-confirm').fill('owner reset pass 1');
+  await win.getByTestId('recovery-submit').click();
+  await expect(win.getByTestId('auth-error')).toContainText('AUTH_INVALID_CREDENTIALS');
+  await win.getByTestId('recovery-code-input').fill(recoveryCode);
+  await win.getByTestId('recovery-password').fill('owner reset pass 1');
+  await win.getByTestId('recovery-confirm').fill('owner reset pass 1');
+  await win.getByTestId('recovery-submit').click();
+  await expect(win.getByTestId('login-form')).toBeVisible();
+  await win.getByTestId('login-username').fill('mona');
+  await win.getByTestId('login-password').fill('owner reset pass 1');
+  await win.getByTestId('login-submit').click();
+  await expect(win.getByTestId('user-roles')).toHaveText('owner');
+  expect(repo.state.audit.map((e) => e.action)).toEqual(
+    expect.arrayContaining(['owner.recovery.failed', 'owner.recovery.reset']),
+  );
 });

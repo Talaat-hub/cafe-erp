@@ -1,11 +1,9 @@
 import { useEffect, useState, type SyntheticEvent } from 'react';
-import type { AuthState, CafeBridge, RpcResult } from '@cafe-erp/contracts';
+import type { AuthState, CafeBridge, RpcResult, SetupOwnerState } from '@cafe-erp/contracts';
 import { ERROR_CODES, type RpcError } from '@cafe-erp/contracts/errors';
 
-type Call = () => Promise<RpcResult<AuthState>>;
-
 /** Runs a bridge call; never throws (a broken bridge becomes a typed error). */
-async function run(call: Call): Promise<RpcResult<AuthState>> {
+async function run<T>(call: () => Promise<RpcResult<T>>): Promise<RpcResult<T>> {
   try {
     return await call();
   } catch {
@@ -58,8 +56,10 @@ function SetupOwner({ bridge, done }: { bridge: CafeBridge; done: (s: AuthState)
   const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [passphrase, setPassphrase] = useState('');
   const [error, setError] = useState<RpcError | null>(null);
   const [busy, setBusy] = useState(false);
+  const [created, setCreated] = useState<SetupOwnerState | null>(null);
 
   const submit = async (e: SyntheticEvent) => {
     e.preventDefault();
@@ -68,11 +68,41 @@ function SetupOwner({ bridge, done }: { bridge: CafeBridge; done: (s: AuthState)
       return;
     }
     setBusy(true);
-    const r = await run(() => bridge.setupOwner({ username, displayName, password }));
+    const r = await run(() =>
+      bridge.setupOwner({ username, displayName, password, recoveryPassphrase: passphrase }),
+    );
     setBusy(false);
-    if (r.ok) done(r.data);
+    setPassphrase(''); // never keep the passphrase in the form after an attempt
+    if (r.ok) setCreated(r.data);
     else setError(r.error);
   };
+
+  if (created !== null) {
+    const { recoveryCode, ...state } = created;
+    return (
+      <section data-testid="recovery-code-screen">
+        <h2>Write down your owner recovery code</h2>
+        <p>
+          If the owner password is ever lost, this code resets it or hands ownership to another
+          user. It is shown <strong>only now</strong>. It is also saved, encrypted with your
+          recovery passphrase, in the recovery kit: copy the kit to a USB drive, then delete it from
+          this computer.
+        </p>
+        <p>
+          <code data-testid="recovery-code">{recoveryCode}</code>
+        </p>
+        <button
+          type="button"
+          data-testid="recovery-code-ack"
+          onClick={() => {
+            done(state);
+          }}
+        >
+          I have written it down
+        </button>
+      </section>
+    );
+  }
 
   return (
     <form data-testid="setup-form" onSubmit={(e) => void submit(e)}>
@@ -96,6 +126,13 @@ function SetupOwner({ bridge, done }: { bridge: CafeBridge; done: (s: AuthState)
         onChange={setConfirm}
         autoComplete="new-password"
       />
+      <Field
+        id="setup-passphrase"
+        label="Recovery passphrase (chosen during installation)"
+        type="password"
+        value={passphrase}
+        onChange={setPassphrase}
+      />
       <ErrorLine error={error} />
       <button type="submit" data-testid="setup-submit" disabled={busy}>
         Create owner
@@ -104,7 +141,63 @@ function SetupOwner({ bridge, done }: { bridge: CafeBridge; done: (s: AuthState)
   );
 }
 
+/** Break-glass (CR-004): the owner recovery code sets a new owner password. */
+function OwnerRecovery({ bridge, back }: { bridge: CafeBridge; back: (s: AuthState) => void }) {
+  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState<RpcError | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: SyntheticEvent) => {
+    e.preventDefault();
+    if (password !== confirm) {
+      setError({ code: ERROR_CODES.VALIDATION_ERROR, message: 'The two passwords differ.' });
+      return;
+    }
+    setBusy(true);
+    const r = await run(() =>
+      bridge.recoverOwner({ action: 'reset-password', recoveryCode: code, newPassword: password }),
+    );
+    setBusy(false);
+    setCode('');
+    setPassword('');
+    setConfirm('');
+    if (r.ok) back(r.data);
+    else setError(r.error);
+  };
+
+  return (
+    <form data-testid="recovery-form" onSubmit={(e) => void submit(e)}>
+      <h2>Reset the owner password</h2>
+      <p>Use the owner recovery code shown when the owner account was created.</p>
+      <Field id="recovery-code-input" label="Recovery code" value={code} onChange={setCode} />
+      <Field
+        id="recovery-password"
+        label="New owner password"
+        type="password"
+        value={password}
+        onChange={setPassword}
+        autoComplete="new-password"
+      />
+      <Field
+        id="recovery-confirm"
+        label="Repeat password"
+        type="password"
+        value={confirm}
+        onChange={setConfirm}
+        autoComplete="new-password"
+      />
+      <ErrorLine error={error} />
+      <button type="submit" data-testid="recovery-submit" disabled={busy}>
+        Reset owner password
+      </button>
+    </form>
+  );
+}
+
 function SignIn({ bridge, done }: { bridge: CafeBridge; done: (s: AuthState) => void }) {
+  const [recovering, setRecovering] = useState(false);
   const [mode, setMode] = useState<'password' | 'pin'>('password');
   const [username, setUsername] = useState('');
   const [secret, setSecret] = useState('');
@@ -124,6 +217,19 @@ function SignIn({ bridge, done }: { bridge: CafeBridge; done: (s: AuthState) => 
     if (r.ok) done(r.data);
     else setError(r.error);
   };
+
+  if (recovering) {
+    return (
+      <OwnerRecovery
+        bridge={bridge}
+        back={(s) => {
+          setRecovering(false);
+          setError(null);
+          done(s);
+        }}
+      />
+    );
+  }
 
   return (
     <form data-testid="login-form" onSubmit={(e) => void submit(e)}>
@@ -181,6 +287,15 @@ function SignIn({ bridge, done }: { bridge: CafeBridge; done: (s: AuthState) => 
       <ErrorLine error={error} />
       <button type="submit" data-testid="login-submit" disabled={busy}>
         Sign in
+      </button>{' '}
+      <button
+        type="button"
+        data-testid="owner-recovery"
+        onClick={() => {
+          setRecovering(true);
+        }}
+      >
+        Owner lost the password?
       </button>
     </form>
   );

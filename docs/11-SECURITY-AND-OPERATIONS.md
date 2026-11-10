@@ -117,8 +117,11 @@ A failed checklist item blocks the gate.
 | Logout | Revokes refresh token; clears main-process memory |
 | Failed login | Audited; no user enumeration |
 | Admin actions | Password re-entry or fresh session for license, backup, period reopen |
+| Peer resets | Only the owner resets the password or PIN of another user who holds `users.manage` (CR-004) |
+| Owner | Exactly one active owner per store. The role is never granted by create or update; it moves only by an audited transfer (owner, password session, password re-entered). The old owner becomes a manager |
+| Owner recovery code | Break-glass, generated at owner setup and shown once. Stored offline in the recovery kit, encrypted under the same passphrase as the backup key (§11.2); only its Argon2id hash is on the machine. It resets the owner password or transfers ownership; it is not an account and opens no session. Every use, failed or not, is audited. Rate-limited like sign-in (CR-004) |
 
-The renderer never receives an access or refresh token.
+The renderer never receives an access or refresh token. It shows the owner recovery code once, at setup, and does not keep it.
 
 ---
 

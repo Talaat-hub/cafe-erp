@@ -1,13 +1,29 @@
 import { MongoServerError } from 'mongodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ErrorEnvelope, ROLE_NAMES, SessionTokens, StoreHealth } from '@cafe-erp/contracts';
+import {
+  ErrorEnvelope,
+  ROLE_NAMES,
+  SessionTokens,
+  SetupOwnerResult,
+  StoreHealth,
+} from '@cafe-erp/contracts';
 import { AUTH_API, USER_TOKEN_HEADER } from '../../src/api/auth-routes.ts';
 import { AuthService } from '../../src/application/auth-service.ts';
 import { MongoAuthRepo } from '../../src/infrastructure/mongo-auth-repo.ts';
 import { argon2Hasher, jwtIssuer } from '../../src/infrastructure/secrets.ts';
 import { createMongoClient } from '../../src/infrastructure/mongo.ts';
 import { startStoreNode, type StoreNode } from '../../src/runtime.ts';
-import { provisionTestStore, type TestStore } from './harness.ts';
+import { TEST_PASSPHRASE, provisionTestStore, type TestStore } from './harness.ts';
+import { parseKey } from '../../src/infrastructure/backup/archive.ts';
+import {
+  fileKitStore,
+  openOwnerRecoveryCode,
+  readRecoveryKit,
+} from '../../src/infrastructure/backup/recovery-kit.ts';
+import { dataPaths } from '../../src/infrastructure/config.ts';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const PASSWORD = 'correct horse 1';
 let store: TestStore;
@@ -37,6 +53,7 @@ function call(method: 'GET' | 'POST' | 'PATCH', url: string, body?: unknown, use
   });
 }
 const db = async () => (await store.adminClient()).db(store.config.mongo.dbName);
+const kitPath = () => dataPaths(store.root).recoveryKit;
 const healthOf = async () => StoreHealth.parse((await call('GET', '/api/v1/health')).json());
 
 describe('migration 0002 and roles on a real replica set', () => {
@@ -51,15 +68,41 @@ describe('migration 0002 and roles on a real replica set', () => {
 });
 
 describe('users, sessions and audit through the Store Node', () => {
-  let owner: SessionTokens;
+  let owner: SetupOwnerResult;
 
   beforeAll(async () => {
     const res = await call('POST', AUTH_API.setupOwner, {
       username: 'mona',
       displayName: 'منى',
       password: PASSWORD,
+      recoveryPassphrase: TEST_PASSPHRASE,
     });
-    owner = SessionTokens.parse(res.json());
+    owner = SetupOwnerResult.parse(res.json());
+  });
+
+  it('owner setup sealed the recovery code into the real kit under the install passphrase', () => {
+    expect(openOwnerRecoveryCode(readRecoveryKit(kitPath()), TEST_PASSPHRASE)).toBe(
+      owner.recoveryCode,
+    );
+    expect(readFileSync(kitPath(), 'utf8')).not.toContain(owner.recoveryCode);
+  });
+
+  it('the recovery-kit command shows the code only with the right passphrase', () => {
+    const cli = fileURLToPath(new URL('../../src/recovery-kit.ts', import.meta.url));
+    const run = (passphrase: string) =>
+      spawnSync(process.execPath, [cli, '--recovery-kit', kitPath()], {
+        env: { ...process.env, CAFE_ERP_RECOVERY_PASSPHRASE: passphrase },
+        encoding: 'utf8',
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+    const ok = run(TEST_PASSPHRASE);
+    expect(ok.status, ok.stderr).toBe(0);
+    expect(ok.stdout).toContain(owner.recoveryCode);
+    expect(ok.stderr).not.toContain(owner.recoveryCode);
+    const wrong = run(`${TEST_PASSPHRASE}x`);
+    expect(wrong.status).toBe(78);
+    expect(wrong.stderr).toContain('RECOVERY_PASSPHRASE_WRONG');
+    expect(wrong.stdout).toBe('');
   });
 
   it('setup, create a cashier, PIN login, and the cashier is denied user management', async () => {
@@ -188,18 +231,32 @@ describe('first-run race (review 1.4: setup write skew)', () => {
         repo,
         hasher: argon2Hasher,
         tokens: jwtIssuer(store.config.authSecret),
+        kit: fileKitStore(
+          kitPath(),
+          parseKey(readFileSync(dataPaths(store.root).backupKey, 'utf8')),
+        ),
         storeId,
       });
       const results = await Promise.allSettled(
         Array.from({ length: 5 }, (_, i) =>
           svc.setupOwner(
-            { username: `owner${String(i)}`, displayName: 'x', password: PASSWORD },
+            {
+              username: `owner${String(i)}`,
+              displayName: 'x',
+              password: PASSWORD,
+              recoveryPassphrase: TEST_PASSPHRASE,
+            },
             'T1',
           ),
         ),
       );
-      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      const won = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+      expect(won).toHaveLength(1);
       expect(await repo.countUsers(storeId)).toBe(1);
+      // The losers' kit writes were undone: the kit opens to the winner's recovery code.
+      expect(openOwnerRecoveryCode(readRecoveryKit(kitPath()), TEST_PASSPHRASE)).toBe(
+        won[0]?.recoveryCode,
+      );
     } finally {
       await app.close();
     }

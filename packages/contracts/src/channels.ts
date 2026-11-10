@@ -7,6 +7,7 @@ export const RPC_CHANNELS = {
   login: 'auth:login',
   loginPin: 'auth:login-pin',
   logout: 'auth:logout',
+  recoverOwner: 'auth:recover-owner',
 } as const;
 
 export type RpcMethod = keyof typeof RPC_CHANNELS;

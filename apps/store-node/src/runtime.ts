@@ -13,9 +13,10 @@ import {
   listBackups,
   pruneBackups,
 } from './infrastructure/backup/backup.ts';
-import type { StoreNodeConfig } from './infrastructure/config.ts';
+import { dataPaths, type StoreNodeConfig } from './infrastructure/config.ts';
 import type { Migration } from './infrastructure/migrations/migration.ts';
 import { MIGRATIONS, runMigrations } from './infrastructure/migrations/runner.ts';
+import { fileKitStore } from './infrastructure/backup/recovery-kit.ts';
 import { MongoAuthRepo } from './infrastructure/mongo-auth-repo.ts';
 import { createMongoClient, isAuthError } from './infrastructure/mongo.ts';
 import { argon2Hasher, jwtIssuer } from './infrastructure/secrets.ts';
@@ -79,6 +80,7 @@ export async function startStoreNode(
     repo: new MongoAuthRepo(app, app.db(mongo.dbName)),
     hasher: argon2Hasher,
     tokens: jwtIssuer(config.authSecret),
+    kit: fileKitStore(dataPaths(opts.dataRoot).recoveryKit, opts.backupKey),
     storeId: config.storeId,
   });
   const newest = listBackups(config.backup.directory, opts.backupKey)[0];

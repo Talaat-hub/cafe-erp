@@ -62,6 +62,7 @@ export function appRolePrivileges(dbName: string): Document[] {
     on('users', ['find', 'insert', 'update']),
     on('roles', ['find', 'insert', 'update']),
     on('auth_sessions', ['find', 'insert', 'update']),
+    on('owner_recovery', ['find', 'insert', 'update']), // CR-004
   ];
 }
 

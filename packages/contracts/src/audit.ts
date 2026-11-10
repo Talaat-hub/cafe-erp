@@ -13,6 +13,11 @@ export const AUDITED_ACTIONS = {
   'user.create': { status: 'implemented', slice: '1.4' },
   'user.update': { status: 'implemented', slice: '1.4' },
   'user.deactivate': { status: 'implemented', slice: '1.4' },
+  // CR-004: single owner, ownership transfer, break-glass owner recovery code.
+  'owner.transfer': { status: 'implemented', slice: '1.4' },
+  'owner.recovery.reset': { status: 'implemented', slice: '1.4' },
+  'owner.recovery.transfer': { status: 'implemented', slice: '1.4' },
+  'owner.recovery.failed': { status: 'implemented', slice: '1.4' },
   // GLB-009 actions owned by later slices (06-DELIVERY-PLAN §3).
   'sale.void': { status: 'planned', slice: '2.x' },
   'sale.refund': { status: 'planned', slice: '5.x' },

@@ -2,8 +2,10 @@ import {
   ERROR_CODES,
   SessionTokens,
   SessionUser,
+  SetupOwnerResult,
   SetupStatus,
   type AuthState,
+  type SetupOwnerState,
   type RpcResult,
 } from '@cafe-erp/contracts';
 import type { StoreCall } from './store-node-client.ts';
@@ -16,6 +18,7 @@ const API = {
   refresh: '/api/v1/auth/refresh',
   logout: '/api/v1/auth/logout',
   me: '/api/v1/auth/me',
+  ownerRecovery: '/api/v1/owner/recovery',
 } as const;
 
 /** Refresh this long before the access token expires. */
@@ -99,9 +102,25 @@ export class DesktopSession {
     return this.signedOutOrSetup();
   }
 
-  async setupOwner(body: unknown): Promise<RpcResult<AuthState>> {
+  /** The recovery code passes through to be shown once; it is not kept here (CR-004). */
+  async setupOwner(body: unknown): Promise<RpcResult<SetupOwnerState>> {
     await this.endCurrent();
-    return this.adopt(await this.call(SessionTokens, 'POST', API.setupOwner, { body }));
+    const r = await this.call(SetupOwnerResult, 'POST', API.setupOwner, { body });
+    if (!r.ok) return r;
+    if (r.data === null) {
+      return { ok: false, error: { code: ERROR_CODES.RPC_INTERNAL_ERROR, message: 'No answer.' } };
+    }
+    const { recoveryCode, ...tokens } = r.data;
+    this.tokens = tokens;
+    return { ok: true, data: { state: 'signed-in', user: tokens.user, recoveryCode } };
+  }
+
+  /** Break-glass owner reset with the recovery code; signs nobody in. */
+  async recoverOwner(body: unknown): Promise<RpcResult<AuthState>> {
+    await this.endCurrent();
+    const r = await this.call(null, 'POST', API.ownerRecovery, { body });
+    if (!r.ok) return r;
+    return this.signedOutOrSetup();
   }
 
   async login(body: unknown): Promise<RpcResult<AuthState>> {

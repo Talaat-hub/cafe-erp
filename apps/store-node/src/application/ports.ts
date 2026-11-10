@@ -33,6 +33,16 @@ export interface SessionRecord {
   revokedAt: string | null;
 }
 
+/** The store's break-glass owner recovery code: its Argon2id hash only (CR-004). */
+export interface OwnerRecoveryRecord {
+  _id: string;
+  storeId: string;
+  codeHash: string;
+  createdAt: string;
+  createdBy: string;
+  version: number;
+}
+
 export interface AuditInput {
   storeId: string;
   at: string;
@@ -75,6 +85,9 @@ export interface AuthRepo {
   guardUsers(storeId: string): Promise<void>;
   /** Returns false when the session was already revoked (it never "un-revokes"). */
   revokeSession(storeId: string, id: string, at: string): Promise<boolean>;
+  findOwnerRecovery(storeId: string): Promise<OwnerRecoveryRecord | null>;
+  /** Stores the store's one recovery-code hash; a second insert is USER_SINGLE_OWNER. */
+  insertOwnerRecovery(r: OwnerRecoveryRecord): Promise<void>;
   /** Appends to the per-store hash chain inside the current transaction. */
   appendAudit(e: AuditInput): Promise<AuditEntry>;
   /** Last sequence number handed out by the chain counter (0 when empty). */
@@ -83,6 +96,16 @@ export interface AuthRepo {
   auditEntries(storeId: string): AsyncIterable<AuditEntry>;
   /** Runs `fn` atomically (GLB-003); retried on transient conflicts. */
   transaction<T>(fn: (repo: AuthRepo) => Promise<T>): Promise<T>;
+}
+
+/** The recovery kit file on this machine (11-SECURITY §11.2, CR-004). */
+export interface RecoveryKitStore {
+  /**
+   * Seals the owner recovery code into the kit under the recovery passphrase. The passphrase
+   * must open the kit's backup key and that key must be this machine's, else
+   * RECOVERY_PASSPHRASE_WRONG and nothing is written. Returns an undo that restores the old kit.
+   */
+  addOwnerCode(passphrase: string, code: string): Promise<() => void>;
 }
 
 export interface SecretHasher {

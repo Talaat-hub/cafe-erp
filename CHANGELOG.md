@@ -6,6 +6,14 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 
 ## [Unreleased]
 
+### Changed — Slice 1.4 amended per CR-004 (TD Gate 1 confirmations, 2026-11-10)
+- **Owner-only peer resets:** only the owner resets the password or PIN of another user who holds `users.manage`. R-032 closed by the restriction (not accepted).
+- **Exactly one active owner per store:** granting the owner role by create or update is `USER_SINGLE_OWNER`; the owner cannot be demoted or deactivated (`USER_LAST_OWNER`). `POST /api/v1/owner/transfer` (owner, password session, password re-entered) moves ownership; the old owner becomes a manager; `owner.transfer` audited.
+- **Break-glass owner recovery code:** generated at owner setup and shown once in the desktop. Setup asks for the recovery passphrase and seals the code into the recovery kit under it; a passphrase that does not open this machine's kit is refused before anything is written. Only an Argon2id hash is stored (`owner_recovery`, migration 0003). `POST /api/v1/owner/recovery` resets the owner password or transfers ownership, with no session; failures, resets and transfers are audited. The sign-in screen has an owner reset form. `npm run recovery-kit` shows the code from a kit, given the passphrase.
+- New codes `USER_SINGLE_OWNER`; new audited actions `owner.transfer`, `owner.recovery.reset`, `owner.recovery.transfer`, `owner.recovery.failed`. Logs redact `newPassword`, `recoveryCode` and `recoveryPassphrase`.
+- Setup now tells the installer to leave the kit on the machine until the owner account exists.
+- R-033 (installer failure on `3c50574`) recorded as monitored. Coverage below 70% accepted for Gate 1. Licensing clarified, not built.
+
 ### Changed — Slice 1.3 amended per CR-004 (TD Gate 1 confirmations, 2026-11-10)
 - **Passphrase-encrypted recovery kit** (CR-002 item 3 as amended): Argon2id (64 MiB, 3 passes, random salt) derives the key; AES-256-GCM encrypts the backup key; the raw key is never written to the kit (format version 2). The passphrase is chosen at first install (installer page; `CAFE_ERP_RECOVERY_PASSPHRASE` for silent installs and CI; a hidden prompt for the CLIs), is never stored, and is required by `restore` and `backup --recovery-kit`. A wrong passphrase fails with `RECOVERY_PASSPHRASE_WRONG` before anything is read or written. New codes `RECOVERY_PASSPHRASE_REQUIRED`, `RECOVERY_PASSPHRASE_TOO_SHORT`, `RECOVERY_PASSPHRASE_WRONG`.
 - R-031 closed by this mitigation (not accepted). CR-002 accepted by the TD (items 1–14, item 3 amended); the Store Node moves off SYSTEM before the first pilot install.

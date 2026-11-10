@@ -29,6 +29,7 @@ describe('loadAppInfo (renderer bridge handling)', () => {
       login: unused,
       loginPin: unused,
       logout: unused,
+      recoverOwner: unused,
     };
     await expect(loadAppInfo(bridge)).resolves.toEqual({ kind: 'ready', info });
   });
@@ -43,6 +44,7 @@ describe('loadAppInfo (renderer bridge handling)', () => {
       login: unused,
       loginPin: unused,
       logout: unused,
+      recoverOwner: unused,
     };
     await expect(loadAppInfo(bridge)).resolves.toEqual({ kind: 'error', error });
   });
@@ -56,6 +58,7 @@ describe('loadAppInfo (renderer bridge handling)', () => {
       login: unused,
       loginPin: unused,
       logout: unused,
+      recoverOwner: unused,
     };
     await expect(loadAppInfo(bridge)).resolves.toMatchObject({
       kind: 'error',

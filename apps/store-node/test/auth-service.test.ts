@@ -13,33 +13,44 @@ import { auditHash, GENESIS_HASH } from '../src/application/audit-chain.ts';
 import { AuthService, INVALID_MESSAGE, type Scope } from '../src/application/auth-service.ts';
 import type { SecretHasher } from '../src/application/ports.ts';
 import { argon2Hasher, jwtIssuer } from '../src/infrastructure/secrets.ts';
-import { MemoryAuthRepo } from './support/memory-auth-repo.ts';
+import { MemoryAuthRepo, MemoryKit } from './support/memory-auth-repo.ts';
 
 const STORE = 'store-1';
 const T0 = new Date('2026-11-10T08:00:00.000Z');
 let now = T0;
 let repo: MemoryAuthRepo;
 let svc: AuthService;
+let kit: MemoryKit;
 
 beforeEach(async () => {
   now = T0;
   repo = new MemoryAuthRepo();
   await repo.syncSystemRoles();
+  kit = new MemoryKit();
   svc = new AuthService({
     repo,
     hasher: argon2Hasher,
     tokens: jwtIssuer(randomBytes(32).toString('base64url'), () => now),
+    kit,
     storeId: STORE,
     clock: () => now,
   });
 });
 
 const PASSWORD = 'correct horse 1';
+let recoveryCode = '';
 async function owner(): Promise<Scope> {
   const t = await svc.setupOwner(
-    { username: 'mona', displayName: 'منى', password: PASSWORD, pin: '1234' },
+    {
+      username: 'mona',
+      displayName: 'منى',
+      password: PASSWORD,
+      pin: '1234',
+      recoveryPassphrase: kit.passphrase,
+    },
     'T1',
   );
+  recoveryCode = t.recoveryCode;
   return svc.authenticate(t.accessToken);
 }
 async function userWith(o: Scope, username: string, roles: RoleName[], pin?: string) {
@@ -53,6 +64,11 @@ async function userWith(o: Scope, username: string, roles: RoleName[], pin?: str
   return svc.authenticate((await svc.login(username, PASSWORD, 'T1')).accessToken);
 }
 const actions = () => repo.state.audit.map((e) => e.action);
+const idOf = (username: string) =>
+  [...repo.state.users.values()].find((u) => u.username === username)?._id ?? '';
+const signIn = async (username: string, password = PASSWORD) =>
+  svc.authenticate((await svc.login(username, password, 'T1')).accessToken);
+const WRONG_CODE = 'AAAA-BBBB-CCCC-DDDD-EEEE-FFFF';
 
 describe('setup (first run)', () => {
   it('creates the owner once, then refuses with SETUP_ALREADY_DONE', async () => {
@@ -61,7 +77,15 @@ describe('setup (first run)', () => {
     expect(o.roles).toEqual(['owner']);
     expect(await svc.setupRequired()).toBe(false);
     await expect(
-      svc.setupOwner({ username: 'evil', displayName: 'x', password: PASSWORD }, 'T1'),
+      svc.setupOwner(
+        {
+          username: 'evil',
+          displayName: 'x',
+          password: PASSWORD,
+          recoveryPassphrase: kit.passphrase,
+        },
+        'T1',
+      ),
     ).rejects.toMatchObject({ code: 'SETUP_ALREADY_DONE' });
     expect(repo.state.users.size).toBe(1);
   });
@@ -426,6 +450,7 @@ describe('USR-003 login, PIN, lockout', () => {
       repo,
       hasher: counting,
       tokens: jwtIssuer(randomBytes(32).toString('base64url')),
+      kit,
       storeId: STORE,
     });
     await expect(timed.login('ghost', PASSWORD, 'T1')).rejects.toMatchObject({
@@ -594,6 +619,7 @@ describe('store scoping (11-SECURITY §7: store mismatch)', () => {
       repo,
       hasher: argon2Hasher,
       tokens: issuer,
+      kit,
       storeId: STORE,
       clock: () => now,
     });
@@ -601,6 +627,7 @@ describe('store scoping (11-SECURITY §7: store mismatch)', () => {
       repo,
       hasher: argon2Hasher,
       tokens: issuer,
+      kit,
       storeId: 'store-2',
       clock: () => now,
     });
@@ -781,6 +808,24 @@ describe('AUD-002 / GLB-009 audit coverage', () => {
       const z = (await svc.listUsers(o)).find((u) => u.username === 'zed');
       await svc.updateUser(o, z?.userId ?? '', { active: false });
     },
+    'owner.recovery.failed': () =>
+      svc
+        .recoverOwner({ action: 'reset-password', recoveryCode: WRONG_CODE, newPassword: PASSWORD })
+        .catch(() => undefined),
+    'owner.recovery.reset': () =>
+      svc.recoverOwner({ action: 'reset-password', recoveryCode, newPassword: PASSWORD }),
+    'owner.transfer': async () => {
+      const o = await svc.authenticate((await svc.login('mona', PASSWORD, 'T1')).accessToken);
+      const kim = await svc.createUser(o, {
+        username: 'kim',
+        displayName: 'Kim',
+        password: PASSWORD,
+        roles: ['manager'],
+      });
+      await svc.transferOwnership(o, kim.userId, PASSWORD);
+    },
+    'owner.recovery.transfer': () =>
+      svc.recoverOwner({ action: 'transfer', recoveryCode, toUserId: idOf('mona') }),
   };
 
   it('every implemented sensitive action has a trigger', () => {
@@ -811,5 +856,151 @@ describe('AUD-002 / GLB-009 audit coverage', () => {
       const after = repo.state.audit.filter((e) => e.action === action).length;
       expect(after, action).toBeGreaterThan(before);
     }
+  });
+});
+
+describe('CR-004: one owner, owner-only peer resets, break-glass recovery code', () => {
+  it("only the owner resets another manager's password or PIN (R-032 closed)", async () => {
+    const o = await owner();
+    const a = await userWith(o, 'hany', ['manager']);
+    await userWith(o, 'sara', ['manager']);
+    await userWith(o, 'ali', ['cashier']);
+    for (const change of [{ password: 'new password 22' }, { pin: '9876' }]) {
+      await expect(svc.updateUser(a, idOf('sara'), change)).rejects.toMatchObject({
+        code: 'AUTH_FORBIDDEN',
+      });
+    }
+    await svc.updateUser(a, idOf('ali'), { password: 'cashier pass 22' }); // below a manager
+    await svc.updateUser(a, a.userId, { pin: '5555' }); // their own
+    await svc.updateUser(o, idOf('sara'), { password: 'reset by owner 1' });
+    await expect(svc.login('sara', 'reset by owner 1', 'T1')).resolves.toBeDefined();
+  });
+
+  it('exactly one active owner: no second owner by create or update', async () => {
+    const o = await owner();
+    await userWith(o, 'hany', ['manager']);
+    await expect(
+      svc.createUser(o, {
+        username: 'boss',
+        displayName: 'B',
+        password: PASSWORD,
+        roles: ['owner'],
+      }),
+    ).rejects.toMatchObject({ code: 'USER_SINGLE_OWNER' });
+    await expect(
+      svc.updateUser(o, idOf('hany'), { roles: ['manager', 'owner'] }),
+    ).rejects.toMatchObject({ code: 'USER_SINGLE_OWNER' });
+    await expect(svc.updateUser(o, o.userId, { active: false })).rejects.toMatchObject({
+      code: 'USER_LAST_OWNER',
+    });
+    const owners = (await svc.listUsers(o)).filter((u) => u.roles.includes('owner'));
+    expect(owners.map((u) => u.username)).toEqual(['mona']);
+  });
+
+  it("transfer is the owner's alone, needs the password and a password session, and is audited", async () => {
+    const o = await owner();
+    const hany = await userWith(o, 'hany', ['manager']);
+    await expect(svc.transferOwnership(hany, hany.userId, PASSWORD)).rejects.toMatchObject({
+      code: 'AUTH_FORBIDDEN',
+    });
+    const pinOwner = await svc.authenticate((await svc.loginPin('mona', '1234', 'T1')).accessToken);
+    await expect(svc.transferOwnership(pinOwner, hany.userId, PASSWORD)).rejects.toMatchObject({
+      code: 'AUTH_PASSWORD_REQUIRED',
+    });
+    await expect(svc.transferOwnership(o, hany.userId, 'wrong password')).rejects.toMatchObject({
+      code: 'AUTH_INVALID_CREDENTIALS',
+    });
+    const view = await svc.transferOwnership(o, hany.userId, PASSWORD);
+    expect(view.roles).toEqual(['owner']);
+    // Both old sessions ended; each signs in again with the new roles.
+    expect(repo.state.sessions.get(o.sessionId)?.revokedAt).not.toBeNull();
+    await expect(signIn('mona')).resolves.toMatchObject({ roles: ['manager'] });
+    await expect(signIn('hany')).resolves.toMatchObject({ roles: ['owner'] });
+    const e = repo.state.audit.find((x) => x.action === 'owner.transfer');
+    expect(e).toMatchObject({ actorId: o.userId, entityId: hany.userId });
+    expect(e?.payload).toMatchObject({ from: o.userId, to: hany.userId });
+  });
+
+  it('setup issues a recovery code once: sealed into the kit, only its hash stored', async () => {
+    await owner();
+    expect(recoveryCode).toMatch(/^([A-HJ-NP-Z2-9]{4}-){5}[A-HJ-NP-Z2-9]{4}$/);
+    expect(kit.codes).toEqual([recoveryCode]);
+    expect(repo.state.ownerRecovery.get(STORE)?.codeHash).toMatch(/^\$argon2id\$/);
+    expect(
+      JSON.stringify([...repo.state.ownerRecovery.values(), ...repo.state.audit]),
+    ).not.toContain(recoveryCode);
+    expect(repo.state.users.size).toBe(1); // the code is not an account
+  });
+
+  it('a wrong recovery passphrase stops setup before anything is written', async () => {
+    await expect(
+      svc.setupOwner(
+        {
+          username: 'mona',
+          displayName: 'M',
+          password: PASSWORD,
+          recoveryPassphrase: 'not the kit passphrase',
+        },
+        'T1',
+      ),
+    ).rejects.toMatchObject({ code: 'RECOVERY_PASSPHRASE_WRONG' });
+    expect(repo.state.users.size).toBe(0);
+    expect(repo.state.ownerRecovery.size).toBe(0);
+    expect(repo.state.audit).toEqual([]);
+    expect(kit.codes).toEqual([]);
+  });
+
+  it("a parallel setup that loses leaves the winner's code in the kit", async () => {
+    const setup = (u: string) =>
+      svc.setupOwner(
+        { username: u, displayName: u, password: PASSWORD, recoveryPassphrase: kit.passphrase },
+        'T1',
+      );
+    const results = await Promise.allSettled([setup('aaa'), setup('bbb')]);
+    const won = results.flatMap((x) => (x.status === 'fulfilled' ? [x.value] : []));
+    expect(won).toHaveLength(1);
+    expect(kit.codes).toEqual([won[0]?.recoveryCode]);
+    expect(repo.state.users.size).toBe(1);
+  });
+
+  it('the recovery code resets the owner password: lock cleared, sessions ended, audited', async () => {
+    const o = await owner();
+    for (let i = 0; i < 5; i++) {
+      await svc.login('mona', 'wrong password', 'T1').catch(() => undefined);
+    }
+    await svc.recoverOwner({
+      action: 'reset-password',
+      recoveryCode,
+      newPassword: 'brand new pass 9',
+    });
+    expect(repo.state.sessions.get(o.sessionId)?.revokedAt).not.toBeNull();
+    await expect(signIn('mona', 'brand new pass 9')).resolves.toMatchObject({ roles: ['owner'] });
+    await expect(svc.login('mona', PASSWORD, 'T1')).rejects.toMatchObject({
+      code: 'AUTH_INVALID_CREDENTIALS',
+    });
+    expect(repo.state.audit.find((x) => x.action === 'owner.recovery.reset')).toMatchObject({
+      actorId: 'owner-recovery',
+      entityId: o.userId,
+    });
+  });
+
+  it('the recovery code transfers ownership; a wrong code is refused and audited', async () => {
+    const o = await owner();
+    await userWith(o, 'hany', ['manager']);
+    await expect(
+      svc.recoverOwner({ action: 'transfer', recoveryCode: WRONG_CODE, toUserId: idOf('hany') }),
+    ).rejects.toMatchObject({ code: 'AUTH_INVALID_CREDENTIALS' });
+    expect(repo.state.audit.at(-1)).toMatchObject({
+      action: 'owner.recovery.failed',
+      actorId: 'owner-recovery',
+    });
+    await svc.recoverOwner({ action: 'transfer', recoveryCode, toUserId: idOf('hany') });
+    expect(repo.state.users.get(idOf('hany'))?.roleIds).toEqual(['role:owner']);
+    expect(repo.state.users.get(o.userId)?.roleIds).toEqual(['role:manager']);
+    expect(repo.state.audit.find((x) => x.action === 'owner.recovery.transfer')).toMatchObject({
+      actorId: 'owner-recovery',
+      entityId: idOf('hany'),
+    });
+    await expect(signIn('mona')).resolves.toMatchObject({ roles: ['manager'] });
   });
 });

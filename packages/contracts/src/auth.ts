@@ -127,12 +127,44 @@ export const Pin = z.string().regex(/^\d{4,8}$/, 'PIN: 4–8 digits.');
 export const DisplayName = z.string().trim().min(1).max(64);
 export const RoleNameSchema = z.enum(ROLE_NAMES);
 
+/** The recovery passphrase chosen at install; it opens the recovery kit (CR-004). */
+export const RecoveryPassphrase = z
+  .string()
+  .min(12, 'Recovery passphrase: at least 12 characters.')
+  .max(1024);
+/** Break-glass owner recovery code: 6 groups of 4 from a 32-letter alphabet (120 bits). */
+export const RecoveryCode = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^([A-HJ-NP-Z2-9]{4}-){5}[A-HJ-NP-Z2-9]{4}$/, 'Recovery code: 6 groups of 4 characters.');
+
 export const SetupOwnerRequest = z.strictObject({
   username: Username,
   displayName: DisplayName,
   password: Password,
   pin: Pin.optional(),
+  recoveryPassphrase: RecoveryPassphrase,
 });
+/** Ownership transfer by the owner: re-enter the current password (CR-004). */
+export const OwnerTransferRequest = z.strictObject({
+  toUserId: z.string().min(1).max(64),
+  password: Password,
+});
+/** Break-glass use of the owner recovery code; not a sign-in, opens no session (CR-004). */
+export const OwnerRecoveryRequest = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('reset-password'),
+    recoveryCode: RecoveryCode,
+    newPassword: Password,
+  }),
+  z.strictObject({
+    action: z.literal('transfer'),
+    recoveryCode: RecoveryCode,
+    toUserId: z.string().min(1).max(64),
+  }),
+]);
+export type OwnerRecoveryRequest = z.infer<typeof OwnerRecoveryRequest>;
 export const LoginRequest = z.strictObject({ username: Username, password: Password });
 export const PinLoginRequest = z.strictObject({ username: Username, pin: Pin });
 export const RefreshRequest = z.strictObject({ refreshToken: z.string().min(20).max(200) });
@@ -172,6 +204,10 @@ export const SessionTokens = z.strictObject({
   user: SessionUser,
 });
 export type SessionTokens = z.infer<typeof SessionTokens>;
+
+/** Owner setup also returns the owner recovery code, shown once and never again (CR-004). */
+export const SetupOwnerResult = SessionTokens.extend({ recoveryCode: RecoveryCode });
+export type SetupOwnerResult = z.infer<typeof SetupOwnerResult>;
 
 export const UserView = z.strictObject({
   userId: z.string().min(1),

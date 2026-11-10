@@ -12,6 +12,8 @@ import type {
   AuditEntry,
   AuditInput,
   AuthRepo,
+  OwnerRecoveryRecord,
+  RecoveryKitStore,
   SessionRecord,
   UserRecord,
 } from '../../src/application/ports.ts';
@@ -22,6 +24,7 @@ interface State {
   roles: Map<string, { name: RoleName; permissions: Permission[] }>;
   audit: AuditEntry[];
   head: number;
+  ownerRecovery: Map<string, OwnerRecoveryRecord>;
 }
 
 /**
@@ -29,7 +32,14 @@ interface State {
  * snapshotted and restored if the callback throws, like a MongoDB transaction.
  */
 export class MemoryAuthRepo implements AuthRepo {
-  state: State = { users: new Map(), sessions: new Map(), roles: new Map(), audit: [], head: 0 };
+  state: State = {
+    users: new Map(),
+    sessions: new Map(),
+    roles: new Map(),
+    audit: [],
+    head: 0,
+    ownerRecovery: new Map(),
+  };
 
   countUsers(storeId: string) {
     return Promise.resolve(
@@ -116,6 +126,17 @@ export class MemoryAuthRepo implements AuthRepo {
   guardUsers() {
     return Promise.resolve(); // single-threaded: nothing to serialise
   }
+  findOwnerRecovery(storeId: string) {
+    const r = this.state.ownerRecovery.get(storeId);
+    return Promise.resolve(r === undefined ? null : structuredClone(r));
+  }
+  insertOwnerRecovery(r: OwnerRecoveryRecord) {
+    if (this.state.ownerRecovery.has(r.storeId)) {
+      return Promise.reject(new AppError(ERROR_CODES.USER_SINGLE_OWNER, 'Owner exists.'));
+    }
+    this.state.ownerRecovery.set(r.storeId, structuredClone(r));
+    return Promise.resolve();
+  }
   appendAudit(e: AuditInput) {
     const seq = this.state.head + 1;
     const prevHash = this.state.audit.at(-1)?.hash ?? GENESIS_HASH;
@@ -142,5 +163,25 @@ export class MemoryAuthRepo implements AuthRepo {
       this.state = snapshot;
       throw e;
     }
+  }
+}
+
+/** In-memory recovery kit: records sealed codes; a passphrase other than `passphrase` is wrong. */
+export class MemoryKit implements RecoveryKitStore {
+  codes: string[] = [];
+  readonly passphrase: string;
+  constructor(passphrase = 'test recovery passphrase') {
+    this.passphrase = passphrase;
+  }
+  addOwnerCode(passphrase: string, code: string) {
+    if (passphrase !== this.passphrase) {
+      return Promise.reject(
+        new AppError(ERROR_CODES.RECOVERY_PASSPHRASE_WRONG, 'Wrong recovery passphrase.'),
+      );
+    }
+    this.codes.push(code);
+    return Promise.resolve(() => {
+      this.codes = this.codes.filter((c) => c !== code);
+    });
   }
 }

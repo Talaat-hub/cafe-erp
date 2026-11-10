@@ -14,6 +14,7 @@ import type {
   AuditEntry,
   AuditInput,
   AuthRepo,
+  OwnerRecoveryRecord,
   SessionRecord,
   UserRecord,
 } from '../application/ports.ts';
@@ -159,6 +160,19 @@ export class MongoAuthRepo implements AuthRepo {
       { $inc: { value: 1 }, $set: { storeId } },
       { ...this.o, upsert: true },
     );
+  }
+  findOwnerRecovery(storeId: string) {
+    return this.db.collection<OwnerRecoveryRecord>('owner_recovery').findOne({ storeId }, this.o);
+  }
+  async insertOwnerRecovery(r: OwnerRecoveryRecord) {
+    try {
+      await this.db.collection<OwnerRecoveryRecord>('owner_recovery').insertOne(r, this.o);
+    } catch (e) {
+      if (e instanceof MongoServerError && e.code === DUPLICATE_KEY) {
+        throw new AppError(ERROR_CODES.USER_SINGLE_OWNER, 'The store already has an owner.');
+      }
+      throw e;
+    }
   }
   async appendAudit(e: AuditInput) {
     const counter = await this.counters().findOneAndUpdate(

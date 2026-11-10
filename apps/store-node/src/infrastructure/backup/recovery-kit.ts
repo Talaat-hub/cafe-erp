@@ -2,7 +2,8 @@
 // The kit never holds a raw secret: each entry is AES-256-GCM under a key derived from the
 // recovery passphrase with Argon2id. The passphrase is never stored on the machine.
 import { argon2Sync, createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import type { RecoveryKitStore } from '../../application/ports.ts';
 import { z } from 'zod';
 import { ERROR_CODES } from '@cafe-erp/contracts/errors';
 import { AppError } from '../../application/errors.ts';
@@ -31,6 +32,8 @@ export const RecoveryKit = z.strictObject({
     salt: b64,
   }),
   backupKey: Sealed,
+  /** Break-glass owner recovery code, added at owner setup (CR-004). */
+  ownerRecoveryCode: Sealed.optional(),
   instructions: z.array(z.string()),
 });
 export type RecoveryKit = z.infer<typeof RecoveryKit>;
@@ -138,4 +141,47 @@ export function openBackupKey(kit: RecoveryKit, passphrase: string): Buffer {
     );
   }
   return key;
+}
+
+/** Opens the owner recovery code; null when the kit has none (made before owner setup). */
+export function openOwnerRecoveryCode(kit: RecoveryKit, passphrase: string): string | null {
+  if (kit.ownerRecoveryCode === undefined) return null;
+  return unseal(kitKey(kit, passphrase), 'ownerRecoveryCode', kit.ownerRecoveryCode).toString();
+}
+
+function writeKit(path: string, text: string): void {
+  writeFileSync(`${path}.tmp`, text, { encoding: 'utf8', mode: 0o600 });
+  renameSync(`${path}.tmp`, path);
+}
+
+/**
+ * The machine's kit file as the owner-setup port (CR-004). The passphrase must open the kit's
+ * backup key and that key must be `machineKey`, which proves it is the passphrase chosen at
+ * install; otherwise RECOVERY_PASSPHRASE_WRONG and the file is untouched.
+ */
+export function fileKitStore(path: string, machineKey: Buffer): RecoveryKitStore {
+  return {
+    // A throw inside the executor becomes a rejection: nothing has been written at that point.
+    addOwnerCode: (passphrase, code) =>
+      new Promise((resolve) => {
+        const kit = readRecoveryKit(path); // owner setup needs the kit still on this machine
+        const before = readFileSync(path, 'utf8');
+        const key = kitKey(kit, passphrase);
+        if (!unseal(key, 'backupKey', kit.backupKey).equals(machineKey)) {
+          throw new AppError(
+            ERROR_CODES.RECOVERY_PASSPHRASE_WRONG,
+            'This recovery kit belongs to another installation.',
+          );
+        }
+        const ours = seal(key, 'ownerRecoveryCode', Buffer.from(code));
+        const next: RecoveryKit = { ...kit, ownerRecoveryCode: ours };
+        writeKit(path, `${JSON.stringify(next, null, 2)}\n`);
+        // Undo only while the kit still holds our code: a parallel setup that won keeps its own.
+        resolve(() => {
+          if (readRecoveryKit(path).ownerRecoveryCode?.ciphertext === ours.ciphertext) {
+            writeKit(path, before);
+          }
+        });
+      }),
+  };
 }

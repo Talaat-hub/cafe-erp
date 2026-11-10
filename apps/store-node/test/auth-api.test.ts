@@ -2,12 +2,19 @@ import { createHash, randomBytes } from 'node:crypto';
 import { PassThrough } from 'node:stream';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ErrorCode } from '@cafe-erp/contracts/errors';
-import { ErrorEnvelope, SessionTokens, type StoreHealth } from '@cafe-erp/contracts';
+import {
+  ErrorEnvelope,
+  SessionTokens,
+  SetupOwnerResult,
+  type StoreHealth,
+} from '@cafe-erp/contracts';
 import { AUTH_API, USER_TOKEN_HEADER } from '../src/api/auth-routes.ts';
 import { buildServer } from '../src/api/server.ts';
 import { AuthService } from '../src/application/auth-service.ts';
 import { argon2Hasher, jwtIssuer } from '../src/infrastructure/secrets.ts';
-import { MemoryAuthRepo } from './support/memory-auth-repo.ts';
+import { MemoryAuthRepo, MemoryKit } from './support/memory-auth-repo.ts';
+
+const KIT_PASSPHRASE = 'api test recovery passphrase';
 
 const PORT = 4780;
 const SERVICE_TOKEN = 'S'.repeat(43);
@@ -42,6 +49,7 @@ beforeEach(async () => {
       repo,
       hasher: argon2Hasher,
       tokens: jwtIssuer(randomBytes(32).toString('base64url')),
+      kit: new MemoryKit(KIT_PASSPHRASE),
       storeId: 'store-1',
     }),
     unavailable: () => unavailable,
@@ -69,9 +77,10 @@ async function setup() {
     username: 'Mona',
     displayName: 'منى',
     password: PASSWORD,
+    recoveryPassphrase: KIT_PASSPHRASE,
   });
   expect(res.statusCode).toBe(200);
-  return SessionTokens.parse(res.json());
+  return SetupOwnerResult.parse(res.json());
 }
 
 describe('setup and login over HTTP', () => {
@@ -83,6 +92,7 @@ describe('setup and login over HTTP', () => {
       username: 'x99',
       displayName: 'x',
       password: PASSWORD,
+      recoveryPassphrase: KIT_PASSPHRASE,
     });
     expect(again.statusCode).toBe(409);
     expect(code(again.body)).toBe('SETUP_ALREADY_DONE');
@@ -185,12 +195,93 @@ describe('rate limit, maintenance, logs', () => {
     expect(code(me.body)).toBe('AUTH_SESSION_EXPIRED');
   });
 
-  it('no password, token or refresh token ever reaches the log', async () => {
+  it('no password, token, refresh token, recovery code or passphrase ever reaches the log', async () => {
     const t = await setup();
     await call('GET', AUTH_API.me, undefined, t.accessToken);
     await call('POST', AUTH_API.refresh, { refreshToken: t.refreshToken });
-    for (const secret of [PASSWORD, t.accessToken, t.refreshToken, SERVICE_TOKEN]) {
+    await call('POST', AUTH_API.ownerRecovery, {
+      action: 'reset-password',
+      recoveryCode: t.recoveryCode,
+      newPassword: 'new owner pass 1',
+    });
+    for (const secret of [
+      PASSWORD,
+      t.accessToken,
+      t.refreshToken,
+      SERVICE_TOKEN,
+      t.recoveryCode,
+      KIT_PASSPHRASE,
+      'new owner pass 1',
+    ]) {
       expect(logs).not.toContain(secret);
     }
+  });
+});
+
+describe('CR-004 over HTTP: ownership transfer and owner recovery', () => {
+  it('setup returns the recovery code once; a wrong kit passphrase is 400 and creates nothing', async () => {
+    const bad = await call('POST', AUTH_API.setupOwner, {
+      username: 'mona',
+      displayName: 'M',
+      password: PASSWORD,
+      recoveryPassphrase: 'not the kit passphrase',
+    });
+    expect(bad.statusCode).toBe(400);
+    expect(code(bad.body)).toBe('RECOVERY_PASSPHRASE_WRONG');
+    expect((await call('GET', AUTH_API.setup)).json()).toEqual({ setupRequired: true });
+    const t = await setup();
+    expect(t.recoveryCode).toMatch(/^([A-HJ-NP-Z2-9]{4}-){5}[A-HJ-NP-Z2-9]{4}$/);
+    expect(
+      JSON.stringify((await call('GET', AUTH_API.me, undefined, t.accessToken)).json()),
+    ).not.toContain(t.recoveryCode);
+  });
+
+  it('the owner transfers ownership; a second owner is 409 USER_SINGLE_OWNER', async () => {
+    const t = await setup();
+    const hany = await call(
+      'POST',
+      AUTH_API.users,
+      { username: 'hany', displayName: 'Hany', password: PASSWORD, roles: ['manager'] },
+      t.accessToken,
+    );
+    const hanyId = hany.json<{ userId: string }>().userId;
+    const second = await call(
+      'PATCH',
+      `${AUTH_API.users}/${hanyId}`,
+      { roles: ['owner'] },
+      t.accessToken,
+    );
+    expect(second.statusCode).toBe(409);
+    expect(code(second.body)).toBe('USER_SINGLE_OWNER');
+    const moved = await call(
+      'POST',
+      AUTH_API.ownerTransfer,
+      { toUserId: hanyId, password: PASSWORD },
+      t.accessToken,
+    );
+    expect(moved.statusCode).toBe(200);
+    expect(moved.json()).toMatchObject({ username: 'hany', roles: ['owner'] });
+  });
+
+  it('the recovery code resets the owner password (204); a wrong code is 401', async () => {
+    const t = await setup();
+    const wrong = await call('POST', AUTH_API.ownerRecovery, {
+      action: 'reset-password',
+      recoveryCode: 'AAAA-BBBB-CCCC-DDDD-EEEE-FFFF',
+      newPassword: 'new owner pass 1',
+    });
+    expect(wrong.statusCode).toBe(401);
+    expect(code(wrong.body)).toBe('AUTH_INVALID_CREDENTIALS');
+    const ok = await call('POST', AUTH_API.ownerRecovery, {
+      action: 'reset-password',
+      recoveryCode: t.recoveryCode.toLowerCase(), // typed by hand: case does not matter
+      newPassword: 'new owner pass 1',
+    });
+    expect(ok.statusCode).toBe(204);
+    const login = await call('POST', AUTH_API.login, {
+      username: 'mona',
+      password: 'new owner pass 1',
+    });
+    expect(login.statusCode).toBe(200);
   });
 });

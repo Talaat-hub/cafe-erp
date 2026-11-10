@@ -19,7 +19,7 @@ const healthy = {
 };
 
 describe('RPC contracts', () => {
-  it('allowlist contains exactly the Slice 1.4 channels', () => {
+  it('allowlist contains exactly the Slice 1.4 channels (owner recovery: CR-004)', () => {
     expect(Object.values(RPC_CHANNELS)).toEqual([
       'app:get-info',
       'store:get-health',
@@ -28,6 +28,7 @@ describe('RPC contracts', () => {
       'auth:login',
       'auth:login-pin',
       'auth:logout',
+      'auth:recover-owner',
     ]);
   });
 
