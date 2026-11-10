@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import type { CafeBridge, StoreHealth } from '@cafe-erp/contracts';
 import { clientConfigPath, fetchStoreHealth } from '../src/main/store-node-client.ts';
 import { backupWarning, loadStoreHealth } from '../src/renderer/store-health.ts';
+import { AUTH_STUBS } from './stubs.ts';
 
 const healthy: StoreHealth = {
   status: 'ok',
@@ -106,6 +107,7 @@ describe('loadStoreHealth (renderer, FND-002)', () => {
   const bridge = (r: Awaited<ReturnType<CafeBridge['getStoreHealth']>>): CafeBridge => ({
     getAppInfo: () => Promise.reject(new Error('unused')),
     getStoreHealth: () => Promise.resolve(r),
+    ...AUTH_STUBS,
   });
 
   it('ok only when the Store Node confirms ok', async () => {
@@ -142,6 +144,7 @@ describe('loadStoreHealth (renderer, FND-002)', () => {
     const broken: CafeBridge = {
       getAppInfo: () => Promise.reject(new Error('x')),
       getStoreHealth: () => Promise.reject(new Error('ipc down')),
+      ...AUTH_STUBS,
     };
     await expect(loadStoreHealth(broken)).resolves.toMatchObject({ code: 'RPC_TRANSPORT_FAILED' });
   });
@@ -173,6 +176,7 @@ describe('backupWarning (OPS-003: loud, never blocking)', () => {
     const bridge: CafeBridge = {
       getAppInfo: () => Promise.reject(new Error('unused')),
       getStoreHealth: () => Promise.resolve({ ok: true, data: full }),
+      ...AUTH_STUBS,
     };
     await expect(loadStoreHealth(bridge)).resolves.toMatchObject({
       kind: 'maintenance',

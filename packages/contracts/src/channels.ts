@@ -2,6 +2,11 @@
 export const RPC_CHANNELS = {
   getAppInfo: 'app:get-info',
   getStoreHealth: 'store:get-health',
+  getAuthState: 'auth:get-state',
+  setupOwner: 'auth:setup-owner',
+  login: 'auth:login',
+  loginPin: 'auth:login-pin',
+  logout: 'auth:logout',
 } as const;
 
 export type RpcMethod = keyof typeof RPC_CHANNELS;

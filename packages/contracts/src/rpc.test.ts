@@ -19,8 +19,16 @@ const healthy = {
 };
 
 describe('RPC contracts', () => {
-  it('allowlist contains exactly the Slice 1.2 channels', () => {
-    expect(Object.values(RPC_CHANNELS)).toEqual(['app:get-info', 'store:get-health']);
+  it('allowlist contains exactly the Slice 1.4 channels', () => {
+    expect(Object.values(RPC_CHANNELS)).toEqual([
+      'app:get-info',
+      'store:get-health',
+      'auth:get-state',
+      'auth:setup-owner',
+      'auth:login',
+      'auth:login-pin',
+      'auth:logout',
+    ]);
   });
 
   it('every allowlisted method has request and response schemas', () => {

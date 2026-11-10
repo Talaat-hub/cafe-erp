@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
@@ -8,6 +8,9 @@ import { join } from 'node:path';
 import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test';
 import type { StoreHealth } from '@cafe-erp/contracts';
 import { buildServer } from '../../store-node/src/api/server.ts';
+import { AuthService } from '../../store-node/src/application/auth-service.ts';
+import { argon2Hasher, jwtIssuer } from '../../store-node/src/infrastructure/secrets.ts';
+import { MemoryAuthRepo } from '../../store-node/test/support/memory-auth-repo.ts';
 
 // Desktop ↔ real Store Node HTTP server over loopback. The database probe is a switch here;
 // the real MongoDB outage path is covered by apps/store-node/test/integration/db-down.int.test.ts.
@@ -46,9 +49,18 @@ const env = { ...process.env, CAFE_ERP_DATA_DIR: dataDir };
 let app: ElectronApplication;
 let server: ReturnType<typeof buildServer>;
 
+const repo = new MemoryAuthRepo();
+
 test.beforeAll(async () => {
   const port = await freePort();
+  await repo.syncSystemRoles();
   server = buildServer({
+    auth: new AuthService({
+      repo,
+      hasher: argon2Hasher,
+      tokens: jwtIssuer(randomBytes(32).toString('base64url')),
+      storeId: 'e2e-store',
+    }),
     port,
     tokenSha256: createHash('sha256').update(TOKEN).digest('hex'),
     getHealth: () =>
@@ -105,4 +117,65 @@ test('FND-005: a second desktop instance exits and leaves the first running', as
   expect(await notified).toBe(true);
   const win = await app.firstWindow();
   await expect(win.getByTestId('health')).toHaveText('OK');
+});
+
+// ---- Slice 1.4: who is using the till (USR-001, USR-003). Tokens stay in main (11-SECURITY §6).
+const PASSWORD = 'correct horse 1';
+
+test('first run: the owner account is created from the setup screen', async () => {
+  const win = await app.firstWindow();
+  await win.reload(); // fresh auth state after the earlier health tests
+  await expect(win.getByTestId('setup-form')).toBeVisible();
+  await win.getByTestId('setup-username').fill('Mona');
+  await win.getByTestId('setup-display-name').fill('منى');
+  await win.getByTestId('setup-password').fill(PASSWORD);
+  await win.getByTestId('setup-confirm').fill(PASSWORD);
+  await win.getByTestId('setup-submit').click();
+  await expect(win.getByTestId('user-name')).toHaveText('منى');
+  await expect(win.getByTestId('user-roles')).toHaveText('owner');
+});
+
+test('sign out, a wrong password is refused with a typed error, the right one signs in', async () => {
+  const win = await app.firstWindow();
+  await win.getByTestId('logout').click();
+  await expect(win.getByTestId('login-form')).toBeVisible();
+  await win.getByTestId('login-username').fill('mona');
+  await win.getByTestId('login-password').fill('wrong password');
+  await win.getByTestId('login-submit').click();
+  await expect(win.getByTestId('auth-error')).toContainText('AUTH_INVALID_CREDENTIALS');
+  await expect(win.getByTestId('login-password')).toHaveValue(''); // the secret is not kept
+  await win.getByTestId('login-password').fill(PASSWORD);
+  await win.getByTestId('login-submit').click();
+  await expect(win.getByTestId('user-method')).toHaveText('password');
+});
+
+test('a reload keeps the session in main; the renderer never holds a token', async () => {
+  const win = await app.firstWindow();
+  await win.reload();
+  await expect(win.getByTestId('user-name')).toHaveText('منى');
+  const sessions = [...repo.state.sessions.values()];
+  expect(sessions.length).toBeGreaterThan(0);
+  const html = await win.content();
+  const storage = await win.evaluate(() => {
+    const g = globalThis as unknown as { localStorage: Storage; sessionStorage: Storage };
+    return JSON.stringify({ l: g.localStorage.length, s: g.sessionStorage.length });
+  });
+  for (const s of sessions) {
+    // Only hashes exist server-side; prove no JWT-shaped or refresh-length secret reached the page.
+    expect(html).not.toContain(s.tokenHash);
+  }
+  expect(html).not.toMatch(/eyJ[A-Za-z0-9_-]{10,}\.eyJ/);
+  expect(storage).toBe('{"l":0,"s":0}');
+});
+
+test('PIN sign-in is refused for a user without a PIN (same typed error)', async () => {
+  const win = await app.firstWindow();
+  await win.getByTestId('logout').click();
+  await win.getByTestId('mode-pin').click();
+  await win.getByTestId('login-username').fill('mona');
+  await win.getByTestId('login-pin').fill('1234');
+  await win.getByTestId('login-submit').click();
+  await expect(win.getByTestId('auth-error')).toContainText('AUTH_INVALID_CREDENTIALS');
+  const failures = repo.state.audit.filter((e) => e.action === 'auth.login.failed');
+  expect(failures.length).toBeGreaterThanOrEqual(2);
 });

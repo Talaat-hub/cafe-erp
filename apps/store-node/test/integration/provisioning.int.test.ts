@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { StoreHealth, StoreNodeClientConfig } from '@cafe-erp/contracts/store-node';
 import { dataPaths } from '../../src/infrastructure/config.ts';
 import { createMongoClient } from '../../src/infrastructure/mongo.ts';
-import { runMigrations } from '../../src/infrastructure/migrations/runner.ts';
+import { MIGRATIONS, runMigrations } from '../../src/infrastructure/migrations/runner.ts';
 import { provision } from '../../src/infrastructure/provisioning.ts';
 import { startStoreNode, type StoreNode } from '../../src/runtime.ts';
 import { mongod, provisionTestStore, type TestStore } from './harness.ts';
@@ -150,7 +150,7 @@ describe('Store Node on the provisioned database (demo 2)', () => {
     expect(StoreHealth.parse(await res.json())).toMatchObject({
       status: 'ok',
       db: 'up',
-      schemaVersion: '202611091200_init',
+      schemaVersion: MIGRATIONS.at(-1)?.id,
     });
   });
 

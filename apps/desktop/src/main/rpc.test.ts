@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RpcResult, StoreHealth } from '@cafe-erp/contracts';
+import { SESSION_STUB } from '../../test/stubs.ts';
 import { handleRpc, type RpcContext } from './rpc.ts';
 
 const healthy: StoreHealth = {
@@ -14,7 +15,7 @@ const healthy: StoreHealth = {
 };
 
 function ctxWith(health: () => Promise<RpcResult<StoreHealth>>, appName = 'Cafe ERP'): RpcContext {
-  return { appName, appVersion: '0.1.0', getStoreHealth: health };
+  return { appName, appVersion: '0.1.0', getStoreHealth: health, session: SESSION_STUB };
 }
 const ctx = ctxWith(() => Promise.resolve({ ok: true, data: healthy }));
 

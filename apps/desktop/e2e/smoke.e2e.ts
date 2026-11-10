@@ -56,7 +56,15 @@ test('renderer has no Node, Electron or generic IPC access', async () => {
     process: 'undefined',
     module: 'undefined',
     ipcRenderer: 'undefined',
-    bridgeKeys: ['getAppInfo', 'getStoreHealth'],
+    bridgeKeys: [
+      'getAppInfo',
+      'getStoreHealth',
+      'getAuthState',
+      'setupOwner',
+      'login',
+      'loginPin',
+      'logout',
+    ],
     bridgeFrozen: true,
     popupBlocked: true,
   });

@@ -6,17 +6,26 @@ import {
   type RpcResult,
   type StoreHealth,
 } from '@cafe-erp/contracts';
+import type { DesktopSession } from './session.ts';
 
 export interface RpcContext {
   appName: string;
   appVersion: string;
   getStoreHealth: () => Promise<RpcResult<StoreHealth>>;
+  session: Pick<DesktopSession, 'state' | 'setupOwner' | 'login' | 'loginPin' | 'logout'>;
 }
 
-const HANDLERS: { [M in RpcMethod]: (ctx: RpcContext) => Promise<RpcResult<unknown>> } = {
+const HANDLERS: {
+  [M in RpcMethod]: (ctx: RpcContext, req: unknown) => Promise<RpcResult<unknown>>;
+} = {
   getAppInfo: (ctx) =>
     Promise.resolve({ ok: true, data: { name: ctx.appName, version: ctx.appVersion } }),
   getStoreHealth: (ctx) => ctx.getStoreHealth(),
+  getAuthState: (ctx) => ctx.session.state(),
+  setupOwner: (ctx, req) => ctx.session.setupOwner(req),
+  login: (ctx, req) => ctx.session.login(req),
+  loginPin: (ctx, req) => ctx.session.loginPin(req),
+  logout: (ctx) => ctx.session.logout(),
 };
 
 const METHOD_BY_CHANNEL = new Map<string, RpcMethod>(
@@ -54,7 +63,7 @@ export async function handleRpc(
   }
   let result: RpcResult<unknown>;
   try {
-    result = await HANDLERS[method](ctx);
+    result = await HANDLERS[method](ctx, parsed.data);
   } catch {
     return INTERNAL; // no details: the renderer must not see internal state
   }
