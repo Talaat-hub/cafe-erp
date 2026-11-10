@@ -1,6 +1,6 @@
 # 15 — Progress Record
 
-**Status:** Gate 0 approved 2026-11-09; Slice 1.1 accepted and merged; **Slices 1.2 and 1.3 implemented on their branches, awaiting TD review**; Gate 1 not signed
+**Status:** Gate 0 approved 2026-11-09; Slice 1.1 accepted and merged; **Slices 1.2, 1.3 and 1.4 implemented on their branches, awaiting TD review**; Gate 1 not signed
 **Owner:** Technical Director
 **Last updated:** 2026-11-09
 
@@ -12,14 +12,14 @@
 
 | Item | Value |
 |---|---|
-| Phase | 1 — Slice 1.1 accepted and merged; **Slice 1.2 awaiting TD review (PR #8)**; **Slice 1.3 implemented on `slice/1.3-backup-installer-support`, stacked on 1.2, started on the Principal's override 2026-11-09, awaiting TD review** |
-| Branch | `slice/1.2-store-node-mongo-ipc` (PR #8 → `main`); `slice/1.3-backup-installer-support` (PR → the 1.2 branch; retarget to `main` after #8 merges). `chore/ponytail-plugin` is a separate PR (tooling only) handled by the Principal |
+| Phase | 1 — Slice 1.1 accepted and merged; **Slices 1.2 (PR #8), 1.3 (PR #10) and 1.4 implemented, stacked in that order, awaiting TD review**. 1.3 and 1.4 were started on Principal overrides (2026-11-09, 2026-11-10). Gate 1 needs all four accepted |
+| Branch | `slice/1.2-store-node-mongo-ipc` (PR #8 → `main`) ← `slice/1.3-backup-installer-support` (PR #10 → 1.2) ← `slice/1.4-users-roles-audit` (PR → 1.3). Merge in order, retargeting each to `main`. `chore/ponytail-plugin` is a separate PR handled by the Principal |
 | Head commit | See `git log -1 --oneline` on `main`. Docs-only merges after `222b510` do not change the application tree; the tree check is that `main` contains the Slice 1.1 merge `f96b174` and the Principal-direction merge `222b510` |
 | CI | Application evidence: PR #1 head `5c6af60` run [42547186347](https://github.com/Talaat-hub/cafe-erp/actions/runs/42547186347) success; merge `f96b174` `CI` `42611840271` and `Main guard` `42611840255` success. Docs evidence: PR #3 head `0871e3d` run [42613363713](https://github.com/Talaat-hub/cafe-erp/actions/runs/42613363713) success; merge `222b510` `CI` `42613604739` and `Main guard` `42613604783` success |
 | Application code | Slice 1.1 shell + Slice 1.2 on its branch: loopback Store Node, provisioning on the installed official MongoDB, migration 0001, health and maintenance screen, single instance. No business logic |
 | Gate 0 | **Approved 2026-11-09** — 5.1=A, 5.2=A, 5.3=A, 5.4=C (finalized by ADR-023), 5.5=C (custom) |
 | Gate 1 | **Not signed.** Phase gate after Slices 1.1–1.4; only the Principal signs |
-| Next authorized slice | None beyond 1.3. Slice 1.4 needs the TD's acceptance of 1.3 and its brief (or a Principal direction) |
+| Next authorized slice | None. Slices 1.1–1.4 complete Phase 1; after TD acceptance, the Principal decides Gate 1 |
 | Harness | Claude Code (desktop app), model Opus 5.5. One harness per branch. Ponytail is enabled on the builder's machine at user scope only; pinning it in the repo is PR #2 (not merged) |
 
 ---
@@ -67,8 +67,9 @@
 
 1. **TD:** review the Slice 1.2 PR (#8) against its exact head commit; ratify or reject CR-001 (Principal accepted the builder's Q1–Q4 recommendations on 2026-11-09: C-008 option A, FND-004 to 1.3, MongoDB port 27018, R-030 accepted); accept or return the slice. Gate 1 remains open until Slices 1.2–1.4 are accepted.
 2. **TD:** review the Slice 1.3 PR (stacked on #8; started on the Principal's override 2026-11-09); decide CR-002. Merge order: #8 first, then retarget 1.3 to `main`.
-3. **Builder:** wait. Do not start Slice 1.4 until the TD accepts 1.3 (or the Principal directs otherwise).
-4. **Principal:** no input required. Review Gate 1 when the TD presents it; the `chore/ponytail-plugin` PR remains the Principal's separate tooling decision.
+3. **TD:** review the Slice 1.4 PR (stacked on 1.3; started on the Principal's override 2026-11-10; no detailed brief in `06`); decide CR-003.
+4. **Builder:** wait. Phase 1 is complete on branches; Gate 1 is the Principal's after the TD accepts 1.2–1.4.
+5. **Principal:** no input required. Review Gate 1 when the TD presents it; the `chore/ponytail-plugin` PR remains the Principal's separate tooling decision.
 
 ---
 
@@ -141,3 +142,5 @@
 | 2026-11-09 | Principal + Builder | Principal accepted the Slice 1.2 report recommendations (Q1–Q4) ahead of the TD review: CR-001 records C-008 option A (installed MongoDB for tests), FND-004 moved to Slice 1.3, default MongoDB port 27018, residual risk R-030. Applied on the 1.2 branch; TD ratification pending. Slice 1.3 not started |
 | 2026-11-09 | Principal | Directed the builder to **start Slice 1.3 before the TD accepts 1.2** ("Start 1.3 now"); recorded as a Principal override of the one-slice-at-a-time rule. 1.3 is stacked on the unmerged 1.2 branch |
 | 2026-11-09 | Builder (Claude Code) Slice 1.3 | Encrypted driver-based backups (scheduled, verified, retention), FND-004 pre-migration backup, restore with verification, DISK_LOW, rotating redacted logs, support bundle, per-machine NSIS installer (MongoDB prerequisite check, MongoDB service, Store Node SYSTEM task, recovery kit, explicit data removal), CI installer job and two-machine restore drill. CR-002 records 12 design decisions for the TD. PR opened, stacked on PR #8 |
+| 2026-11-10 | Principal | Directed the builder to **start Slice 1.4 before the TD accepts 1.2 and 1.3** ("Start 1.4 now"); recorded as a Principal override. 1.4 is stacked on the 1.3 branch |
+| 2026-11-10 | Builder (Claude Code) Slice 1.4 | Role matrix, migration 0002, users/roles/sessions, password and PIN sign-in, lockout, refresh rotation, per-request authorization, audit hash chain with startup verification, AUD-002 registry, desktop setup/sign-in/sign-out with tokens in main memory. Advisory QA and security reviews applied. CR-003 records 16 decisions for the TD |

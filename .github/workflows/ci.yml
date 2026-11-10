@@ -255,6 +255,7 @@ jobs:
         if: failure()
         shell: pwsh
         run: |
+          Get-Content "$env:TEMP\cafe-erp-setup.log" -ErrorAction SilentlyContinue
           Get-Content 'C:\ProgramData\CafeERP\logs\provision.log' -ErrorAction SilentlyContinue
           Get-Content 'C:\ProgramData\CafeERP\logs\mongod.log' -Tail 40 -ErrorAction SilentlyContinue
           Get-ChildItem 'C:\ProgramData\CafeERP\logs' -ErrorAction SilentlyContinue

@@ -86,7 +86,7 @@
 ; recovery kit and the Store Node task. Re-running setup is safe and keeps data and secrets.
 !macro customInstall
   !insertmacro CAFE_CLEAN_ENV
-  nsExec::ExecToLog '${CAFE_PROVISION} --service --store-node-command "$INSTDIR\resources\store-node\store-node.cmd"'
+  nsExec::ExecToLog '${CAFE_PROVISION} --service --store-node-command "$INSTDIR\resources\store-node\store-node.cmd" --log "$TEMP\cafe-erp-setup.log"'
   Pop $0
   System::Call 'Kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", n)'
   StrCmp $0 "0" cafe_prov_ok

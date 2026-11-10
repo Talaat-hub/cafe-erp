@@ -6,6 +6,25 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 
 ## [Unreleased]
 
+### Added — Slice 1.4 (users, roles, sign-in, sessions, audit chain) [USR-001..003, AUD-001/002, GLB-007/009]
+- **Started before TD acceptance of Slices 1.2 and 1.3 on the Principal's direction (2026-11-10).** Branch `slice/1.4-users-roles-audit` is stacked on the 1.3 branch. There is no detailed brief in `06`; the scope and 16 decisions are in CR-003, awaiting the TD.
+- Executable role matrix of `03` §9 (7 roles, approval cells, password-only permissions) in `packages/contracts`, tested cell by cell and through `authorize()` for every role.
+- Migration 0002: `users`, `roles`, `auth_sessions`; `audit_log` gains a required `seq` and a unique per-store order. The app user may find, insert and update, never delete.
+- Store Node:
+  - first-run owner setup, safe against parallel attempts;
+  - password and POS-PIN sign-in, with Argon2id from Node's built-in crypto;
+  - lockout after 5 failures for 15 minutes, with one answer for every failure (including locked accounts) and no user enumeration;
+  - a sign-in rate limit;
+  - 15-minute access tokens; refresh tokens rotate within a 12-hour absolute lifetime, and reuse revokes all sessions;
+  - logout; user create, update and deactivate;
+  - credential changes and deactivation end that user's sessions;
+  - the last active owner is protected, and nobody can grant more than they hold.
+- Authorization recomputed per request from current roles (GLB-007). A cashier calling a manager-only API directly gets 403.
+- Audit hash chain (AUD-001): SHA-256 over canonical JSON with a per-store counter inside the transaction. Verification detects edits, deletions, reordering and truncation. It runs at startup (`health.audit`) and through the API. A broken chain shows a warning and does not stop sales.
+- AUD-002: `AUDITED_ACTIONS` registry. Every implemented sensitive action has a test trigger; audit calls are typed against the registry.
+- Desktop: owner setup, sign-in (password or PIN), sign-out. Tokens stay in main-process memory and never reach the renderer, the page or web storage.
+- Dev dependency `jose` 6.2.13 (MIT, zero dependencies; approved stack). TypeScript `erasableSyntaxOnly` enabled.
+
 ### Added — Slice 1.3 (backup, restore drill, installer, support bundle) [FND-004, FND-006, OPS-001, OPS-003, OPS-004, OPS-005, OPS-007]
 - **Started before TD acceptance of Slice 1.2 on the Principal's direction (2026-11-09).** Branch `slice/1.3-backup-installer-support` is stacked on the 1.2 branch. Design decisions are in CR-002, awaiting the TD.
 - Encrypted, verified backups through the official driver: one snapshot, canonical EJSON, gzip, AES-256-GCM, key check, SHA-256 manifest. The Store Node backs up at start and whenever the last backup is over 24 hours old, as a read-only `cafe_backup` user. Retention keeps 30 daily and 12 monthly backups. Failures show as a warning on every screen and never stop sales.

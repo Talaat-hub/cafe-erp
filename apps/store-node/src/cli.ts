@@ -5,20 +5,20 @@ import { isAppError } from './application/errors.ts';
 /** Exit code for a configuration problem a restart cannot fix (sysexits EX_CONFIG): no crash loop. */
 export const EXIT_CONFIG = 78;
 
-const mirror: { file: string | null } = { file: null };
+const mirror: { files: string[] } = { files: [] };
 
-/** Also append report lines to a file (setup runs silently; support needs to see why it failed). */
-export function mirrorReportTo(file: string): void {
-  mirror.file = file;
+/** Also append report lines to these files (setup runs silently; support needs to see why it failed). */
+export function mirrorReportTo(...files: string[]): void {
+  mirror.files = files;
 }
 
 /** One JSON line per event on stderr; no stack traces, no secrets. */
 export function report(level: 'info' | 'fatal', fields: Record<string, unknown>): void {
   const line = `${JSON.stringify({ level, time: new Date().toISOString(), ...fields })}\n`;
   process.stderr.write(line);
-  if (mirror.file !== null) {
+  for (const file of mirror.files) {
     try {
-      appendFileSync(mirror.file, line);
+      appendFileSync(file, line);
     } catch {
       // the log folder may not exist yet (first run) or be gone (purge): stderr still has it
     }

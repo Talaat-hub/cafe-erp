@@ -195,6 +195,8 @@ npm run dev            # build and launch the desktop app
 5. Restore on another computer: install as above, copy in the backup (`.cebak` + `.manifest.json`) and the recovery kit, then stop the task with `schtasks /End /TN \CafeERP\StoreNode`. Next, as an administrator, run `set ELECTRON_RUN_AS_NODE=1` and `"C:\Program Files\Cafe ERP\Cafe ERP.exe" "C:\Program Files\Cafe ERP\resources\store-node\restore.cjs" --manifest <file> --recovery-kit <kit>`. Then `schtasks /Run /TN \CafeERP\StoreNode`.
 6. Uninstall from *Apps & features*. Services and the task are removed. **Data is kept** unless you answer *Yes* to deleting it (silent: add `/PURGE`).
 
+**Signing in (Slice 1.4).** On first start the app asks for the **owner account** (username, name, password). The owner, or a manager, adds staff through the Store Node API; the user-management screens arrive in Phase 8. Staff sign in with a password, or with a PIN if they can sell. After 5 wrong attempts an account is locked for 15 minutes. While locked, the app gives the same "wrong username or password, or the account is locked" answer, so the lock cannot be used to test guesses. Closing the app signs the user out. Roles and permissions follow the matrix in `docs/03-ARCHITECTURE.md` §9; decisions are in `docs/change-requests/CR-003-slice-1.4-auth-decisions.md`.
+
 Re-running setup is safe: it keeps data, users, passwords, the service token and the backup key. Design decisions and their reasons are in `docs/change-requests/CR-002-slice-1.3-operations-decisions.md`.
 
 ### Protecting `main` without GitHub branch protection
