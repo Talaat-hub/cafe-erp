@@ -50,11 +50,11 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 - CI: integration tests on the runner's preinstalled MongoDB 7.0, a provision-twice demo from the build, a check that no MongoDB binaries are tracked, and a secret scan of the Store Node bundle.
 - Dependencies (ADR-002 approved stack): `fastify` 5.12.7 (MIT), `mongodb` 7.7.0 (Apache-2.0).
 
-### Changed — CR-001 (Principal 2026-11-09; TD ratification pending)
+### Changed — CR-001 applying ADR-026 (TD 2026-11-09)
 - C-008 resolved: `13-TEST-STRATEGY` §2.3, ADR-004 and ADR-020 now name a replica set started from the installed official MongoDB instead of `mongodb-memory-server`.
 - FND-004 (verified backup before migration) moved from Slice 1.2 to Slice 1.3.
 - Default MongoDB port is now **27018** (`03-ARCHITECTURE` §11), so Cafe ERP's instance runs beside the official installer's Windows service on 27017.
-- Risk R-030 accepted: until Slice 1.3, the logged-in user can read the service credentials in the restricted data root.
+- Risk R-030 (time-boxed, ADR-026): until Slice 1.3, the logged-in user can read the service credentials in the restricted data root.
 
 ### Changed — Principal direction 2026-11-09 (default-driven delivery) [ADR-025]
 - Slice 1.1 accepted at `5c6af60` and merged to `main` as `f96b174`; CI and `main-guard` green on the merge commit.

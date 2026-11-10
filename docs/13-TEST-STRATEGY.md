@@ -75,7 +75,7 @@ Keep failing seeds. A property failure is a bug, not a flaky test.
 - Sequence: parallel sales → unique numbers.
 - Authorization: direct call denied.
 
-Use a single-node replica set started from the **installed official MongoDB** (ADR-019) so transactions are real. CI uses the MongoDB Community server preinstalled on the `windows-latest` image. Without MongoDB the integration suite fails with `MONGO_PREREQUISITE_MISSING`; it never skips. Never download MongoDB in tests (CR-001).
+Integration tests run against an **already-installed official MongoDB Community server** configured as a single-node replica set (`rs0`), so transactions are real. The test harness may start and stop that server, but it must never download, embed or bundle MongoDB binaries (ADR-019). CI uses the MongoDB version preinstalled on the runner image. If MongoDB is absent or unreachable, the integration suite fails with `MONGO_PREREQUISITE_MISSING`; it must never skip. (C-008 resolved by the TD, option A.)
 
 ### 2.4 Contract
 
