@@ -51,7 +51,7 @@ A requirement is not "done" because code exists. It is done when the acceptance 
 | FND-001 | A clean Windows machine can install and launch the app. | Installer on a fresh VM; app reaches the POS login without manual steps beyond documented prerequisites. | M |
 | FND-002 | The app shows a health state for store service, database, disk and printers. | Stop the DB → blocking maintenance screen with support code; restore → recovers without reinstall. | M |
 | FND-003 | Schema migrations run on startup, forward-only, with a recorded version. | Empty DB and previous-release fixture both migrate; checksum mismatch blocks startup with a typed error. | M |
-| FND-004 | A verified backup is taken before any migration. | Migration test asserts backup exists and restore succeeds before schema change. | M |
+| FND-004 | A verified backup is taken before any migration. | Migration test asserts backup exists and restore succeeds before schema change. Delivered in **Slice 1.3**. Slice 1.2 runs migration 0001 on an empty database only, so there is no data to back up yet. | M |
 | FND-005 | Only one desktop instance controls the store service. | Launching twice focuses the first instance; no duplicate writers. | M |
 | FND-006 | A support bundle can be produced locally. | Bundle contains redacted logs, version, migration state, health and config summary; no secrets or raw PII. | M |
 | FND-007 | Update checks are optional and never block operation. | Offline → no error; online → check runs in background with user-visible result. | S |

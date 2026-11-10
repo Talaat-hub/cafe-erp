@@ -74,6 +74,8 @@ A failed checklist item blocks the gate.
 
 - Bind to `127.0.0.1` in v1. No `0.0.0.0`.
 - Per-install bearer token, rotated on reinstall; stored in OS keychain; never in the renderer.
+- **Credential custody until Slice 1.3 (R-030):** `provision.json` and the migration credential file are owner-only ACL files readable by the interactive desktop user. They hold only provisioning and migration credentials, never appear in the renderer, logs or support bundles, and are a time-boxed residual for the Gate-1 skeleton.
+- **Credential custody target (Slice 1.3):** the Store Node runs under a dedicated Windows service account; provisioning secrets move to the recovery kit; the desktop user can read only `client.json`.
 - Origin check and request size limits.
 - Zod validation on every route; unknown fields rejected.
 - Rate limit on auth and sensitive endpoints.
@@ -88,6 +90,7 @@ A failed checklist item blocks the gate.
 ## 5. MongoDB security
 
 - Bind to `127.0.0.1`.
+- Cafe ERP owns its MongoDB instance on loopback port **27018** (D-022). Port 27017 is left to any customer-installed service; the provisioner must refuse to adopt or stop a foreign listener.
 - Authentication enabled; dedicated app user with least privilege.
 - Separate roles:
   - app user: read/write on application collections, no admin;
