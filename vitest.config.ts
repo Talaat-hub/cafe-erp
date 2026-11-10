@@ -5,6 +5,8 @@ export default defineConfig({
     include: ['**/*.test.ts'],
     // *.int.test.ts need a real MongoDB: `npm run test:integration`.
     exclude: ['**/node_modules/**', '**/dist/**', '**/*.int.test.ts'],
+    // Kit and auth tests run real Argon2id in pure JS (ADR-027): up to ~1.5 s a call, slower on CI.
+    testTimeout: 30_000,
     coverage: {
       provider: 'v8',
       include: [
