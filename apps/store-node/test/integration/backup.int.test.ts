@@ -51,8 +51,9 @@ async function seed(db: Db): Promise<void> {
       entityType: 'sale',
       entityId: `sale-${String(i)}`,
       payload: { totalMinor: 1250 + i },
-      prevHash: 'x',
-      hash: 'y',
+      seq: i + 1,
+      prevHash: '0'.repeat(64),
+      hash: '1'.repeat(64),
     })),
   );
 }

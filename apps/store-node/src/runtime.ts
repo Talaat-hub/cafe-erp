@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { ERROR_CODES, type ErrorCode } from '@cafe-erp/contracts/errors';
 import type { StoreHealth } from '@cafe-erp/contracts/store-node';
 import { buildServer } from './api/server.ts';
+import { AuthService } from './application/auth-service.ts';
 import { AppError, isAppError } from './application/errors.ts';
 import {
   DISK_LOW_MB,
@@ -15,7 +16,9 @@ import {
 import type { StoreNodeConfig } from './infrastructure/config.ts';
 import type { Migration } from './infrastructure/migrations/migration.ts';
 import { MIGRATIONS, runMigrations } from './infrastructure/migrations/runner.ts';
+import { MongoAuthRepo } from './infrastructure/mongo-auth-repo.ts';
 import { createMongoClient, isAuthError } from './infrastructure/mongo.ts';
+import { argon2Hasher, jwtIssuer } from './infrastructure/secrets.ts';
 
 export const SERVICE_VERSION = '0.1.0';
 const DAY_MS = 86_400_000;
@@ -61,11 +64,23 @@ export async function startStoreNode(
   const maxAgeMs = opts.backupMaxAgeMs ?? DAY_MS;
   const app = createMongoClient({ port: mongo.port, credentials: mongo.app });
   const backupClient = createMongoClient({ port: mongo.port, credentials: mongo.backup });
-  const state: { ready: boolean; code: StoreHealth['code']; schemaVersion: string | null } = {
+  const state: {
+    ready: boolean;
+    code: StoreHealth['code'];
+    schemaVersion: string | null;
+    audit: StoreHealth['audit'];
+  } = {
     ready: false,
     code: ERROR_CODES.HEALTH_STARTING,
     schemaVersion: null,
+    audit: 'unchecked',
   };
+  const auth = new AuthService({
+    repo: new MongoAuthRepo(app, app.db(mongo.dbName)),
+    hasher: argon2Hasher,
+    tokens: jwtIssuer(config.authSecret),
+    storeId: config.storeId,
+  });
   const newest = listBackups(config.backup.directory, opts.backupKey)[0];
   const backup: { lastAt: string | null; failed: ErrorCode | null; running: boolean } = {
     lastAt: newest?.manifest.createdAt ?? null,
@@ -94,6 +109,7 @@ export async function startStoreNode(
     const base = {
       disk,
       backup: backupHealth(),
+      audit: state.audit,
       schemaVersion: state.schemaVersion,
       serviceVersion: SERVICE_VERSION,
     };
@@ -120,6 +136,15 @@ export async function startStoreNode(
     port: config.port,
     tokenSha256: config.tokenSha256,
     getHealth,
+    auth,
+    unavailable: () => {
+      if (!state.ready) return ERROR_CODES.HEALTH_STARTING;
+      try {
+        return freeMb(opts.dataRoot) < minFreeMb ? ERROR_CODES.DISK_LOW : null;
+      } catch {
+        return ERROR_CODES.DISK_LOW;
+      }
+    },
     ...(opts.logStream === undefined ? {} : { logStream: opts.logStream }),
   });
   try {
@@ -200,6 +225,18 @@ export async function startStoreNode(
     while (!life.closed) {
       try {
         await migrateOnce();
+        await new MongoAuthRepo(app, app.db(mongo.dbName)).syncSystemRoles(
+          config.storeId,
+          new Date().toISOString(),
+        );
+        const chain = await auth.verifyAuditInternal();
+        state.audit = chain.ok ? 'ok' : 'broken';
+        if (!chain.ok) {
+          server.log.error(
+            { firstBadSeq: chain.firstBadSeq, count: chain.count },
+            'audit chain broken',
+          );
+        }
         state.ready = true;
         state.code = null;
         break;

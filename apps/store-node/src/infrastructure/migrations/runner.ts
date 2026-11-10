@@ -2,10 +2,11 @@ import { MongoServerError, type Db } from 'mongodb';
 import { ERROR_CODES } from '@cafe-erp/contracts/errors';
 import { AppError } from '../../application/errors.ts';
 import { M0001_INIT } from './0001-init.ts';
+import { M0002_USERS } from './0002-users-roles-sessions.ts';
 import { migrationChecksum, type Migration } from './migration.ts';
 
 /** All migrations, in order. Append only. */
-export const MIGRATIONS: readonly Migration[] = [M0001_INIT];
+export const MIGRATIONS: readonly Migration[] = [M0001_INIT, M0002_USERS];
 
 export interface AppliedMigration {
   _id: string;

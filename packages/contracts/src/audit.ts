@@ -1,0 +1,25 @@
+/*
+ * Sensitive actions that must produce an audit event (GLB-009, AUD-002). The coverage test
+ * triggers every `implemented` action and asserts its event; a `planned` action names the slice
+ * that must implement it. Adding an action without a trigger fails CI.
+ */
+export const AUDITED_ACTIONS = {
+  'auth.login.succeeded': { status: 'implemented', slice: '1.4' },
+  'auth.login.failed': { status: 'implemented', slice: '1.4' },
+  'auth.login.locked': { status: 'implemented', slice: '1.4' },
+  'auth.lockout': { status: 'implemented', slice: '1.4' },
+  'auth.logout': { status: 'implemented', slice: '1.4' },
+  'user.create': { status: 'implemented', slice: '1.4' },
+  'user.update': { status: 'implemented', slice: '1.4' },
+  'user.deactivate': { status: 'implemented', slice: '1.4' },
+  // GLB-009 actions owned by later slices (06-DELIVERY-PLAN §3).
+  'sale.void': { status: 'planned', slice: '2.x' },
+  'sale.refund': { status: 'planned', slice: '5.x' },
+  'discount.override': { status: 'planned', slice: '2.x' },
+  'menu.price.change': { status: 'planned', slice: '3.x' },
+  'stock.adjust': { status: 'planned', slice: '4.x' },
+  'period.close': { status: 'planned', slice: '5.x' },
+  'license.change': { status: 'planned', slice: '9.x' },
+} as const satisfies Record<string, { status: 'implemented' | 'planned'; slice: string }>;
+
+export type AuditedAction = keyof typeof AUDITED_ACTIONS;

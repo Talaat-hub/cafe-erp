@@ -82,7 +82,9 @@ describe('migration 0001', () => {
       actions: string[];
     }[];
     const byCollection = new Map(privileges.map((p) => [p.resource.collection, p.actions]));
-    for (const c of M0001_INIT.collections) expect(byCollection.has(c.name), c.name).toBe(true);
+    for (const c of MIGRATIONS.flatMap((m) => m.collections)) {
+      expect(byCollection.has(c.name), c.name).toBe(true);
+    }
     expect(byCollection.get('audit_log')).toEqual(['find', 'insert']);
     expect(byCollection.get('schema_migrations')).toEqual(['find']);
     for (const actions of byCollection.values()) expect(actions).not.toContain('remove');

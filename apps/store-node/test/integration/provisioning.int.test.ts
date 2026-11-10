@@ -105,8 +105,9 @@ describe('least-privilege application user (11-SECURITY §5)', () => {
         action: 'test',
         entityType: 'test',
         entityId: 'x',
-        prevHash: '0',
-        hash: '1',
+        seq: 1,
+        prevHash: '0'.repeat(64),
+        hash: '1'.repeat(64),
       };
       await audit.insertOne(doc);
       await denied(audit.updateOne({ _id: doc._id }, { $set: { action: 'tampered' } }));

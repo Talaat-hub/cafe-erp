@@ -1,0 +1,675 @@
+import { randomBytes } from 'node:crypto';
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  AUDITED_ACTIONS,
+  PERMISSIONS,
+  ROLE_NAMES,
+  ROLE_PERMISSIONS,
+  ROLE_PERMISSIONS_WITH_APPROVAL,
+  type RoleName,
+} from '@cafe-erp/contracts';
+import { auditHash, GENESIS_HASH } from '../src/application/audit-chain.ts';
+import { AuthService, type Scope } from '../src/application/auth-service.ts';
+import { argon2Hasher, jwtIssuer } from '../src/infrastructure/secrets.ts';
+import { MemoryAuthRepo } from './support/memory-auth-repo.ts';
+
+const STORE = 'store-1';
+const T0 = new Date('2026-11-10T08:00:00.000Z');
+let now = T0;
+let repo: MemoryAuthRepo;
+let svc: AuthService;
+
+beforeEach(async () => {
+  now = T0;
+  repo = new MemoryAuthRepo();
+  await repo.syncSystemRoles();
+  svc = new AuthService({
+    repo,
+    hasher: argon2Hasher,
+    tokens: jwtIssuer(randomBytes(32).toString('base64url'), () => now),
+    storeId: STORE,
+    clock: () => now,
+  });
+});
+
+const PASSWORD = 'correct horse 1';
+async function owner(): Promise<Scope> {
+  const t = await svc.setupOwner(
+    { username: 'mona', displayName: 'منى', password: PASSWORD, pin: '1234' },
+    'T1',
+  );
+  return svc.authenticate(t.accessToken);
+}
+async function userWith(o: Scope, username: string, roles: RoleName[], pin?: string) {
+  await svc.createUser(o, {
+    username,
+    displayName: username,
+    password: PASSWORD,
+    roles,
+    ...(pin ? { pin } : {}),
+  });
+  return svc.authenticate((await svc.login(username, PASSWORD, 'T1')).accessToken);
+}
+const actions = () => repo.state.audit.map((e) => e.action);
+
+describe('setup (first run)', () => {
+  it('creates the owner once, then refuses with SETUP_ALREADY_DONE', async () => {
+    expect(await svc.setupRequired()).toBe(true);
+    const o = await owner();
+    expect(o.roles).toEqual(['owner']);
+    expect(await svc.setupRequired()).toBe(false);
+    await expect(
+      svc.setupOwner({ username: 'evil', displayName: 'x', password: PASSWORD }, 'T1'),
+    ).rejects.toMatchObject({ code: 'SETUP_ALREADY_DONE' });
+    expect(repo.state.users.size).toBe(1);
+  });
+});
+
+describe('USR-001 users', () => {
+  it('rejects a duplicate username (case-insensitive by normalisation)', async () => {
+    const o = await owner();
+    await svc.createUser(o, {
+      username: 'ali',
+      displayName: 'Ali',
+      password: PASSWORD,
+      roles: ['cashier'],
+    });
+    await expect(
+      svc.createUser(o, {
+        username: 'ali',
+        displayName: 'Ali 2',
+        password: PASSWORD,
+        roles: ['cashier'],
+      }),
+    ).rejects.toMatchObject({ code: 'USER_USERNAME_TAKEN' });
+  });
+
+  it('a deactivated user cannot log in, and the record (name, history) is kept', async () => {
+    const o = await owner();
+    const v = await svc.createUser(o, {
+      username: 'ali',
+      displayName: 'Ali',
+      password: PASSWORD,
+      roles: ['cashier'],
+    });
+    await svc.updateUser(o, v.userId, { active: false });
+    await expect(svc.login('ali', PASSWORD, 'T1')).rejects.toMatchObject({
+      code: 'AUTH_INVALID_CREDENTIALS',
+    });
+    const list = await svc.listUsers(o);
+    expect(list.find((u) => u.userId === v.userId)).toMatchObject({
+      username: 'ali',
+      displayName: 'Ali',
+      active: false,
+    });
+    expect(actions()).toContain('user.deactivate');
+  });
+
+  it('never stores or returns a secret in clear', async () => {
+    const o = await owner();
+    const v = await svc.createUser(o, {
+      username: 'ali',
+      displayName: 'Ali',
+      password: PASSWORD,
+      roles: ['cashier'],
+      pin: '4321',
+    });
+    expect(JSON.stringify(v)).not.toContain(PASSWORD);
+    const stored = repo.state.users.get(v.userId);
+    expect(stored?.passwordHash).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
+    expect(stored?.pinHash).not.toContain('4321');
+    expect(JSON.stringify(repo.state.audit)).not.toContain(PASSWORD);
+  });
+
+  it('keeps at least one active owner (USER_LAST_OWNER)', async () => {
+    const o = await owner();
+    await expect(svc.updateUser(o, o.userId, { active: false })).rejects.toMatchObject({
+      code: 'USER_LAST_OWNER',
+    });
+    await expect(svc.updateUser(o, o.userId, { roles: ['manager'] })).rejects.toMatchObject({
+      code: 'USER_LAST_OWNER',
+    });
+  });
+});
+
+describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
+  // Row by row from the architecture table; "approval" cells are listed separately.
+  const TABLE: Record<string, Record<RoleName, '✓' | '—' | 'approval'>> = {
+    'sale.sell': {
+      owner: '✓',
+      manager: '✓',
+      cashier: '✓',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '—',
+    },
+    'sale.void.beforeSend': {
+      owner: '✓',
+      manager: '✓',
+      cashier: '✓',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '—',
+    },
+    'sale.void.afterSend': {
+      owner: '✓',
+      manager: '✓',
+      cashier: 'approval',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '—',
+    },
+    'sale.refund': {
+      owner: '✓',
+      manager: '✓',
+      cashier: 'approval',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '—',
+    },
+    'discount.withinLimit': {
+      owner: '✓',
+      manager: '✓',
+      cashier: '✓',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '—',
+    },
+    'discount.aboveLimit': {
+      owner: '✓',
+      manager: '✓',
+      cashier: '—',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '—',
+    },
+    'menu.change': {
+      owner: '✓',
+      manager: '✓',
+      cashier: '—',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '—',
+    },
+    'stock.adjust': {
+      owner: '✓',
+      manager: '✓',
+      cashier: '—',
+      barista: '—',
+      storekeeper: '✓',
+      accountant: '—',
+      auditor: '—',
+    },
+    'purchasing.manage': {
+      owner: '✓',
+      manager: '✓',
+      cashier: '—',
+      barista: '—',
+      storekeeper: '✓',
+      accountant: '—',
+      auditor: '—',
+    },
+    'finance.journal': {
+      owner: '✓',
+      manager: '—',
+      cashier: '—',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '✓',
+      auditor: '—',
+    },
+    'users.manage': {
+      owner: '✓',
+      manager: '✓',
+      cashier: '—',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '—',
+    },
+    'audit.read': {
+      owner: '✓',
+      manager: '✓',
+      cashier: '—',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '✓',
+    },
+    'admin.license': {
+      owner: '✓',
+      manager: '—',
+      cashier: '—',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '—',
+    },
+    'admin.backup': {
+      owner: '✓',
+      manager: '—',
+      cashier: '—',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '—',
+    },
+    'admin.settings': {
+      owner: '✓',
+      manager: '—',
+      cashier: '—',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '—',
+    },
+    // Reports row: owner/manager all, cashier own shift, storekeeper stock, accountant finance, auditor read-only.
+    'reports.all': {
+      owner: '✓',
+      manager: '✓',
+      cashier: '—',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '—',
+    },
+    'reports.ownShift': {
+      owner: '—',
+      manager: '—',
+      cashier: '✓',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '—',
+    },
+    'reports.stock': {
+      owner: '—',
+      manager: '—',
+      cashier: '—',
+      barista: '—',
+      storekeeper: '✓',
+      accountant: '—',
+      auditor: '—',
+    },
+    'reports.finance': {
+      owner: '—',
+      manager: '—',
+      cashier: '—',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '✓',
+      auditor: '—',
+    },
+    'reports.readOnly': {
+      owner: '—',
+      manager: '—',
+      cashier: '—',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '✓',
+    },
+  };
+
+  it('covers every permission', () => {
+    expect(Object.keys(TABLE).sort()).toEqual([...PERMISSIONS].sort());
+  });
+
+  it.each(ROLE_NAMES)('role %s has exactly its ✓ cells', (role) => {
+    const expected = Object.entries(TABLE)
+      .filter(([, row]) => row[role] === '✓')
+      .map(([p]) => p)
+      .sort();
+    expect([...ROLE_PERMISSIONS[role]].sort()).toEqual(expected);
+    const approval = Object.entries(TABLE)
+      .filter(([, row]) => row[role] === 'approval')
+      .map(([p]) => p)
+      .sort();
+    expect([...(ROLE_PERMISSIONS_WITH_APPROVAL[role] ?? [])].sort()).toEqual(approval);
+  });
+});
+
+describe('USR-003 login, PIN, lockout', () => {
+  it('password login returns tokens and a session user, and audits success', async () => {
+    await owner();
+    const t = await svc.login('mona', PASSWORD, 'T1');
+    expect(t.user).toMatchObject({ username: 'mona', method: 'password', roles: ['owner'] });
+    expect(actions()).toContain('auth.login.succeeded');
+  });
+
+  it('no user enumeration: unknown user and wrong password give the same error, both audited', async () => {
+    await owner();
+    const a = await svc.login('nobody', PASSWORD, 'T1').catch((e: unknown) => e);
+    const b = await svc.login('mona', 'wrong password', 'T1').catch((e: unknown) => e);
+    expect(a).toMatchObject({
+      code: 'AUTH_INVALID_CREDENTIALS',
+      message: 'Wrong username or password.',
+    });
+    expect(b).toMatchObject({
+      code: 'AUTH_INVALID_CREDENTIALS',
+      message: 'Wrong username or password.',
+    });
+    const failed = repo.state.audit.filter((e) => e.action === 'auth.login.failed');
+    expect(failed).toHaveLength(2);
+    expect(JSON.stringify(failed)).not.toContain('nobody'); // username is hashed in the payload
+  });
+
+  it('locks after 5 failures for 15 minutes; the right password then says AUTH_LOCKED; it expires', async () => {
+    await owner();
+    for (let i = 0; i < 5; i++) {
+      await expect(svc.login('mona', 'wrong password', 'T1')).rejects.toMatchObject({
+        code: 'AUTH_INVALID_CREDENTIALS',
+      });
+    }
+    expect(actions()).toContain('auth.lockout');
+    await expect(svc.login('mona', PASSWORD, 'T1')).rejects.toMatchObject({ code: 'AUTH_LOCKED' });
+    // Guessing while locked does not extend the lock.
+    await expect(svc.login('mona', 'wrong password', 'T1')).rejects.toMatchObject({
+      code: 'AUTH_INVALID_CREDENTIALS',
+    });
+    now = new Date(T0.getTime() + 16 * 60_000);
+    await expect(svc.login('mona', PASSWORD, 'T1')).resolves.toMatchObject({
+      user: { username: 'mona' },
+    });
+  });
+
+  it('PIN login works for a seller with a PIN, and is refused for admin actions', async () => {
+    const o = await owner();
+    await svc.createUser(o, {
+      username: 'ali',
+      displayName: 'Ali',
+      password: PASSWORD,
+      roles: ['cashier'],
+      pin: '2468',
+    });
+    const t = await svc.loginPin('ali', '2468', 'T1');
+    expect(t.user.method).toBe('pin');
+    const ownerPin = await svc.authenticate((await svc.loginPin('mona', '1234', 'T1')).accessToken);
+    expect(() => {
+      svc.authorize(ownerPin, 'users.manage');
+    }).toThrow(expect.objectContaining({ code: 'AUTH_PASSWORD_REQUIRED' }) as Error);
+  });
+
+  it('PIN login is refused (same error) for a user who may not sell', async () => {
+    const o = await owner();
+    await svc.createUser(o, {
+      username: 'sara',
+      displayName: 'Sara',
+      password: PASSWORD,
+      roles: ['accountant'],
+      pin: '1357',
+    });
+    await expect(svc.loginPin('sara', '1357', 'T1')).rejects.toMatchObject({
+      code: 'AUTH_INVALID_CREDENTIALS',
+    });
+  });
+});
+
+describe('GLB-007 authorization where the data lives', () => {
+  it('a cashier calling a manager-only use case directly is denied', async () => {
+    const o = await owner();
+    const cashier = await userWith(o, 'ali', ['cashier']);
+    await expect(svc.listUsers(cashier)).rejects.toMatchObject({ code: 'AUTH_FORBIDDEN' });
+    await expect(
+      svc.createUser(cashier, {
+        username: 'x1',
+        displayName: 'x',
+        password: PASSWORD,
+        roles: ['cashier'],
+      }),
+    ).rejects.toMatchObject({ code: 'AUTH_FORBIDDEN' });
+  });
+
+  it('no privilege escalation: a manager cannot grant owner or edit an owner', async () => {
+    const o = await owner();
+    const manager = await userWith(o, 'hany', ['manager']);
+    await expect(
+      svc.createUser(manager, {
+        username: 'boss',
+        displayName: 'x',
+        password: PASSWORD,
+        roles: ['owner'],
+      }),
+    ).rejects.toMatchObject({ code: 'AUTH_FORBIDDEN' });
+    await expect(
+      svc.updateUser(manager, manager.userId, { roles: ['owner'] }),
+    ).rejects.toMatchObject({
+      code: 'AUTH_FORBIDDEN',
+    });
+    await expect(svc.updateUser(manager, o.userId, { active: false })).rejects.toMatchObject({
+      code: 'AUTH_FORBIDDEN',
+    });
+  });
+
+  it('role removed mid-session takes effect on the next request', async () => {
+    const o = await owner();
+    const manager = await userWith(o, 'hany', ['manager']);
+    const token = (await svc.login('hany', PASSWORD, 'T1')).accessToken;
+    await svc.updateUser(o, manager.userId, { roles: ['cashier'] });
+    const again = await svc.authenticate(token);
+    await expect(svc.listUsers(again)).rejects.toMatchObject({ code: 'AUTH_FORBIDDEN' });
+  });
+
+  it('deactivated mid-session: the next request fails', async () => {
+    const o = await owner();
+    const cashier = await userWith(o, 'ali', ['cashier']);
+    const token = (await svc.login('ali', PASSWORD, 'T1')).accessToken;
+    await svc.updateUser(o, cashier.userId, { active: false });
+    await expect(svc.authenticate(token)).rejects.toMatchObject({ code: 'AUTH_SESSION_EXPIRED' });
+  });
+
+  it('no role: a user whose roles grant nothing is denied everything', async () => {
+    const o = await owner();
+    const barista = await userWith(o, 'nour', ['barista']);
+    expect(barista.permissions.size).toBe(0);
+    for (const p of PERMISSIONS) {
+      expect(() => {
+        svc.authorize(barista, p);
+      }).toThrow(expect.objectContaining({ code: 'AUTH_FORBIDDEN' }) as Error);
+    }
+  });
+});
+
+describe('sessions', () => {
+  it('refresh rotates: the old refresh token is dead, the new one works', async () => {
+    await owner();
+    const t1 = await svc.login('mona', PASSWORD, 'T1');
+    const t2 = await svc.refresh(t1.refreshToken);
+    expect(t2.refreshToken).not.toBe(t1.refreshToken);
+    await expect(svc.refresh(t1.refreshToken)).rejects.toMatchObject({
+      code: 'AUTH_SESSION_EXPIRED',
+    });
+    await expect(svc.authenticate(t1.accessToken)).rejects.toMatchObject({
+      code: 'AUTH_SESSION_EXPIRED',
+    });
+    await expect(svc.authenticate(t2.accessToken)).resolves.toMatchObject({ roles: ['owner'] });
+  });
+
+  it('logout revokes the session at once; the access token stops working', async () => {
+    await owner();
+    const t = await svc.login('mona', PASSWORD, 'T1');
+    await svc.logout(await svc.authenticate(t.accessToken));
+    await expect(svc.authenticate(t.accessToken)).rejects.toMatchObject({
+      code: 'AUTH_SESSION_EXPIRED',
+    });
+    await expect(svc.refresh(t.refreshToken)).rejects.toMatchObject({
+      code: 'AUTH_SESSION_EXPIRED',
+    });
+  });
+
+  it('access tokens expire after 15 minutes; refresh tokens after 12 hours', async () => {
+    await owner();
+    const t = await svc.login('mona', PASSWORD, 'T1');
+    now = new Date(T0.getTime() + 16 * 60_000);
+    await expect(svc.authenticate(t.accessToken)).rejects.toMatchObject({
+      code: 'AUTH_SESSION_EXPIRED',
+    });
+    now = new Date(T0.getTime() + 13 * 3_600_000);
+    await expect(svc.refresh(t.refreshToken)).rejects.toMatchObject({
+      code: 'AUTH_SESSION_EXPIRED',
+    });
+  });
+
+  it('a forged or foreign-key token is AUTH_REQUIRED', async () => {
+    await owner();
+    const other = jwtIssuer(randomBytes(32).toString('base64url'), () => now);
+    const forged = await other.sign({ sub: 'x', sid: 'y', amr: 'password' });
+    await expect(svc.authenticate(forged.token)).rejects.toMatchObject({ code: 'AUTH_REQUIRED' });
+    await expect(svc.authenticate(undefined)).rejects.toMatchObject({ code: 'AUTH_REQUIRED' });
+  });
+});
+
+describe('AUD-001 hash chain', () => {
+  async function filled() {
+    const o = await owner();
+    await svc.createUser(o, {
+      username: 'ali',
+      displayName: 'Ali',
+      password: PASSWORD,
+      roles: ['cashier'],
+    });
+    await svc.login('ali', 'wrong password', 'T1').catch(() => undefined);
+    await svc.login('ali', PASSWORD, 'T1');
+    return o;
+  }
+
+  it('links every entry to the previous hash, from genesis', async () => {
+    const o = await filled();
+    const r = await svc.verifyAudit(o);
+    expect(r).toEqual({ ok: true, count: repo.state.audit.length, firstBadSeq: null });
+    expect(repo.state.audit[0]?.prevHash).toBe(GENESIS_HASH);
+  });
+
+  it.each([
+    [
+      'an edited payload',
+      (a: MemoryAuthRepo) => {
+        const e = a.state.audit[2];
+        if (e) e.payload = { tampered: true };
+      },
+      3,
+    ],
+    [
+      'a deleted entry',
+      (a: MemoryAuthRepo) => {
+        a.state.audit.splice(1, 1);
+      },
+      3,
+    ],
+    [
+      'two entries swapped',
+      (a: MemoryAuthRepo) => {
+        const [x, y] = [a.state.audit[1], a.state.audit[2]];
+        if (x && y) {
+          a.state.audit[1] = { ...y, seq: 2 };
+          a.state.audit[2] = { ...x, seq: 3 };
+        }
+      },
+      2,
+    ],
+    [
+      'the newest entry removed (truncation)',
+      (a: MemoryAuthRepo) => {
+        a.state.audit.pop();
+      },
+      'head',
+    ],
+    [
+      'a re-hashed edit (chain recomputed from that point is still caught downstream)',
+      (a: MemoryAuthRepo) => {
+        const e = a.state.audit[1];
+        if (e) {
+          e.actorId = 'someone-else';
+          e.hash = auditHash(e.prevHash, e);
+        }
+      },
+      3,
+    ],
+  ] as const)('detects %s', async (_name, tamper, bad) => {
+    const o = await filled();
+    const head = repo.state.head;
+    tamper(repo);
+    const r = await svc.verifyAudit(o);
+    expect(r.ok).toBe(false);
+    expect(r.firstBadSeq).toBe(bad === 'head' ? head : bad);
+  });
+
+  it('only users with audit.read may verify', async () => {
+    const o = await owner();
+    const cashier = await userWith(o, 'ali', ['cashier']);
+    await expect(svc.verifyAudit(cashier)).rejects.toMatchObject({ code: 'AUTH_FORBIDDEN' });
+  });
+});
+
+describe('AUD-002 / GLB-009 audit coverage', () => {
+  // One trigger per implemented sensitive action; a new implemented action without a trigger fails.
+  const TRIGGERS: Record<string, () => Promise<unknown>> = {
+    'auth.login.succeeded': () => svc.login('mona', PASSWORD, 'T1'),
+    'auth.login.failed': () => svc.login('mona', 'wrong password', 'T1').catch(() => undefined),
+    'auth.lockout': async () => {
+      for (let i = 0; i < 5; i++)
+        await svc.login('ali', 'wrong password', 'T1').catch(() => undefined);
+    },
+    'auth.login.locked': () => svc.login('ali', PASSWORD, 'T1').catch(() => undefined),
+    'auth.logout': async () => {
+      const t = await svc.login('mona', PASSWORD, 'T1');
+      await svc.logout(await svc.authenticate(t.accessToken));
+    },
+    'user.create': async () => {
+      const o = await svc.authenticate((await svc.login('mona', PASSWORD, 'T1')).accessToken);
+      await svc.createUser(o, {
+        username: 'zed',
+        displayName: 'Zed',
+        password: PASSWORD,
+        roles: ['barista'],
+      });
+    },
+    'user.update': async () => {
+      const o = await svc.authenticate((await svc.login('mona', PASSWORD, 'T1')).accessToken);
+      const z = (await svc.listUsers(o)).find((u) => u.username === 'zed');
+      await svc.updateUser(o, z?.userId ?? '', { displayName: 'Zed B' });
+    },
+    'user.deactivate': async () => {
+      const o = await svc.authenticate((await svc.login('mona', PASSWORD, 'T1')).accessToken);
+      const z = (await svc.listUsers(o)).find((u) => u.username === 'zed');
+      await svc.updateUser(o, z?.userId ?? '', { active: false });
+    },
+  };
+
+  it('every implemented sensitive action has a trigger', () => {
+    const implemented = Object.entries(AUDITED_ACTIONS)
+      .filter(([, v]) => v.status === 'implemented')
+      .map(([k]) => k)
+      .sort();
+    expect(Object.keys(TRIGGERS).sort()).toEqual(implemented);
+  });
+
+  it('every planned sensitive action names the slice that owns it', () => {
+    for (const [action, v] of Object.entries(AUDITED_ACTIONS)) {
+      expect(v.slice, action).toMatch(/^\d+\.(\d+|x)$/);
+    }
+  });
+
+  it('each implemented action produces its audit event', async () => {
+    const o = await owner();
+    await svc.createUser(o, {
+      username: 'ali',
+      displayName: 'Ali',
+      password: PASSWORD,
+      roles: ['cashier'],
+    });
+    for (const [action, trigger] of Object.entries(TRIGGERS)) {
+      const before = repo.state.audit.filter((e) => e.action === action).length;
+      await trigger();
+      const after = repo.state.audit.filter((e) => e.action === action).length;
+      expect(after, action).toBeGreaterThan(before);
+    }
+  });
+});

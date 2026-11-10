@@ -43,6 +43,10 @@ export type Credentials = z.infer<typeof Credentials>;
 export const StoreNodeConfig = z.strictObject({
   port: Port,
   tokenSha256: z.string().regex(/^[0-9a-f]{64}$/),
+  /** The configured store (04-DATA-MODEL §1.8: every record carries it). Fixed at install. */
+  storeId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
+  /** HMAC key for user access tokens (32 random bytes, base64url). Never leaves this file. */
+  authSecret: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   mongo: z.strictObject({
     port: Port,
     replicaSet: z.literal('rs0'),
