@@ -103,6 +103,19 @@ export class MemoryAuthRepo implements AuthRepo {
     s.revokedAt = at;
     return Promise.resolve(true);
   }
+  revokeUserSessions(storeId: string, userId: string, at: string) {
+    let n = 0;
+    for (const s of this.state.sessions.values()) {
+      if (s.storeId === storeId && s.userId === userId && s.revokedAt === null) {
+        s.revokedAt = at;
+        n += 1;
+      }
+    }
+    return Promise.resolve(n);
+  }
+  guardUsers() {
+    return Promise.resolve(); // single-threaded: nothing to serialise
+  }
   appendAudit(e: AuditInput) {
     const seq = this.state.head + 1;
     const prevHash = this.state.audit.at(-1)?.hash ?? GENESIS_HASH;

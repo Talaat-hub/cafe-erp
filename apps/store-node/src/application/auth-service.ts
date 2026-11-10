@@ -8,6 +8,7 @@ import {
   type SessionUser,
   type UserView,
 } from '@cafe-erp/contracts/auth';
+import type { AuditedAction } from '@cafe-erp/contracts/audit';
 import { ERROR_CODES } from '@cafe-erp/contracts/errors';
 import {
   AFTER_SUCCESS,
@@ -55,8 +56,9 @@ export interface AuthDeps {
   lockout?: LockoutPolicy;
 }
 
-const invalid = () =>
-  new AppError(ERROR_CODES.AUTH_INVALID_CREDENTIALS, 'Wrong username or password.');
+/** One answer for every sign-in failure: wrong secret, unknown user, inactive or locked. */
+export const INVALID_MESSAGE = 'Wrong username or password, or the account is locked for a while.';
+const invalid = () => new AppError(ERROR_CODES.AUTH_INVALID_CREDENTIALS, INVALID_MESSAGE);
 
 export class AuthService {
   private readonly repo: AuthRepo;
@@ -88,6 +90,7 @@ export class AuthService {
     const at = this.now().toISOString();
     const user = await this.newUser(r, ['owner'], 'system', at);
     const tokens = await this.repo.transaction(async (tx) => {
+      await tx.guardUsers(this.storeId); // two parallel setups conflict here instead of both winning
       if ((await tx.countUsers(this.storeId)) > 0) {
         throw new AppError(ERROR_CODES.SETUP_ALREADY_DONE, 'Setup is already complete.');
       }
@@ -128,41 +131,36 @@ export class AuthService {
 
     if (user === null || encoded === null || !user.active || !posAllowed) {
       // Same answer and similar time whether or not the user exists (USR-003: no enumeration).
+      // The attempted username is not recorded: it may be a mistyped password.
       await this.d.hasher.verifyDummy(secret);
       await this.repo.transaction((tx) =>
         this.audit(tx, user?._id ?? 'anonymous', 'auth.login.failed', user?._id ?? 'unknown', {
           method,
           reason: user === null ? 'unknown-user' : !user.active ? 'inactive' : 'not-permitted',
-          usernameHash: sha256(username).slice(0, 16),
         }),
       );
       throw invalid();
     }
 
-    const ok = await this.d.hasher.verify(secret, encoded);
-    if (ok && isLocked(user, now)) {
-      // Revealed only to someone who knows the secret.
+    if (isLocked(user, now)) {
+      // While locked, every answer is the same and nothing is counted: the lock is no oracle for
+      // the right secret (security review 1.4 #1), and guessing does not extend it.
+      await this.d.hasher.verifyDummy(secret);
       await this.repo.transaction((tx) =>
-        this.audit(tx, user._id, 'auth.login.locked', user._id, {
-          method,
-          lockedUntil: user.lockedUntil,
-        }),
-      );
-      throw new AppError(
-        ERROR_CODES.AUTH_LOCKED,
-        `Account locked until ${user.lockedUntil ?? ''}.`,
-      );
-    }
-    if (!ok && isLocked(user, now)) {
-      // Audited, but not counted: a locked account's lock is not extended by more guesses.
-      await this.repo.transaction((tx) =>
-        this.audit(tx, user._id, 'auth.login.failed', user._id, { method, reason: 'locked' }),
+        this.audit(tx, user._id, 'auth.login.locked', user._id, { method }),
       );
       throw invalid();
     }
-    if (!ok) {
-      await this.repo.transaction(async (tx) => {
-        const fresh = (await tx.findUserById(this.storeId, user._id)) ?? user;
+
+    const ok = await this.d.hasher.verify(secret, encoded);
+    const outcome = await this.repo.transaction(async (tx) => {
+      // Re-read inside the transaction: a parallel burst may have locked the account meanwhile.
+      const fresh = (await tx.findUserById(this.storeId, user._id)) ?? user;
+      if (isLocked(fresh, now)) {
+        await this.audit(tx, user._id, 'auth.login.locked', user._id, { method });
+        return null;
+      }
+      if (!ok) {
         const next = afterFailure(fresh, now, this.lockout);
         await tx.updateUser(this.storeId, fresh._id, fresh.version, {
           failedAttempts: next.failedAttempts,
@@ -180,12 +178,8 @@ export class AuthService {
             threshold: this.lockout.threshold,
           });
         }
-      });
-      throw invalid();
-    }
-
-    return this.repo.transaction(async (tx) => {
-      const fresh = (await tx.findUserById(this.storeId, user._id)) ?? user;
+        return null;
+      }
       if (fresh.failedAttempts !== 0 || fresh.lockedUntil !== null) {
         await tx.updateUser(this.storeId, fresh._id, fresh.version, {
           ...AFTER_SUCCESS,
@@ -196,23 +190,39 @@ export class AuthService {
       await this.audit(tx, user._id, 'auth.login.succeeded', user._id, { method, terminalId });
       return this.openSession(tx, fresh, method, terminalId, at);
     });
+    // Thrown after the transaction so the failure's audit entry is committed.
+    if (outcome === null) throw invalid();
+    return outcome;
   }
 
-  /** Rotates the refresh token: the old one is revoked; reusing it fails (11-SECURITY §6). */
+  /**
+   * Rotates the refresh token (11-SECURITY §6). The new session keeps the original expiry, so
+   * refreshing never extends a session beyond 12 hours. Presenting an already-rotated token means
+   * it was copied: every session of that user is revoked and the reuse is audited.
+   */
   async refresh(refreshToken: string): Promise<SessionTokens> {
     const at = this.now().toISOString();
-    return this.repo.transaction(async (tx) => {
+    const expired = () =>
+      new AppError(ERROR_CODES.AUTH_SESSION_EXPIRED, 'Session expired; sign in again.');
+    const outcome = await this.repo.transaction(async (tx) => {
       const s = await tx.findSessionByTokenHash(this.storeId, sha256(refreshToken));
-      if (s === null || s.revokedAt !== null || Date.parse(s.expiresAt) <= Date.parse(at)) {
-        throw new AppError(ERROR_CODES.AUTH_SESSION_EXPIRED, 'Session expired; sign in again.');
+      if (s === null) return null;
+      if (s.revokedAt !== null) {
+        const n = await tx.revokeUserSessions(this.storeId, s.userId, at);
+        await this.audit(tx, s.userId, 'auth.refresh.reuse', s.userId, {
+          sessionId: s._id,
+          revoked: n,
+        });
+        return null;
       }
+      if (Date.parse(s.expiresAt) <= Date.parse(at)) return null;
       const user = await tx.findUserById(this.storeId, s.userId);
-      if (user === null || !user.active) {
-        throw new AppError(ERROR_CODES.AUTH_SESSION_EXPIRED, 'Session expired; sign in again.');
-      }
+      if (user === null || !user.active) return null;
       await tx.revokeSession(this.storeId, s._id, at);
-      return this.openSession(tx, user, s.method, s.terminalId, at);
+      return this.openSession(tx, user, s.method, s.terminalId, at, s.expiresAt);
     });
+    if (outcome === null) throw expired();
+    return outcome;
   }
 
   async logout(scope: Scope): Promise<void> {
@@ -329,6 +339,7 @@ export class AuthService {
     if (r.password !== undefined || r.active === true) Object.assign(set, AFTER_SUCCESS);
 
     const updated = await this.repo.transaction(async (tx) => {
+      await tx.guardUsers(this.storeId); // owner count checks are not skewed by a parallel change
       const target = await tx.findUserById(this.storeId, id);
       if (target === null) throw new AppError(ERROR_CODES.USER_NOT_FOUND, 'User not found.');
       const roles = await tx.roles(this.storeId);
@@ -359,12 +370,18 @@ export class AuthService {
         }
       }
       await tx.updateUser(this.storeId, id, target.version, set);
+      // A new password or PIN, or a deactivation, ends that user's sessions at once.
+      const revoked =
+        r.password !== undefined || r.pin !== undefined || r.active === false
+          ? await tx.revokeUserSessions(this.storeId, id, at)
+          : 0;
       await this.audit(
         tx,
         scope.userId,
         r.active === false ? 'user.deactivate' : 'user.update',
         id,
         {
+          sessionsRevoked: revoked,
           fields: Object.keys(r).sort(),
           ...(r.roles === undefined
             ? {}
@@ -481,6 +498,7 @@ export class AuthService {
     method: 'password' | 'pin',
     terminalId: string,
     at: string,
+    expiresAt: string = new Date(Date.parse(at) + REFRESH_HOURS * 3_600_000).toISOString(),
   ): Promise<SessionTokens> {
     const refreshToken = randomBytes(32).toString('base64url');
     const s: SessionRecord = {
@@ -491,7 +509,7 @@ export class AuthService {
       method,
       terminalId,
       createdAt: at,
-      expiresAt: new Date(Date.parse(at) + REFRESH_HOURS * 3_600_000).toISOString(),
+      expiresAt,
       revokedAt: null,
     };
     await tx.insertSession(s);
@@ -507,7 +525,7 @@ export class AuthService {
   private async audit(
     tx: AuthRepo,
     actorId: string,
-    action: string,
+    action: AuditedAction,
     entityId: string,
     payload: Record<string, unknown>,
   ): Promise<void> {

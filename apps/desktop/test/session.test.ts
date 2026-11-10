@@ -129,4 +129,33 @@ describe('DesktopSession (tokens stay in main, 11-SECURITY §6)', () => {
     expect(f.calls.find((c) => c.path === '/api/v1/auth/logout')?.userToken).toBe('access-1');
     await expect(s.accessToken()).resolves.toBeNull();
   });
+
+  it('a maintenance answer (503) keeps the user signed in', async () => {
+    const f = fake({
+      '/api/v1/auth/login': () => ({ ok: true, data: tokens(1, in15) }),
+      '/api/v1/auth/me': () => ({ ok: false, error: { code: 'HEALTH_DB_DOWN', message: 'x' } }),
+    });
+    const s = new DesktopSession(f.call, () => T0);
+    await s.login({});
+    await expect(s.state()).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'HEALTH_DB_DOWN' },
+    });
+    await expect(s.accessToken()).resolves.toBe('access-1');
+  });
+
+  it('signing in again revokes the previous session first', async () => {
+    let n = 0;
+    const f = fake({
+      '/api/v1/auth/login': () => ({ ok: true, data: tokens(++n, in15) }),
+      '/api/v1/auth/logout': () => ({ ok: true, data: null }),
+    });
+    const s = new DesktopSession(f.call, () => T0);
+    await s.login({});
+    await s.login({});
+    expect(f.calls.filter((c) => c.path === '/api/v1/auth/logout').map((c) => c.userToken)).toEqual(
+      ['access-1'],
+    );
+    await expect(s.accessToken()).resolves.toBe('access-2');
+  });
 });

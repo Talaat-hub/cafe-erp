@@ -21,6 +21,12 @@ const API = {
 /** Refresh this long before the access token expires. */
 const REFRESH_EARLY_MS = 60_000;
 
+/** Only these mean the session itself is gone; maintenance answers (503s) keep the user signed in. */
+const SESSION_GONE: readonly string[] = [
+  ERROR_CODES.AUTH_SESSION_EXPIRED,
+  ERROR_CODES.AUTH_REQUIRED,
+];
+
 /**
  * The signed-in session, held by the main process only (11-SECURITY §6: the renderer never
  * receives an access or refresh token). In memory: closing the app signs the user out, so no token
@@ -50,6 +56,13 @@ export class DesktopSession {
     };
   }
 
+  /** A new sign-in replaces the current one: revoke it first so it does not stay live. */
+  private async endCurrent(): Promise<void> {
+    const token = this.tokens?.accessToken;
+    this.tokens = null;
+    if (token !== undefined) await this.call(null, 'POST', API.logout, { userToken: token });
+  }
+
   private async adopt(r: RpcResult<SessionTokens | null>): Promise<RpcResult<AuthState>> {
     if (!r.ok) return r;
     if (r.data === null) return this.signedOutOrSetup();
@@ -67,8 +80,7 @@ export class DesktopSession {
       body: { refreshToken: this.tokens.refreshToken },
     });
     if (!r.ok || r.data === null) {
-      if (!r.ok && r.error.code === ERROR_CODES.STORE_NODE_UNAVAILABLE)
-        return this.tokens.accessToken;
+      if (!r.ok && !SESSION_GONE.includes(r.error.code)) return this.tokens.accessToken;
       this.tokens = null;
       return null;
     }
@@ -82,28 +94,29 @@ export class DesktopSession {
     if (token === null) return this.signedOutOrSetup();
     const me = await this.call(SessionUser, 'GET', API.me, { userToken: token });
     if (me.ok && me.data !== null) return this.signedIn(me.data);
-    if (!me.ok && me.error.code === ERROR_CODES.STORE_NODE_UNAVAILABLE) return me;
+    if (!me.ok && !SESSION_GONE.includes(me.error.code)) return me;
     this.tokens = null;
     return this.signedOutOrSetup();
   }
 
   async setupOwner(body: unknown): Promise<RpcResult<AuthState>> {
+    await this.endCurrent();
     return this.adopt(await this.call(SessionTokens, 'POST', API.setupOwner, { body }));
   }
 
   async login(body: unknown): Promise<RpcResult<AuthState>> {
+    await this.endCurrent();
     return this.adopt(await this.call(SessionTokens, 'POST', API.login, { body }));
   }
 
   async loginPin(body: unknown): Promise<RpcResult<AuthState>> {
+    await this.endCurrent();
     return this.adopt(await this.call(SessionTokens, 'POST', API.pin, { body }));
   }
 
   /** Revokes the session on the Store Node and forgets every token here, even if that call fails. */
   async logout(): Promise<RpcResult<AuthState>> {
-    const token = this.tokens?.accessToken;
-    this.tokens = null;
-    if (token !== undefined) await this.call(null, 'POST', API.logout, { userToken: token });
+    await this.endCurrent();
     return this.signedOutOrSetup();
   }
 }

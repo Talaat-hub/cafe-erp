@@ -145,6 +145,21 @@ export class MongoAuthRepo implements AuthRepo {
     );
     return r.modifiedCount === 1;
   }
+  async revokeUserSessions(storeId: string, userId: string, at: string) {
+    const r = await this.sessions().updateMany(
+      { storeId, userId, revokedAt: null },
+      { $set: { revokedAt: at } },
+      this.o,
+    );
+    return r.modifiedCount;
+  }
+  async guardUsers(storeId: string) {
+    await this.counters().updateOne(
+      { _id: `users-guard:${storeId}` },
+      { $inc: { value: 1 }, $set: { storeId } },
+      { ...this.o, upsert: true },
+    );
+  }
   async appendAudit(e: AuditInput) {
     const counter = await this.counters().findOneAndUpdate(
       { _id: `audit:${e.storeId}` },

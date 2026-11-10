@@ -6,10 +6,12 @@ import {
   ROLE_NAMES,
   ROLE_PERMISSIONS,
   ROLE_PERMISSIONS_WITH_APPROVAL,
+  permissionsOf,
   type RoleName,
 } from '@cafe-erp/contracts';
 import { auditHash, GENESIS_HASH } from '../src/application/audit-chain.ts';
-import { AuthService, type Scope } from '../src/application/auth-service.ts';
+import { AuthService, INVALID_MESSAGE, type Scope } from '../src/application/auth-service.ts';
+import type { SecretHasher } from '../src/application/ports.ts';
 import { argon2Hasher, jwtIssuer } from '../src/infrastructure/secrets.ts';
 import { MemoryAuthRepo } from './support/memory-auth-repo.ts';
 
@@ -322,6 +324,26 @@ describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
     expect(Object.keys(TABLE).sort()).toEqual([...PERMISSIONS].sort());
   });
 
+  it.each(ROLE_NAMES)(
+    'a signed-in %s is allowed exactly its permissions by authorize()',
+    async (role) => {
+      const o = await owner();
+      const scope = role === 'owner' ? o : await userWith(o, `user-${role}`, [role]);
+      const allowed = new Set(permissionsOf([role]));
+      for (const p of PERMISSIONS) {
+        if (allowed.has(p)) {
+          expect(() => {
+            svc.authorize(scope, p);
+          }, `${role} ${p}`).not.toThrow();
+        } else {
+          expect(() => {
+            svc.authorize(scope, p);
+          }, `${role} ${p}`).toThrow(expect.objectContaining({ code: 'AUTH_FORBIDDEN' }) as Error);
+        }
+      }
+    },
+  );
+
   it.each(ROLE_NAMES)('role %s has exactly its ✓ cells', (role) => {
     const expected = Object.entries(TABLE)
       .filter(([, row]) => row[role] === '✓')
@@ -350,18 +372,18 @@ describe('USR-003 login, PIN, lockout', () => {
     const b = await svc.login('mona', 'wrong password', 'T1').catch((e: unknown) => e);
     expect(a).toMatchObject({
       code: 'AUTH_INVALID_CREDENTIALS',
-      message: 'Wrong username or password.',
+      message: INVALID_MESSAGE,
     });
     expect(b).toMatchObject({
       code: 'AUTH_INVALID_CREDENTIALS',
-      message: 'Wrong username or password.',
+      message: INVALID_MESSAGE,
     });
     const failed = repo.state.audit.filter((e) => e.action === 'auth.login.failed');
     expect(failed).toHaveLength(2);
     expect(JSON.stringify(failed)).not.toContain('nobody'); // username is hashed in the payload
   });
 
-  it('locks after 5 failures for 15 minutes; the right password then says AUTH_LOCKED; it expires', async () => {
+  it('locks after 5 failures for 15 minutes; while locked, the right and the wrong secret get the same answer', async () => {
     await owner();
     for (let i = 0; i < 5; i++) {
       await expect(svc.login('mona', 'wrong password', 'T1')).rejects.toMatchObject({
@@ -369,15 +391,47 @@ describe('USR-003 login, PIN, lockout', () => {
       });
     }
     expect(actions()).toContain('auth.lockout');
-    await expect(svc.login('mona', PASSWORD, 'T1')).rejects.toMatchObject({ code: 'AUTH_LOCKED' });
-    // Guessing while locked does not extend the lock.
-    await expect(svc.login('mona', 'wrong password', 'T1')).rejects.toMatchObject({
-      code: 'AUTH_INVALID_CREDENTIALS',
-    });
-    now = new Date(T0.getTime() + 16 * 60_000);
+    // No oracle: the correct password while locked looks exactly like a wrong one (review 1.4 #1).
+    const right = await svc.login('mona', PASSWORD, 'T1').catch((e: unknown) => e);
+    const wrong = await svc.login('mona', 'wrong password', 'T1').catch((e: unknown) => e);
+    expect(right).toEqual(wrong);
+    expect(right).toMatchObject({ code: 'AUTH_INVALID_CREDENTIALS', message: INVALID_MESSAGE });
+    expect(actions().filter((a) => a === 'auth.login.locked')).toHaveLength(2);
+  });
+
+  it('guessing late in the lock does not extend it; the lock ends on time', async () => {
+    await owner();
+    for (let i = 0; i < 5; i++)
+      await svc.login('mona', 'wrong password', 'T1').catch(() => undefined);
+    now = new Date(T0.getTime() + 10 * 60_000);
+    for (let i = 0; i < 5; i++)
+      await svc.login('mona', 'wrong password', 'T1').catch(() => undefined);
+    now = new Date(T0.getTime() + 15 * 60_000 + 1_000); // just after the original lock ends
     await expect(svc.login('mona', PASSWORD, 'T1')).resolves.toMatchObject({
       user: { username: 'mona' },
     });
+  });
+
+  it('an unknown user costs one real hash computation (no timing enumeration)', async () => {
+    let dummies = 0;
+    const counting: SecretHasher = {
+      hash: (x) => argon2Hasher.hash(x),
+      verify: (x, e) => argon2Hasher.verify(x, e),
+      verifyDummy: async (x) => {
+        dummies += 1;
+        await argon2Hasher.verifyDummy(x);
+      },
+    };
+    const timed = new AuthService({
+      repo,
+      hasher: counting,
+      tokens: jwtIssuer(randomBytes(32).toString('base64url')),
+      storeId: STORE,
+    });
+    await expect(timed.login('ghost', PASSWORD, 'T1')).rejects.toMatchObject({
+      code: 'AUTH_INVALID_CREDENTIALS',
+    });
+    expect(dummies).toBe(1);
   });
 
   it('PIN login works for a seller with a PIN, and is refused for admin actions', async () => {
@@ -477,19 +531,100 @@ describe('GLB-007 authorization where the data lives', () => {
   });
 });
 
+describe('sessions (review 1.4 fixes)', () => {
+  it('refresh keeps the original 12-hour expiry: rotation never extends a session', async () => {
+    await owner();
+    let t = await svc.login('mona', PASSWORD, 'T1');
+    for (let h = 1; h <= 11; h++) {
+      now = new Date(T0.getTime() + h * 3_600_000);
+      t = await svc.refresh(t.refreshToken);
+    }
+    now = new Date(T0.getTime() + 12 * 3_600_000 + 1_000);
+    await expect(svc.refresh(t.refreshToken)).rejects.toMatchObject({
+      code: 'AUTH_SESSION_EXPIRED',
+    });
+  });
+
+  it('reusing a rotated refresh token revokes every session of that user and is audited', async () => {
+    await owner();
+    const t1 = await svc.login('mona', PASSWORD, 'T1');
+    const t2 = await svc.refresh(t1.refreshToken);
+    await expect(svc.refresh(t1.refreshToken)).rejects.toMatchObject({
+      code: 'AUTH_SESSION_EXPIRED',
+    });
+    await expect(svc.authenticate(t2.accessToken)).rejects.toMatchObject({
+      code: 'AUTH_SESSION_EXPIRED',
+    });
+    expect(actions()).toContain('auth.refresh.reuse');
+  });
+
+  it("a new password, a new PIN or deactivation ends the user's sessions at once", async () => {
+    const o = await owner();
+    for (const change of [
+      { password: 'another pass 2' },
+      { pin: '9999' },
+      { active: false },
+    ] as const) {
+      const name = `u${String(Object.keys(change)[0])}`;
+      await svc.createUser(o, {
+        username: name,
+        displayName: name,
+        password: PASSWORD,
+        roles: ['cashier'],
+        pin: '1111',
+      });
+      const t = await svc.login(name, PASSWORD, 'T1');
+      const id = (await svc.authenticate(t.accessToken)).userId;
+      await svc.updateUser(o, id, change);
+      await expect(svc.authenticate(t.accessToken)).rejects.toMatchObject({
+        code: 'AUTH_SESSION_EXPIRED',
+      });
+      await expect(svc.refresh(t.refreshToken)).rejects.toMatchObject({
+        code: 'AUTH_SESSION_EXPIRED',
+      });
+    }
+  });
+});
+
+describe('store scoping (11-SECURITY §7: store mismatch)', () => {
+  it('a token and a username from one store mean nothing in another', async () => {
+    await owner();
+    const issuer = jwtIssuer(randomBytes(32).toString('base64url'), () => now);
+    const store1 = new AuthService({
+      repo,
+      hasher: argon2Hasher,
+      tokens: issuer,
+      storeId: STORE,
+      clock: () => now,
+    });
+    const store2 = new AuthService({
+      repo,
+      hasher: argon2Hasher,
+      tokens: issuer,
+      storeId: 'store-2',
+      clock: () => now,
+    });
+    const t = await store1.login('mona', PASSWORD, 'T1');
+    await expect(store2.authenticate(t.accessToken)).rejects.toMatchObject({
+      code: 'AUTH_SESSION_EXPIRED',
+    });
+    await expect(store2.login('mona', PASSWORD, 'T1')).rejects.toMatchObject({
+      code: 'AUTH_INVALID_CREDENTIALS',
+    });
+  });
+});
+
 describe('sessions', () => {
   it('refresh rotates: the old refresh token is dead, the new one works', async () => {
     await owner();
     const t1 = await svc.login('mona', PASSWORD, 'T1');
     const t2 = await svc.refresh(t1.refreshToken);
     expect(t2.refreshToken).not.toBe(t1.refreshToken);
-    await expect(svc.refresh(t1.refreshToken)).rejects.toMatchObject({
-      code: 'AUTH_SESSION_EXPIRED',
-    });
     await expect(svc.authenticate(t1.accessToken)).rejects.toMatchObject({
       code: 'AUTH_SESSION_EXPIRED',
     });
     await expect(svc.authenticate(t2.accessToken)).resolves.toMatchObject({ roles: ['owner'] });
+    // (Reusing t1's refresh token is covered by the reuse test: it revokes everything.)
   });
 
   it('logout revokes the session at once; the access token stops working', async () => {
@@ -618,6 +753,11 @@ describe('AUD-002 / GLB-009 audit coverage', () => {
         await svc.login('ali', 'wrong password', 'T1').catch(() => undefined);
     },
     'auth.login.locked': () => svc.login('ali', PASSWORD, 'T1').catch(() => undefined),
+    'auth.refresh.reuse': async () => {
+      const t = await svc.login('mona', PASSWORD, 'T1');
+      await svc.refresh(t.refreshToken);
+      await svc.refresh(t.refreshToken).catch(() => undefined);
+    },
     'auth.logout': async () => {
       const t = await svc.login('mona', PASSWORD, 'T1');
       await svc.logout(await svc.authenticate(t.accessToken));

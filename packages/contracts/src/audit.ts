@@ -9,6 +9,7 @@ export const AUDITED_ACTIONS = {
   'auth.login.locked': { status: 'implemented', slice: '1.4' },
   'auth.lockout': { status: 'implemented', slice: '1.4' },
   'auth.logout': { status: 'implemented', slice: '1.4' },
+  'auth.refresh.reuse': { status: 'implemented', slice: '1.4' },
   'user.create': { status: 'implemented', slice: '1.4' },
   'user.update': { status: 'implemented', slice: '1.4' },
   'user.deactivate': { status: 'implemented', slice: '1.4' },

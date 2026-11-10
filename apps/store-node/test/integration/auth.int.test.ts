@@ -2,7 +2,9 @@ import { MongoServerError } from 'mongodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ErrorEnvelope, ROLE_NAMES, SessionTokens, StoreHealth } from '@cafe-erp/contracts';
 import { AUTH_API, USER_TOKEN_HEADER } from '../../src/api/auth-routes.ts';
+import { AuthService } from '../../src/application/auth-service.ts';
 import { MongoAuthRepo } from '../../src/infrastructure/mongo-auth-repo.ts';
+import { argon2Hasher, jwtIssuer } from '../../src/infrastructure/secrets.ts';
 import { createMongoClient } from '../../src/infrastructure/mongo.ts';
 import { startStoreNode, type StoreNode } from '../../src/runtime.ts';
 import { provisionTestStore, type TestStore } from './harness.ts';
@@ -82,6 +84,17 @@ describe('users, sessions and audit through the Store Node', () => {
     expect(JSON.stringify(u)).not.toContain(PASSWORD);
   });
 
+  it('a username differing only in case is refused (409) by the unique index', async () => {
+    const dup = await call(
+      'POST',
+      AUTH_API.users,
+      { username: 'ALI', displayName: 'x', password: PASSWORD, roles: ['cashier'] },
+      owner.accessToken,
+    );
+    expect(dup.statusCode).toBe(409);
+    expect(ErrorEnvelope.parse(dup.json()).error.code).toBe('USER_USERNAME_TAKEN');
+  });
+
   it('concurrent failed logins still produce one unbroken chain (the counter serialises appends)', async () => {
     await Promise.all(
       Array.from({ length: 8 }, () =>
@@ -97,6 +110,9 @@ describe('users, sessions and audit through the Store Node', () => {
       .map((e) => e['seq'] as number)
       .sort((a, b) => a - b);
     expect(seqs).toEqual(Array.from({ length: count }, (_, i) => i + 1));
+    // Eight parallel wrong guesses (threshold 5) leave the account locked, not unlocked.
+    const ali = await (await db()).collection('users').findOne({ username: 'ali' });
+    expect(ali?.['lockedUntil']).not.toBeNull();
   });
 
   it('a transaction that fails after appending leaves no audit trace and no gap', async () => {
@@ -155,5 +171,37 @@ describe('users, sessions and audit through the Store Node', () => {
     node = await startStoreNode(store.config, store.nodeOptions());
     await node.ready;
     expect(await healthOf()).toMatchObject({ audit: 'broken' });
+  });
+});
+
+describe('first-run race (review 1.4: setup write skew)', () => {
+  it('five simultaneous setups on an empty store create exactly one owner', async () => {
+    const app = createMongoClient({
+      port: store.config.mongo.port,
+      credentials: store.config.mongo.app,
+    });
+    try {
+      const storeId = `race-${String(Date.now())}`;
+      const repo = new MongoAuthRepo(app, app.db(store.config.mongo.dbName));
+      await repo.syncSystemRoles(storeId, new Date().toISOString());
+      const svc = new AuthService({
+        repo,
+        hasher: argon2Hasher,
+        tokens: jwtIssuer(store.config.authSecret),
+        storeId,
+      });
+      const results = await Promise.allSettled(
+        Array.from({ length: 5 }, (_, i) =>
+          svc.setupOwner(
+            { username: `owner${String(i)}`, displayName: 'x', password: PASSWORD },
+            'T1',
+          ),
+        ),
+      );
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      expect(await repo.countUsers(storeId)).toBe(1);
+    } finally {
+      await app.close();
+    }
   });
 });

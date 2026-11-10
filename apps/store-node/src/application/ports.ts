@@ -66,6 +66,13 @@ export interface AuthRepo {
   insertSession(s: SessionRecord): Promise<void>;
   findSession(storeId: string, id: string): Promise<SessionRecord | null>;
   findSessionByTokenHash(storeId: string, tokenHash: string): Promise<SessionRecord | null>;
+  /** Revokes every live session of a user; returns how many. */
+  revokeUserSessions(storeId: string, userId: string, at: string): Promise<number>;
+  /**
+   * Inside a transaction: touches a per-store guard document so two transactions that read the
+   * user list and then write different users (setup, last owner) conflict instead of both winning.
+   */
+  guardUsers(storeId: string): Promise<void>;
   /** Returns false when the session was already revoked (it never "un-revokes"). */
   revokeSession(storeId: string, id: string, at: string): Promise<boolean>;
   /** Appends to the per-store hash chain inside the current transaction. */

@@ -50,6 +50,17 @@ let app: ElectronApplication;
 let server: ReturnType<typeof buildServer>;
 
 const repo = new MemoryAuthRepo();
+// Every access token the Store Node issues, to prove none of them reaches the renderer.
+const issued: string[] = [];
+const realIssuer = jwtIssuer(randomBytes(32).toString('base64url'));
+const capturingIssuer: typeof realIssuer = {
+  sign: async (c) => {
+    const t = await realIssuer.sign(c);
+    issued.push(t.token);
+    return t;
+  },
+  verify: (t) => realIssuer.verify(t),
+};
 
 test.beforeAll(async () => {
   const port = await freePort();
@@ -58,7 +69,7 @@ test.beforeAll(async () => {
     auth: new AuthService({
       repo,
       hasher: argon2Hasher,
-      tokens: jwtIssuer(randomBytes(32).toString('base64url')),
+      tokens: capturingIssuer,
       storeId: 'e2e-store',
     }),
     port,
@@ -153,19 +164,22 @@ test('a reload keeps the session in main; the renderer never holds a token', asy
   const win = await app.firstWindow();
   await win.reload();
   await expect(win.getByTestId('user-name')).toHaveText('منى');
-  const sessions = [...repo.state.sessions.values()];
-  expect(sessions.length).toBeGreaterThan(0);
-  const html = await win.content();
-  const storage = await win.evaluate(() => {
-    const g = globalThis as unknown as { localStorage: Storage; sessionStorage: Storage };
-    return JSON.stringify({ l: g.localStorage.length, s: g.sessionStorage.length });
+  expect(issued.length).toBeGreaterThan(0);
+  const seen = await win.evaluate(async () => {
+    const g = globalThis as unknown as {
+      cafe: { getAuthState: () => Promise<unknown> };
+      localStorage: Storage;
+      sessionStorage: Storage;
+      document: { documentElement: { outerHTML: string } };
+    };
+    return JSON.stringify({
+      state: await g.cafe.getAuthState(),
+      html: g.document.documentElement.outerHTML,
+      storage: [g.localStorage.length, g.sessionStorage.length],
+    });
   });
-  for (const s of sessions) {
-    // Only hashes exist server-side; prove no JWT-shaped or refresh-length secret reached the page.
-    expect(html).not.toContain(s.tokenHash);
-  }
-  expect(html).not.toMatch(/eyJ[A-Za-z0-9_-]{10,}\.eyJ/);
-  expect(storage).toBe('{"l":0,"s":0}');
+  for (const token of issued) expect(seen).not.toContain(token);
+  expect(seen).toContain('"storage":[0,0]');
 });
 
 test('PIN sign-in is refused for a user without a PIN (same typed error)', async () => {
@@ -174,8 +188,9 @@ test('PIN sign-in is refused for a user without a PIN (same typed error)', async
   await win.getByTestId('mode-pin').click();
   await win.getByTestId('login-username').fill('mona');
   await win.getByTestId('login-pin').fill('1234');
+  const before = repo.state.audit.filter((e) => e.action === 'auth.login.failed').length;
   await win.getByTestId('login-submit').click();
   await expect(win.getByTestId('auth-error')).toContainText('AUTH_INVALID_CREDENTIALS');
-  const failures = repo.state.audit.filter((e) => e.action === 'auth.login.failed');
-  expect(failures.length).toBeGreaterThanOrEqual(2);
+  const after = repo.state.audit.filter((e) => e.action === 'auth.login.failed').length;
+  expect(after).toBe(before + 1);
 });
