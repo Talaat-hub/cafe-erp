@@ -1,9 +1,10 @@
-import { randomBytes } from 'node:crypto';
+import { argon2Sync, randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   KIT_KDF,
   RecoveryKit,
   createRecoveryKit,
+  deriveKey,
   openBackupKey,
 } from '../src/infrastructure/backup/recovery-kit.ts';
 
@@ -31,6 +32,24 @@ describe('passphrase-encrypted recovery kit', () => {
     const again = createRecoveryKit(key, PASSPHRASE);
     expect(again.kdf.salt).not.toBe(kit.kdf.salt);
     expect(again.backupKey.ciphertext).not.toBe(kit.backupKey.ciphertext);
+  });
+
+  it('derives standard Argon2id (same bytes as OpenSSL in system Node; ADR-027)', () => {
+    const kdf = {
+      ...KIT_KDF,
+      memoryKiB: 19_456,
+      passes: 2,
+      salt: randomBytes(16).toString('base64'),
+    };
+    const openssl = argon2Sync('argon2id', {
+      message: Buffer.from(PASSPHRASE.normalize('NFC'), 'utf8'),
+      nonce: Buffer.from(kdf.salt, 'base64'),
+      memory: kdf.memoryKiB,
+      passes: kdf.passes,
+      parallelism: kdf.parallelism,
+      tagLength: 32,
+    });
+    expect(deriveKey(PASSPHRASE, kdf)).toEqual(openssl);
   });
 
   it('a wrong passphrase fails with RECOVERY_PASSPHRASE_WRONG', () => {

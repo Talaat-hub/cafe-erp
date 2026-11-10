@@ -367,7 +367,7 @@ cafe-erp/
 | DB | MongoDB 7.x + official driver | Single-node replica set |
 | Logging | Pino | JSON, redacted, correlation ID |
 | IDs | ULID | Client- and server-generatable |
-| Auth | `jose` JWT + Argon2id | Tokens held by main |
+| Auth | `jose` JWT + Argon2id (`@noble/hashes`, ADR-027) | Tokens held by main |
 | Printing | Internal ESC/POS encoder + adapter | Golden byte tests |
 | Packaging | electron-builder (NSIS) | Per-user install |
 | Updates | electron-updater | Signed, staged, rollback |

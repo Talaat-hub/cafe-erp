@@ -6,6 +6,9 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 
 ## [Unreleased]
 
+### Fixed — Argon2id on the installed app (ADR-027, 2026-11-10)
+- The recovery-kit KDF now uses `@noble/hashes` 2.4.0 (pure JS, MIT, no dependencies). Electron's Node has no Argon2 in `node:crypto`, so first-install provisioning failed on the installed app (`ERR_CRYPTO_ARGON2_NOT_SUPPORTED`). Same parameters and output; a unit test checks the bytes against OpenSSL.
+
 ### Changed — Slice 1.3 amended per CR-004 (TD Gate 1 confirmations, 2026-11-10)
 - **Passphrase-encrypted recovery kit** (CR-002 item 3 as amended): Argon2id (64 MiB, 3 passes, random salt) derives the key; AES-256-GCM encrypts the backup key; the raw key is never written to the kit (format version 2). The passphrase is chosen at first install (installer page; `CAFE_ERP_RECOVERY_PASSPHRASE` for silent installs and CI; a hidden prompt for the CLIs), is never stored, and is required by `restore` and `backup --recovery-kit`. A wrong passphrase fails with `RECOVERY_PASSPHRASE_WRONG` before anything is read or written. New codes `RECOVERY_PASSPHRASE_REQUIRED`, `RECOVERY_PASSPHRASE_TOO_SHORT`, `RECOVERY_PASSPHRASE_WRONG`.
 - R-031 closed by this mitigation (not accepted). CR-002 accepted by the TD (items 1–14, item 3 amended); the Store Node moves off SYSTEM before the first pilot install.

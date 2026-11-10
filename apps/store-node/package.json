@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@cafe-erp/contracts": "0.0.0",
+    "@noble/hashes": "2.4.0",
     "fastify": "5.12.7",
     "mongodb": "7.7.0",
     "zod": "4.6.7"
