@@ -12,9 +12,9 @@ import {
   resolveDataRoot,
 } from './infrastructure/config.ts';
 import { createMongoClient } from './infrastructure/mongo.ts';
-import { exitCodeFor, report } from './cli.ts';
+import { exitCodeFor, recoveryPassphrase, report } from './cli.ts';
 import { SERVICE_VERSION } from './runtime.ts';
-import { readRecoveryKitKey } from './recovery-kit.ts';
+import { openBackupKey, readRecoveryKit } from './infrastructure/backup/recovery-kit.ts';
 
 async function main(): Promise<void> {
   const { values } = parseArgs({
@@ -24,7 +24,9 @@ async function main(): Promise<void> {
   const paths = dataPaths(resolveDataRoot());
   const keyFromKit = values['recovery-kit'];
   const key =
-    keyFromKit === undefined ? loadBackupKey(paths.backupKey) : readRecoveryKitKey(keyFromKit);
+    keyFromKit === undefined
+      ? loadBackupKey(paths.backupKey)
+      : openBackupKey(readRecoveryKit(keyFromKit), await recoveryPassphrase(false));
 
   const verify = values.verify;
   if (verify !== undefined) {

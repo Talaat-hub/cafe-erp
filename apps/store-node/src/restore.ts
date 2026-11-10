@@ -1,4 +1,5 @@
-// `npm run restore -- --manifest <file.manifest.json> --recovery-kit <kit.json>`
+// `npm run restore -- --manifest <file.manifest.json> --recovery-kit <kit.json>` (asks for the
+// recovery passphrase, or reads CAFE_ERP_RECOVERY_PASSPHRASE when unattended)
 // Restores a backup into this machine's (empty) store database (11-SECURITY §11.4). Run it after
 // provisioning a new machine and before starting the Store Node; migrations then run forward.
 import { createConnection } from 'node:net';
@@ -15,8 +16,8 @@ import {
   resolveDataRoot,
 } from './infrastructure/config.ts';
 import { createMongoClient } from './infrastructure/mongo.ts';
-import { exitCodeFor, report } from './cli.ts';
-import { readRecoveryKitKey } from './recovery-kit.ts';
+import { openBackupKey, readRecoveryKit } from './infrastructure/backup/recovery-kit.ts';
+import { exitCodeFor, recoveryPassphrase, report } from './cli.ts';
 
 function portInUse(port: number): Promise<boolean> {
   return new Promise((resolve) => {
@@ -44,7 +45,8 @@ async function main(): Promise<void> {
       'Usage: npm run restore -- --manifest <backup>.manifest.json --recovery-kit <kit>.json',
     );
   }
-  const key = readRecoveryKitKey(kit);
+  // Before any database or file access: a wrong passphrase writes nothing (CR-004).
+  const key = openBackupKey(readRecoveryKit(kit), await recoveryPassphrase(false));
   const paths = dataPaths(resolveDataRoot());
   const config = readConfig(paths.storeNode, StoreNodeConfig);
   if (await portInUse(config.port)) {

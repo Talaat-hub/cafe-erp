@@ -7,7 +7,7 @@ import { AppError } from './application/errors.ts';
 import { dataPaths, resolveDataRoot } from './infrastructure/config.ts';
 import { findMongod } from './infrastructure/mongo-prerequisite.ts';
 import { provision, stopForUpgrade, unprovision } from './infrastructure/provisioning.ts';
-import { exitCodeFor, mirrorReportTo, report } from './cli.ts';
+import { exitCodeFor, mirrorReportTo, recoveryPassphrase, report } from './cli.ts';
 
 function port(value: string | undefined, name: string): number | undefined {
   if (value === undefined) return undefined;
@@ -67,12 +67,14 @@ async function main(): Promise<void> {
     ...(storeNodePort === undefined ? {} : { storeNodePort }),
     ...(values.service === true ? { mode: 'service' as const } : {}),
     ...(command === undefined ? {} : { storeNodeCommand: command }),
+    recoveryPassphrase: () => recoveryPassphrase(true),
   });
   if (result.recoveryKit !== null) {
     report('info', {
       message:
-        'IMPORTANT: copy the recovery kit to a USB drive or print it, keep it away from this ' +
-        'computer, then delete it here. Without it, backups cannot be restored elsewhere.',
+        'IMPORTANT: copy the recovery kit to a USB drive, keep it away from this computer, then ' +
+        'delete it here. Keep the recovery passphrase apart from it; without both, backups ' +
+        'cannot be restored elsewhere.',
       recoveryKit: result.recoveryKit,
     });
   }

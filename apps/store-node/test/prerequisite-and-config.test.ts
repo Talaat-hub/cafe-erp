@@ -185,13 +185,29 @@ describe('data root hardening (security review H1)', () => {
     rmSync(base, { recursive: true, force: true });
   });
   const fakeMongod = { path: join(base, 'mongod.exe'), version: '7.0.0' };
+  const PASSPHRASE = 'unit-test recovery passphrase';
 
   it('refuses a data root that already exists without provision.json (pre-created by someone else)', async () => {
     const root = join(base, 'precreated');
     mkdirSync(root);
+    await expect(
+      provision({
+        root,
+        mongod: fakeMongod,
+        recoveryPassphrase: () => Promise.resolve(PASSPHRASE),
+      }),
+    ).rejects.toMatchObject({ code: 'MONGO_PROVISIONING_FAILED' });
+  });
+
+  it('first install without a recovery passphrase fails before anything is written', async () => {
+    const root = join(base, 'no-passphrase');
     await expect(provision({ root, mongod: fakeMongod })).rejects.toMatchObject({
-      code: 'MONGO_PROVISIONING_FAILED',
+      code: 'RECOVERY_PASSPHRASE_REQUIRED',
     });
+    await expect(
+      provision({ root, mongod: fakeMongod, recoveryPassphrase: () => Promise.resolve('short') }),
+    ).rejects.toMatchObject({ code: 'RECOVERY_PASSPHRASE_TOO_SHORT' });
+    expect(existsSync(root)).toBe(false);
   });
 
   it('refuses a junction inside the data root that could redirect secrets', () => {

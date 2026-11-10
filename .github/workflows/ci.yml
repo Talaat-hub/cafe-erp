@@ -7,6 +7,11 @@ on:
 permissions:
   contents: read
 
+# Unattended first installs need a recovery passphrase (CR-004). This one only encrypts throwaway
+# kits for synthetic CI data; it protects nothing real.
+env:
+  CI_RECOVERY_PASSPHRASE: ci-throwaway passphrase for synthetic data
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -69,6 +74,7 @@ jobs:
         shell: pwsh
         env:
           CAFE_ERP_DATA_DIR: ${{ runner.temp }}\cafe-demo
+          CAFE_ERP_RECOVERY_PASSPHRASE: ${{ env.CI_RECOVERY_PASSPHRASE }}
         run: |
           npm run provision -- --mongo-port 27217 --store-node-port 4781
           if ($LASTEXITCODE -ne 0) { exit 1 }
@@ -168,11 +174,15 @@ jobs:
 
       - name: Install silently - MongoDB service, Store Node task, health green
         shell: pwsh
+        env:
+          CAFE_ERP_RECOVERY_PASSPHRASE: ${{ env.CI_RECOVERY_PASSPHRASE }}
         run: |
           $start = Get-Date
           $p = Start-Process $env:SETUP -ArgumentList '/S' -Wait -PassThru
           "setup exit code: $($p.ExitCode); duration: $([int]((Get-Date) - $start).TotalSeconds) s"
           if ($p.ExitCode -ne 0) { throw "setup failed: $($p.ExitCode)" }
+          $kit = "$env:ProgramData\CafeERP\config\RECOVERY-KIT-store-this-off-the-machine.json"
+          if ((Get-Content $kit -Raw) -notmatch '"ciphertext"' -or (Get-Content $kit -Raw) -match '"backupKey":\s*"') { throw 'the recovery kit is not passphrase-encrypted' }
           Get-Service CafeERP-MongoDB | Format-List Name, Status, StartType
           if ((Get-Service CafeERP-MongoDB).Status -ne 'Running') { throw 'MongoDB service not running' }
           schtasks /Query /TN '\CafeERP\StoreNode' /V /FO LIST | Select-String 'TaskName|Run As User|Status|Task To Run'
@@ -291,6 +301,7 @@ jobs:
         shell: pwsh
         env:
           CAFE_ERP_DATA_DIR: ${{ runner.temp }}\drill-a\CafeERP
+          CAFE_ERP_RECOVERY_PASSPHRASE: ${{ env.CI_RECOVERY_PASSPHRASE }}
         run: |
           "machine A: $env:RUNNER_NAME / $env:COMPUTERNAME"
           npm run provision -- --mongo-port 27318 --store-node-port 4781
@@ -340,11 +351,23 @@ jobs:
           $a = (Get-Content "$env:RUNNER_TEMP\drill-in\machine-a.txt").Trim()
           "machine A: $a; machine B: $env:RUNNER_NAME / $env:COMPUTERNAME"
           if ($a -eq $env:RUNNER_NAME) { throw 'restore must run on a different machine' }
+          $env:CAFE_ERP_RECOVERY_PASSPHRASE = $env:CI_RECOVERY_PASSPHRASE
           npm run provision -- --mongo-port 27318 --store-node-port 4781
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $manifest = (Get-ChildItem "$env:RUNNER_TEMP\drill-in\*.manifest.json" | Select-Object -First 1).FullName
+          $kit = "$env:RUNNER_TEMP\drill-in\recovery-kit.json"
+          if ((Get-Content $kit -Raw) -match '"backupKey":\s*"') { throw 'the recovery kit holds a raw backup key' }
+          # Without the passphrase, and with a wrong one, restore must fail and write nothing.
+          $env:CAFE_ERP_RECOVERY_PASSPHRASE = $null
+          npm run restore -- --manifest "$manifest" --recovery-kit "$kit"
+          if ($LASTEXITCODE -ne 78) { throw "restore without a passphrase: expected 78, got $LASTEXITCODE" }
+          $env:CAFE_ERP_RECOVERY_PASSPHRASE = 'not the recovery passphrase'
+          npm run restore -- --manifest "$manifest" --recovery-kit "$kit"
+          if ($LASTEXITCODE -ne 78) { throw "restore with a wrong passphrase: expected 78, got $LASTEXITCODE" }
+          # The real restore refuses a target that holds data, so its success proves nothing was written.
+          $env:CAFE_ERP_RECOVERY_PASSPHRASE = $env:CI_RECOVERY_PASSPHRASE
           $start = Get-Date
-          npm run restore -- --manifest "$manifest" --recovery-kit "$env:RUNNER_TEMP\drill-in\recovery-kit.json"
+          npm run restore -- --manifest "$manifest" --recovery-kit "$kit"
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $seconds = [math]::Round(((Get-Date) - $start).TotalSeconds, 1)
           node apps/store-node/test/drill/drill.ts digest "$env:RUNNER_TEMP\drill-in\digest.json"

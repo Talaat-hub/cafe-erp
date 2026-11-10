@@ -6,6 +6,11 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 
 ## [Unreleased]
 
+### Changed — Slice 1.3 amended per CR-004 (TD Gate 1 confirmations, 2026-11-10)
+- **Passphrase-encrypted recovery kit** (CR-002 item 3 as amended): Argon2id (64 MiB, 3 passes, random salt) derives the key; AES-256-GCM encrypts the backup key; the raw key is never written to the kit (format version 2). The passphrase is chosen at first install (installer page; `CAFE_ERP_RECOVERY_PASSPHRASE` for silent installs and CI; a hidden prompt for the CLIs), is never stored, and is required by `restore` and `backup --recovery-kit`. A wrong passphrase fails with `RECOVERY_PASSPHRASE_WRONG` before anything is read or written. New codes `RECOVERY_PASSPHRASE_REQUIRED`, `RECOVERY_PASSPHRASE_TOO_SHORT`, `RECOVERY_PASSPHRASE_WRONG`.
+- R-031 closed by this mitigation (not accepted). CR-002 accepted by the TD (items 1–14, item 3 amended); the Store Node moves off SYSTEM before the first pilot install.
+- CI drill: machine B refuses to restore with no passphrase and with a wrong one (exit 78), then restores with the right one into the still-empty store.
+
 ### Added — Slice 1.3 (backup, restore drill, installer, support bundle) [FND-004, FND-006, OPS-001, OPS-003, OPS-004, OPS-005, OPS-007]
 - **Started before TD acceptance of Slice 1.2 on the Principal's direction (2026-11-09).** Branch `slice/1.3-backup-installer-support` is stacked on the 1.2 branch. Design decisions are in CR-002, awaiting the TD.
 - Encrypted, verified backups through the official driver: one snapshot, canonical EJSON, gzip, AES-256-GCM, key check, SHA-256 manifest. The Store Node backs up at start and whenever the last backup is over 24 hours old, as a read-only `cafe_backup` user. Retention keeps 30 daily and 12 monthly backups. Failures show as a warning on every screen and never stop sales.
