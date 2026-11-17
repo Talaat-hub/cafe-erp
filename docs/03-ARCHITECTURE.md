@@ -282,6 +282,14 @@ The executable matrix lives in `packages/contracts` and is tested in USR-002.
 
 ---
 
+### 9.1 Phase 2 roles (Principal 2026-11-17, Slice 2.1)
+
+- **Admin** (the single `owner` role, shown as "Admin") holds every permission, including the Admin-only ones: `admin.license`, `admin.backup`, `admin.settings`, `data.transfer` (any import or export), `database.manage`.
+- **Manager** holds everything except the Admin-only permissions. A Manager never sees the Admin in the user or role lists, never creates or grants a role with Manager-level rights (`users.manage`, `roles.manage`), and so can never create another Manager.
+- **Seller** and **Delivery** (new built-in roles) see POS and inventory only (`sale.sell`, `catalog.view`, `stock.view`; Seller also `discount.withinLimit`). Like every user, they may change their own password.
+- **Custom roles:** Admin and Manager (`roles.manage`) create them. A role may hold only permissions its creator holds. Built-in roles cannot be changed. A custom role is archived, never deleted, and only once no active user holds it. Changing a role's rights ends its holders' sessions. Migration 0004 relaxes the `roles` validator to shape checks; Zod checks names and permissions against the contracts.
+- New permissions: `roles.manage`, `data.transfer`, `database.manage`, `catalog.view`, `stock.view`, `customers.manage`, `attendance.manage`, `dashboard.view`.
+
 ## 10. Data and money conventions
 
 | Concept | Representation | Example |

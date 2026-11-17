@@ -10,6 +10,7 @@ import type { StoreHealth } from '@cafe-erp/contracts';
 import { buildServer } from '../../store-node/src/api/server.ts';
 import { AuthService } from '../../store-node/src/application/auth-service.ts';
 import { argon2Hasher, jwtIssuer } from '../../store-node/src/infrastructure/secrets.ts';
+import { authOpHandlers } from '../../store-node/src/api/ops-handlers.ts';
 import { MemoryAuthRepo, MemoryKit } from '../../store-node/test/support/memory-auth-repo.ts';
 import { DEFAULT_COMPANY_PROFILE, type CompanyProfile } from '@cafe-erp/contracts';
 
@@ -70,19 +71,21 @@ let profile: CompanyProfile = DEFAULT_COMPANY_PROFILE;
 test.beforeAll(async () => {
   const port = await freePort();
   await repo.syncSystemRoles();
+  const auth = new AuthService({
+    repo,
+    hasher: argon2Hasher,
+    tokens: capturingIssuer,
+    kit: KIT,
+    storeId: 'e2e-store',
+  });
   server = buildServer({
-    auth: new AuthService({
-      repo,
-      hasher: argon2Hasher,
-      tokens: capturingIssuer,
-      kit: KIT,
-      storeId: 'e2e-store',
-    }),
+    auth,
     port,
     tokenSha256: createHash('sha256').update(TOKEN).digest('hex'),
     // Business ops stubbed in memory: this suite proves renderer → main → Store Node; the real
     // services are covered by the integration tests on a replica set.
     ops: {
+      ...authOpHandlers(auth),
       'settings.get': () => Promise.resolve(profile),
       'settings.update': (_scope, p) => {
         profile = p;
@@ -258,4 +261,21 @@ test('Phase 2.0: the admin edits the company profile through the generic ops cha
   await win.getByTestId('settings-save').click();
   await expect(win.getByTestId('settings-saved')).toBeVisible();
   expect(profile.companyName).toBe('مقهى النيل');
+});
+
+test('Phase 2.1: the admin creates a custom role and a user holding it', async () => {
+  const win = await app.firstWindow();
+  await win.getByTestId('nav-roles').click();
+  await win.getByTestId('role-name').fill('waiter');
+  await win.getByTestId('role-label').fill('Waiter');
+  await win.getByTestId('perm-sale.sell').check();
+  await win.getByTestId('role-save').click();
+  await expect(win.getByTestId('role-row-waiter')).toBeVisible();
+  await win.getByTestId('nav-users').click();
+  await win.getByTestId('new-username').fill('wael');
+  await win.getByTestId('new-display-name').fill('Wael');
+  await win.getByTestId('new-password').fill('waiter pass 123');
+  await win.getByTestId('new-role').selectOption('waiter');
+  await win.getByTestId('user-create-submit').click();
+  await expect(win.getByTestId('user-row-wael')).toBeVisible();
 });

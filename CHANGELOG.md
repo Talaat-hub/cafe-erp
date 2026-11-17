@@ -6,6 +6,11 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 
 ## [Unreleased]
 
+### Added — Slice 2.1 roles (Principal 2026-11-17)
+- Admin / Manager / Seller / Delivery, plus custom roles created by the Admin or a Manager (`03` §9.1). A Manager never sees the Admin, never creates or grants Manager-level rights, and has no import/export (`data.transfer`) or database access.
+- Users, Roles and "My password" screens; every user may change their own password (a wrong current password counts toward lockout; all sessions end).
+- Migration 0004 (`roles` validator for custom roles, `archived`). New codes `ROLE_NAME_TAKEN`, `ROLE_IN_USE`, `ROLE_SYSTEM`; audited `role.create`, `role.update`, `role.archive`, `user.password.self`.
+
 ### Added — Slice 2.0 platform (Principal 2026-11-17)
 - One generic, allowlisted business-operation channel: the renderer calls `api(op, input)`; the main process checks the op and input against `contracts/ops.ts` and forwards it with the user's token to `POST /api/v1/ops/<op>`; the Store Node checks the permission and validates input and output.
 - Signed-in app shell with a menu filtered by permission; the owner role is shown as "Admin".

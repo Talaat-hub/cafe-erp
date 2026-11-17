@@ -1,4 +1,36 @@
-import { PERMISSIONS, ROLE_NAMES } from '@cafe-erp/contracts/auth';
+// Frozen copies of the Slice 1.4 lists: this migration is applied and must never change
+// (its checksum covers them). Later role and permission changes are migration 0004.
+const ROLE_NAMES = [
+  'owner',
+  'manager',
+  'cashier',
+  'barista',
+  'storekeeper',
+  'accountant',
+  'auditor',
+];
+const PERMISSIONS = [
+  'sale.sell',
+  'sale.void.beforeSend',
+  'sale.void.afterSend',
+  'sale.refund',
+  'discount.withinLimit',
+  'discount.aboveLimit',
+  'menu.change',
+  'stock.adjust',
+  'purchasing.manage',
+  'finance.journal',
+  'users.manage',
+  'reports.all',
+  'reports.ownShift',
+  'reports.stock',
+  'reports.finance',
+  'reports.readOnly',
+  'audit.read',
+  'admin.license',
+  'admin.backup',
+  'admin.settings',
+];
 import { BASE_FIELDS, FIELD, strictSchema, type Migration } from './migration.ts';
 
 const { _id, storeId, createdAt, createdBy, updatedAt, updatedBy, version } = BASE_FIELDS;

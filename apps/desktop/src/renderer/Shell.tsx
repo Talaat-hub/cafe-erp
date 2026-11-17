@@ -1,6 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import type { CafeBridge, Permission, SessionUser } from '@cafe-erp/contracts';
+import { AccountPage } from './pages/AccountPage.tsx';
+import { RolesPage } from './pages/RolesPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
+import { UsersPage } from './pages/UsersPage.tsx';
 
 /** Shown to the user for the single owner role (Principal 2026-11-17: "Admin"). */
 export function roleLabel(role: string): string {
@@ -12,7 +15,7 @@ interface Page {
   label: string;
   /** Hidden from the menu without it; the Store Node checks again (GLB-007). */
   permission: Permission | null;
-  render: (p: { bridge: CafeBridge; user: SessionUser }) => ReactNode;
+  render: (p: { bridge: CafeBridge; user: SessionUser; logout: () => void }) => ReactNode;
 }
 
 const PAGES: Page[] = [
@@ -26,6 +29,24 @@ const PAGES: Page[] = [
         <p>Choose a section from the menu.</p>
       </section>
     ),
+  },
+  {
+    id: 'users',
+    label: 'Users',
+    permission: 'users.manage',
+    render: ({ bridge }) => <UsersPage bridge={bridge} />,
+  },
+  {
+    id: 'roles',
+    label: 'Roles',
+    permission: 'roles.manage',
+    render: ({ bridge, user }) => <RolesPage bridge={bridge} user={user} />,
+  },
+  {
+    id: 'account',
+    label: 'My password',
+    permission: null,
+    render: ({ bridge, logout }) => <AccountPage bridge={bridge} signedOut={logout} />,
   },
   {
     id: 'settings',
@@ -80,7 +101,7 @@ export function Shell({
           Sign out
         </button>
       </nav>
-      <div className="content">{page?.render({ bridge, user })}</div>
+      <div className="content">{page?.render({ bridge, user, logout })}</div>
     </section>
   );
 }

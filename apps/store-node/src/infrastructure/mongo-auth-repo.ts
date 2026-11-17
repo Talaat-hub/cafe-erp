@@ -15,6 +15,7 @@ import type {
   AuditInput,
   AuthRepo,
   OwnerRecoveryRecord,
+  RoleInfo,
   SessionRecord,
   UserRecord,
 } from '../application/ports.ts';
@@ -25,6 +26,8 @@ interface RoleDoc {
   name: RoleName;
   permissions: Permission[];
   system: boolean;
+  label?: string;
+  archived?: boolean;
   createdAt: string;
   createdBy: string;
   updatedAt: string;
@@ -108,7 +111,49 @@ export class MongoAuthRepo implements AuthRepo {
   }
   async roles(storeId: string) {
     const docs = await this.roleDocs().find({ storeId }, this.o).toArray();
-    return new Map(docs.map((d) => [d._id, { name: d.name, permissions: d.permissions }]));
+    return new Map(
+      docs.map((d) => [
+        d._id,
+        {
+          name: d.name,
+          permissions: d.permissions,
+          label: d.label,
+          system: d.system,
+          archived: d.archived === true,
+        },
+      ]),
+    );
+  }
+  async saveRole(storeId: string, r: RoleInfo, at: string, by: string, create: boolean) {
+    const fields = {
+      storeId,
+      name: r.name,
+      label: r.label ?? r.name,
+      permissions: r.permissions,
+      system: false,
+      archived: r.archived === true,
+      updatedAt: at,
+      updatedBy: by,
+    };
+    if (create) {
+      try {
+        await this.roleDocs().insertOne(
+          { _id: roleId(r.name), ...fields, createdAt: at, createdBy: by, version: 1 },
+          this.o,
+        );
+      } catch (e) {
+        if (e instanceof MongoServerError && e.code === DUPLICATE_KEY) {
+          throw new AppError(ERROR_CODES.ROLE_NAME_TAKEN, 'A role with this name exists.');
+        }
+        throw e;
+      }
+      return;
+    }
+    await this.roleDocs().updateOne(
+      { _id: roleId(r.name), storeId, system: false },
+      { $set: fields, $inc: { version: 1 } },
+      this.o,
+    );
   }
   async syncSystemRoles(storeId: string, at: string) {
     for (const name of ROLE_NAMES) {

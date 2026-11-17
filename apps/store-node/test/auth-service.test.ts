@@ -8,6 +8,8 @@ import {
   ROLE_PERMISSIONS_WITH_APPROVAL,
   permissionsOf,
   type RoleName,
+  type SystemRoleName,
+  type Permission,
 } from '@cafe-erp/contracts';
 import { auditHash, GENESIS_HASH } from '../src/application/audit-chain.ts';
 import { AuthService, INVALID_MESSAGE, type Scope } from '../src/application/auth-service.ts';
@@ -160,7 +162,7 @@ describe('USR-001 users', () => {
 
 describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
   // Row by row from the architecture table; "approval" cells are listed separately.
-  const TABLE: Record<string, Record<RoleName, '✓' | '—' | 'approval'>> = {
+  const TABLE: Record<string, Record<SystemRoleName, '✓' | '—' | 'approval'>> = {
     'sale.sell': {
       owner: '✓',
       manager: '✓',
@@ -169,6 +171,8 @@ describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
       storekeeper: '—',
       accountant: '—',
       auditor: '—',
+      seller: '✓',
+      delivery: '✓',
     },
     'sale.void.beforeSend': {
       owner: '✓',
@@ -178,6 +182,8 @@ describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
       storekeeper: '—',
       accountant: '—',
       auditor: '—',
+      seller: '—',
+      delivery: '—',
     },
     'sale.void.afterSend': {
       owner: '✓',
@@ -187,6 +193,8 @@ describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
       storekeeper: '—',
       accountant: '—',
       auditor: '—',
+      seller: '—',
+      delivery: '—',
     },
     'sale.refund': {
       owner: '✓',
@@ -196,6 +204,8 @@ describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
       storekeeper: '—',
       accountant: '—',
       auditor: '—',
+      seller: '—',
+      delivery: '—',
     },
     'discount.withinLimit': {
       owner: '✓',
@@ -205,6 +215,8 @@ describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
       storekeeper: '—',
       accountant: '—',
       auditor: '—',
+      seller: '✓',
+      delivery: '—',
     },
     'discount.aboveLimit': {
       owner: '✓',
@@ -214,6 +226,8 @@ describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
       storekeeper: '—',
       accountant: '—',
       auditor: '—',
+      seller: '—',
+      delivery: '—',
     },
     'menu.change': {
       owner: '✓',
@@ -223,6 +237,8 @@ describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
       storekeeper: '—',
       accountant: '—',
       auditor: '—',
+      seller: '—',
+      delivery: '—',
     },
     'stock.adjust': {
       owner: '✓',
@@ -232,6 +248,8 @@ describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
       storekeeper: '✓',
       accountant: '—',
       auditor: '—',
+      seller: '—',
+      delivery: '—',
     },
     'purchasing.manage': {
       owner: '✓',
@@ -241,6 +259,8 @@ describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
       storekeeper: '✓',
       accountant: '—',
       auditor: '—',
+      seller: '—',
+      delivery: '—',
     },
     'finance.journal': {
       owner: '✓',
@@ -250,6 +270,8 @@ describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
       storekeeper: '—',
       accountant: '✓',
       auditor: '—',
+      seller: '—',
+      delivery: '—',
     },
     'users.manage': {
       owner: '✓',
@@ -259,6 +281,8 @@ describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
       storekeeper: '—',
       accountant: '—',
       auditor: '—',
+      seller: '—',
+      delivery: '—',
     },
     'audit.read': {
       owner: '✓',
@@ -268,6 +292,8 @@ describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
       storekeeper: '—',
       accountant: '—',
       auditor: '✓',
+      seller: '—',
+      delivery: '—',
     },
     'admin.license': {
       owner: '✓',
@@ -277,6 +303,8 @@ describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
       storekeeper: '—',
       accountant: '—',
       auditor: '—',
+      seller: '—',
+      delivery: '—',
     },
     'admin.backup': {
       owner: '✓',
@@ -286,6 +314,8 @@ describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
       storekeeper: '—',
       accountant: '—',
       auditor: '—',
+      seller: '—',
+      delivery: '—',
     },
     'admin.settings': {
       owner: '✓',
@@ -295,6 +325,8 @@ describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
       storekeeper: '—',
       accountant: '—',
       auditor: '—',
+      seller: '—',
+      delivery: '—',
     },
     // Reports row: owner/manager all, cashier own shift, storekeeper stock, accountant finance, auditor read-only.
     'reports.all': {
@@ -305,6 +337,8 @@ describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
       storekeeper: '—',
       accountant: '—',
       auditor: '—',
+      seller: '—',
+      delivery: '—',
     },
     'reports.ownShift': {
       owner: '—',
@@ -314,6 +348,8 @@ describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
       storekeeper: '—',
       accountant: '—',
       auditor: '—',
+      seller: '—',
+      delivery: '—',
     },
     'reports.stock': {
       owner: '—',
@@ -323,6 +359,8 @@ describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
       storekeeper: '✓',
       accountant: '—',
       auditor: '—',
+      seller: '—',
+      delivery: '—',
     },
     'reports.finance': {
       owner: '—',
@@ -332,6 +370,8 @@ describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
       storekeeper: '—',
       accountant: '✓',
       auditor: '—',
+      seller: '—',
+      delivery: '—',
     },
     'reports.readOnly': {
       owner: '—',
@@ -341,6 +381,98 @@ describe('USR-002 role matrix (03-ARCHITECTURE §9)', () => {
       storekeeper: '—',
       accountant: '—',
       auditor: '✓',
+      seller: '—',
+      delivery: '—',
+    },
+    // Phase 2 (Principal 2026-11-17): Admin everything; Manager all but Admin-only rights;
+    // Seller and Delivery see POS and inventory only.
+    'roles.manage': {
+      owner: '✓',
+      manager: '✓',
+      cashier: '—',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '—',
+      seller: '—',
+      delivery: '—',
+    },
+    'data.transfer': {
+      owner: '✓',
+      manager: '—',
+      cashier: '—',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '—',
+      seller: '—',
+      delivery: '—',
+    },
+    'database.manage': {
+      owner: '✓',
+      manager: '—',
+      cashier: '—',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '—',
+      seller: '—',
+      delivery: '—',
+    },
+    'catalog.view': {
+      owner: '✓',
+      manager: '✓',
+      cashier: '—',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '—',
+      seller: '✓',
+      delivery: '✓',
+    },
+    'stock.view': {
+      owner: '✓',
+      manager: '✓',
+      cashier: '—',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '—',
+      seller: '✓',
+      delivery: '✓',
+    },
+    'customers.manage': {
+      owner: '✓',
+      manager: '✓',
+      cashier: '—',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '—',
+      seller: '—',
+      delivery: '—',
+    },
+    'attendance.manage': {
+      owner: '✓',
+      manager: '✓',
+      cashier: '—',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '—',
+      seller: '—',
+      delivery: '—',
+    },
+    'dashboard.view': {
+      owner: '✓',
+      manager: '✓',
+      cashier: '—',
+      barista: '—',
+      storekeeper: '—',
+      accountant: '—',
+      auditor: '—',
+      seller: '—',
+      delivery: '—',
     },
   };
 
@@ -1126,5 +1258,88 @@ describe('argon2Hasher interoperates with OpenSSL Argon2id', () => {
       ...ARGON2_PARAMS,
     });
     expect(b64(tag)).toBe(hash);
+  });
+});
+
+describe('Phase 2.1: custom roles, hidden Admin, Manager limits, own password', () => {
+  const role = (name: string, permissions: Permission[]) => ({ name, label: name, permissions });
+
+  it('the Admin creates a custom role; a user with it gets exactly those rights', async () => {
+    const o = await owner();
+    const v = await svc.createRole(o, role('waiter', ['sale.sell', 'catalog.view']));
+    expect(v).toMatchObject({ name: 'waiter', system: false, archived: false });
+    await userWith(o, 'wael', ['waiter']);
+    const w = await signIn('wael');
+    expect([...w.permissions].sort()).toEqual(['catalog.view', 'sale.sell']);
+    expect(repo.state.audit.some((e) => e.action === 'role.create')).toBe(true);
+  });
+
+  it('a Manager creates only roles below Manager and never grants Manager or Admin rights', async () => {
+    const o = await owner();
+    await userWith(o, 'hany', ['manager']);
+    const m = await signIn('hany');
+    await svc.createRole(m, role('helper', ['stock.view']));
+    for (const p of ['users.manage', 'roles.manage', 'data.transfer', 'admin.settings'] as const) {
+      await expect(svc.createRole(m, role(`bad-${p.replace('.', '')}`, [p]))).rejects.toMatchObject(
+        { code: 'AUTH_FORBIDDEN' },
+      );
+    }
+    await expect(
+      svc.createUser(m, {
+        username: 'kim',
+        displayName: 'Kim',
+        password: PASSWORD,
+        roles: ['manager'],
+      }),
+    ).rejects.toMatchObject({ code: 'AUTH_FORBIDDEN' });
+    await expect(
+      svc.createUser(m, {
+        username: 'sami',
+        displayName: 'Sami',
+        password: PASSWORD,
+        roles: ['seller'],
+      }),
+    ).resolves.toMatchObject({ roles: ['seller'] });
+  });
+
+  it('a Manager never sees the Admin in the user list or the role list', async () => {
+    const o = await owner();
+    await userWith(o, 'hany', ['manager']);
+    const m = await signIn('hany');
+    expect((await svc.listUsers(m)).map((u) => u.username)).toEqual(['hany']);
+    expect((await svc.listRoles(m)).map((r) => r.name)).not.toContain('owner');
+    expect((await svc.listUsers(o)).map((u) => u.username).sort()).toEqual(['hany', 'mona']);
+  });
+
+  it('built-in roles cannot be changed; a role in use cannot be archived', async () => {
+    const o = await owner();
+    await expect(svc.updateRole(o, role('manager', ['sale.sell']))).rejects.toMatchObject({
+      code: 'ROLE_SYSTEM',
+    });
+    await expect(svc.createRole(o, role('seller', []))).rejects.toMatchObject({
+      code: 'ROLE_SYSTEM',
+    });
+    await svc.createRole(o, role('waiter', ['sale.sell']));
+    await userWith(o, 'wael', ['waiter']);
+    await expect(svc.archiveRole(o, 'waiter')).rejects.toMatchObject({ code: 'ROLE_IN_USE' });
+    await svc.updateUser(o, idOf('wael'), { active: false });
+    await expect(svc.archiveRole(o, 'waiter')).resolves.toMatchObject({ archived: true });
+    await expect(userWith(o, 'nour', ['waiter'])).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+    });
+  });
+
+  it('a Seller changes their own password; a wrong current password counts toward lockout', async () => {
+    const o = await owner();
+    await userWith(o, 'sami', ['seller']);
+    const s = await signIn('sami');
+    await expect(
+      svc.changeOwnPassword(s, 'not my password', 'new seller pass 1'),
+    ).rejects.toMatchObject({ code: 'AUTH_INVALID_CREDENTIALS' });
+    expect(repo.state.users.get(idOf('sami'))?.failedAttempts).toBe(1);
+    await svc.changeOwnPassword(s, PASSWORD, 'new seller pass 1');
+    expect(repo.state.sessions.get(s.sessionId)?.revokedAt).not.toBeNull();
+    await expect(signIn('sami', 'new seller pass 1')).resolves.toMatchObject({ roles: ['seller'] });
+    expect(repo.state.audit.some((e) => e.action === 'user.password.self')).toBe(true);
   });
 });
