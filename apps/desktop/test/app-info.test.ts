@@ -24,6 +24,12 @@ describe('loadAppInfo (renderer bridge handling)', () => {
     const bridge: CafeBridge = {
       getAppInfo: () => Promise.resolve({ ok: true, data: info }),
       getStoreHealth: unused,
+      getAuthState: unused,
+      setupOwner: unused,
+      login: unused,
+      loginPin: unused,
+      logout: unused,
+      recoverOwner: unused,
     };
     await expect(loadAppInfo(bridge)).resolves.toEqual({ kind: 'ready', info });
   });
@@ -33,6 +39,12 @@ describe('loadAppInfo (renderer bridge handling)', () => {
     const bridge: CafeBridge = {
       getAppInfo: () => Promise.resolve({ ok: false, error }),
       getStoreHealth: unused,
+      getAuthState: unused,
+      setupOwner: unused,
+      login: unused,
+      loginPin: unused,
+      logout: unused,
+      recoverOwner: unused,
     };
     await expect(loadAppInfo(bridge)).resolves.toEqual({ kind: 'error', error });
   });
@@ -41,6 +53,12 @@ describe('loadAppInfo (renderer bridge handling)', () => {
     const bridge: CafeBridge = {
       getAppInfo: () => Promise.reject(new Error('ipc down')),
       getStoreHealth: unused,
+      getAuthState: unused,
+      setupOwner: unused,
+      login: unused,
+      loginPin: unused,
+      logout: unused,
+      recoverOwner: unused,
     };
     await expect(loadAppInfo(bridge)).resolves.toMatchObject({
       kind: 'error',

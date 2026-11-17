@@ -8,9 +8,8 @@ import { parseKey } from '../../src/infrastructure/backup/archive.ts';
 import { createBackup, listBackups } from '../../src/infrastructure/backup/backup.ts';
 import { restoreBackup } from '../../src/infrastructure/backup/restore.ts';
 import { dataPaths } from '../../src/infrastructure/config.ts';
-import { M0001_INIT } from '../../src/infrastructure/migrations/0001-init.ts';
 import type { Migration } from '../../src/infrastructure/migrations/migration.ts';
-import { runMigrations } from '../../src/infrastructure/migrations/runner.ts';
+import { MIGRATIONS, runMigrations } from '../../src/infrastructure/migrations/runner.ts';
 import { createMongoClient } from '../../src/infrastructure/mongo.ts';
 import { startStoreNode } from '../../src/runtime.ts';
 import { TEST_PASSPHRASE, freshDbName, provisionTestStore, type TestStore } from './harness.ts';
@@ -53,8 +52,9 @@ async function seed(db: Db): Promise<void> {
       entityType: 'sale',
       entityId: `sale-${String(i)}`,
       payload: { totalMinor: 1250 + i },
-      prevHash: 'x',
-      hash: 'y',
+      seq: i + 1,
+      prevHash: '0'.repeat(64),
+      hash: '1'.repeat(64),
     })),
   );
 }
@@ -84,13 +84,13 @@ describe('backup and restore (OPS-003, OPS-004 on one machine; CI repeats it acr
         appVersion: '0.1.0',
       });
       manifestPath = r.manifestPath;
-      expect(r.manifest.collections).toEqual({
+      expect(r.manifest.collections).toMatchObject({
         audit_log: 1000,
-        schema_migrations: 1,
+        schema_migrations: MIGRATIONS.length,
         sequences: 2,
         settings: 1,
       });
-      expect(r.manifest.schemaVersion).toBe(M0001_INIT.id);
+      expect(r.manifest.schemaVersion).toBe(MIGRATIONS.at(-1)?.id);
       expect(readFileSync(r.archivePath).includes(Buffer.from('قهوة'))).toBe(false);
     } finally {
       await c.close();
@@ -268,7 +268,7 @@ describe('Store Node backups (OPS-003, FND-004)', () => {
     const startedAt = new Date().toISOString();
     const node = await startStoreNode(store.config, {
       ...store.nodeOptions(),
-      migrations: [M0001_INIT, extra],
+      migrations: [...MIGRATIONS, extra],
     });
     try {
       await node.ready;
@@ -281,7 +281,7 @@ describe('Store Node backups (OPS-003, FND-004)', () => {
     const fromThisStart = backups.filter((b) => b.manifest.createdAt >= startedAt);
     expect(fromThisStart.length).toBeGreaterThan(0);
     const preMigration = fromThisStart.at(-1); // oldest of this start: taken before migrating
-    expect(preMigration?.manifest.schemaVersion).toBe(M0001_INIT.id);
+    expect(preMigration?.manifest.schemaVersion).toBe(MIGRATIONS.at(-1)?.id);
     expect(Object.keys(preMigration?.manifest.collections ?? {})).not.toContain('test_extra');
     // ...and it restores.
     const admin = await store.adminClient();
@@ -307,7 +307,7 @@ describe('Store Node backups (OPS-003, FND-004)', () => {
     const another: Migration = { ...extra, id: '209912010000_test_blocked', collections: [] };
     const node = await startStoreNode(
       { ...store.config, backup: { directory: join(blocked, 'sub') } },
-      { ...store.nodeOptions(), migrations: [M0001_INIT, extra, another] },
+      { ...store.nodeOptions(), migrations: [...MIGRATIONS, extra, another] },
     );
     try {
       await expect(node.ready).rejects.toMatchObject({ code: 'BACKUP_DESTINATION_UNAVAILABLE' });
@@ -326,7 +326,7 @@ describe('Store Node backups (OPS-003, FND-004)', () => {
     const blocked = join(store.root, 'not-a-folder');
     const node = await startStoreNode(
       { ...store.config, backup: { directory: join(blocked, 'sub') } },
-      { ...store.nodeOptions(), migrations: [M0001_INIT, extra] },
+      { ...store.nodeOptions(), migrations: [...MIGRATIONS, extra] },
     );
     try {
       await node.ready;
@@ -367,7 +367,7 @@ describe('safe-stop, schedule and tampering (QA and security review)', () => {
   it('DISK_LOW: a nearly full data drive is a blocking maintenance state', async () => {
     const node = await startStoreNode(store.config, {
       ...store.nodeOptions(),
-      migrations: [M0001_INIT, extraMigration],
+      migrations: [...MIGRATIONS, extraMigration],
       minFreeMb: Number.MAX_SAFE_INTEGER,
     });
     try {
@@ -386,7 +386,7 @@ describe('safe-stop, schedule and tampering (QA and security review)', () => {
   it('scheduled backups: a due backup is taken on every check', async () => {
     const node = await startStoreNode(store.config, {
       ...store.nodeOptions(),
-      migrations: [M0001_INIT, extraMigration],
+      migrations: [...MIGRATIONS, extraMigration],
       backupMaxAgeMs: 0,
       backupCheckMs: 200,
     });

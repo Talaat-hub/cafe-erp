@@ -134,7 +134,7 @@ FunctionEnd
 ; recovery kit and the Store Node task. Re-running setup is safe and keeps data and secrets.
 !macro customInstall
   !insertmacro CAFE_CLEAN_ENV
-  nsExec::ExecToLog '${CAFE_PROVISION} --service --store-node-command "$INSTDIR\resources\store-node\store-node.cmd"'
+  nsExec::ExecToLog '${CAFE_PROVISION} --service --store-node-command "$INSTDIR\resources\store-node\store-node.cmd" --log "$TEMP\cafe-erp-setup.log"'
   Pop $0
   System::Call 'Kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", n)'
   System::Call 'Kernel32::SetEnvironmentVariable(t "CAFE_ERP_RECOVERY_PASSPHRASE", n)'
@@ -144,7 +144,7 @@ FunctionEnd
     Abort
   cafe_prov_ok:
   IfFileExists "$APPDATA\CafeERP\config\RECOVERY-KIT-store-this-off-the-machine.json" 0 cafe_kit_done
-    MessageBox MB_OK|MB_ICONINFORMATION "IMPORTANT: your backup recovery kit is at$\r$\n$APPDATA\CafeERP\config\RECOVERY-KIT-store-this-off-the-machine.json$\r$\n$\r$\nIt is encrypted with your recovery passphrase. Copy it to a USB drive, keep it away from this computer, then delete it here. Keep the passphrase apart from the kit: without both, backups cannot be restored on another computer." /SD IDOK
+    MessageBox MB_OK|MB_ICONINFORMATION "IMPORTANT: your backup recovery kit is at$\r$\n$APPDATA\CafeERP\config\RECOVERY-KIT-store-this-off-the-machine.json$\r$\n$\r$\nIt is encrypted with your recovery passphrase. Leave it here until you have created the owner account in Cafe ERP: the app adds the owner recovery code to it. Then copy it to a USB drive, keep it away from this computer, and delete it here. Keep the passphrase apart from the kit: without both, backups cannot be restored on another computer." /SD IDOK
   cafe_kit_done:
 !macroend
 

@@ -22,6 +22,7 @@
     "backup": "node apps/store-node/dist/backup.cjs",
     "restore": "node apps/store-node/dist/restore.cjs",
     "support-bundle": "node apps/store-node/dist/support-bundle.cjs",
+    "recovery-kit": "node apps/store-node/dist/recovery-kit.cjs",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

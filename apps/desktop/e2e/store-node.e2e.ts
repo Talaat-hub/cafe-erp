@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
@@ -8,6 +8,11 @@ import { join } from 'node:path';
 import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test';
 import type { StoreHealth } from '@cafe-erp/contracts';
 import { buildServer } from '../../store-node/src/api/server.ts';
+import { AuthService } from '../../store-node/src/application/auth-service.ts';
+import { argon2Hasher, jwtIssuer } from '../../store-node/src/infrastructure/secrets.ts';
+import { MemoryAuthRepo, MemoryKit } from '../../store-node/test/support/memory-auth-repo.ts';
+
+const KIT = new MemoryKit();
 
 // Desktop ↔ real Store Node HTTP server over loopback. The database probe is a switch here;
 // the real MongoDB outage path is covered by apps/store-node/test/integration/db-down.int.test.ts.
@@ -21,6 +26,7 @@ const healthy: StoreHealth = {
   db: 'up',
   disk: { status: 'ok', freeMb: 50_000 },
   backup: { status: 'ok', lastAt: '2026-11-09T03:00:00.000Z', code: null },
+  audit: 'ok',
   schemaVersion: '202611091200_init',
   serviceVersion: '0.1.0',
 };
@@ -45,9 +51,30 @@ const env = { ...process.env, CAFE_ERP_DATA_DIR: dataDir };
 let app: ElectronApplication;
 let server: ReturnType<typeof buildServer>;
 
+const repo = new MemoryAuthRepo();
+// Every access token the Store Node issues, to prove none of them reaches the renderer.
+const issued: string[] = [];
+const realIssuer = jwtIssuer(randomBytes(32).toString('base64url'));
+const capturingIssuer: typeof realIssuer = {
+  sign: async (c) => {
+    const t = await realIssuer.sign(c);
+    issued.push(t.token);
+    return t;
+  },
+  verify: (t) => realIssuer.verify(t),
+};
+
 test.beforeAll(async () => {
   const port = await freePort();
+  await repo.syncSystemRoles();
   server = buildServer({
+    auth: new AuthService({
+      repo,
+      hasher: argon2Hasher,
+      tokens: capturingIssuer,
+      kit: KIT,
+      storeId: 'e2e-store',
+    }),
     port,
     tokenSha256: createHash('sha256').update(TOKEN).digest('hex'),
     getHealth: () =>
@@ -104,4 +131,109 @@ test('FND-005: a second desktop instance exits and leaves the first running', as
   expect(await notified).toBe(true);
   const win = await app.firstWindow();
   await expect(win.getByTestId('health')).toHaveText('OK');
+});
+
+// ---- Slice 1.4: who is using the till (USR-001, USR-003). Tokens stay in main (11-SECURITY §6).
+const PASSWORD = 'correct horse 1';
+let recoveryCode = '';
+
+test('first run: the owner account is created from the setup screen', async () => {
+  const win = await app.firstWindow();
+  await win.reload(); // fresh auth state after the earlier health tests
+  await expect(win.getByTestId('setup-form')).toBeVisible();
+  await win.getByTestId('setup-username').fill('Mona');
+  await win.getByTestId('setup-display-name').fill('منى');
+  await win.getByTestId('setup-password').fill(PASSWORD);
+  await win.getByTestId('setup-confirm').fill(PASSWORD);
+  await win.getByTestId('setup-passphrase').fill(KIT.passphrase);
+  await win.getByTestId('setup-submit').click();
+  // CR-004: the recovery code is shown once, then the owner is signed in.
+  await expect(win.getByTestId('recovery-code')).toHaveText(
+    /^([A-HJ-NP-Z2-9]{4}-){5}[A-HJ-NP-Z2-9]{4}$/,
+  );
+  recoveryCode = (await win.getByTestId('recovery-code').textContent()) ?? '';
+  expect(KIT.codes).toEqual([recoveryCode]);
+  await win.getByTestId('recovery-code-ack').click();
+  await expect(win.getByTestId('recovery-code')).toHaveCount(0);
+  await expect(win.getByTestId('user-name')).toHaveText('منى');
+  await expect(win.getByTestId('user-roles')).toHaveText('owner');
+});
+
+test('sign out, a wrong password is refused with a typed error, the right one signs in', async () => {
+  const win = await app.firstWindow();
+  await win.getByTestId('logout').click();
+  await expect(win.getByTestId('login-form')).toBeVisible();
+  await win.getByTestId('login-username').fill('mona');
+  await win.getByTestId('login-password').fill('wrong password');
+  await win.getByTestId('login-submit').click();
+  await expect(win.getByTestId('auth-error')).toContainText('AUTH_INVALID_CREDENTIALS');
+  await expect(win.getByTestId('login-password')).toHaveValue(''); // the secret is not kept
+  await win.getByTestId('login-password').fill(PASSWORD);
+  await win.getByTestId('login-submit').click();
+  await expect(win.getByTestId('user-method')).toHaveText('password');
+});
+
+test('a reload keeps the session in main; the renderer never holds a token', async () => {
+  const win = await app.firstWindow();
+  await win.reload();
+  await expect(win.getByTestId('user-name')).toHaveText('منى');
+  expect(issued.length).toBeGreaterThan(0);
+  const seen = await win.evaluate(async () => {
+    const g = globalThis as unknown as {
+      cafe: { getAuthState: () => Promise<unknown> };
+      localStorage: Storage;
+      sessionStorage: Storage;
+      document: { documentElement: { outerHTML: string } };
+    };
+    return JSON.stringify({
+      state: await g.cafe.getAuthState(),
+      html: g.document.documentElement.outerHTML,
+      storage: [g.localStorage.length, g.sessionStorage.length],
+    });
+  });
+  for (const token of issued) expect(seen).not.toContain(token);
+  expect(seen).toContain('"storage":[0,0]');
+});
+
+test('PIN sign-in is refused for a user without a PIN (same typed error)', async () => {
+  const win = await app.firstWindow();
+  await win.getByTestId('logout').click();
+  await win.getByTestId('mode-pin').click();
+  await win.getByTestId('login-username').fill('mona');
+  await win.getByTestId('login-pin').fill('1234');
+  const before = repo.state.audit.filter((e) => e.action === 'auth.login.failed').length;
+  await win.getByTestId('login-submit').click();
+  await expect(win.getByTestId('auth-error')).toContainText('AUTH_INVALID_CREDENTIALS');
+  const after = repo.state.audit.filter((e) => e.action === 'auth.login.failed').length;
+  expect(after).toBe(before + 1);
+});
+
+test('owner recovery: the single-use code sets a new owner password and a new code is shown once', async () => {
+  const win = await app.firstWindow();
+  await win.getByTestId('mode-password').click();
+  await win.getByTestId('owner-recovery').click();
+  const fill = async (code: string) => {
+    await win.getByTestId('recovery-code-input').fill(code);
+    await win.getByTestId('recovery-password').fill('owner reset pass 1');
+    await win.getByTestId('recovery-confirm').fill('owner reset pass 1');
+    await win.getByTestId('recovery-passphrase').fill(KIT.passphrase);
+    await win.getByTestId('recovery-submit').click();
+  };
+  await fill('AAAA-BBBB-CCCC-DDDD-EEEE-FFFF');
+  await expect(win.getByTestId('auth-error')).toContainText('AUTH_INVALID_CREDENTIALS');
+  await fill(recoveryCode);
+  // Single use (TD 2026-11-17): a new code is shown once, with the prompt to move the kit.
+  await expect(win.getByTestId('kit-move-prompt')).toBeVisible();
+  const next = (await win.getByTestId('recovery-code').textContent()) ?? '';
+  expect(next).not.toBe(recoveryCode);
+  expect(KIT.codes.at(-1)).toBe(next);
+  await win.getByTestId('recovery-code-ack').click();
+  await expect(win.getByTestId('login-form')).toBeVisible();
+  await win.getByTestId('login-username').fill('mona');
+  await win.getByTestId('login-password').fill('owner reset pass 1');
+  await win.getByTestId('login-submit').click();
+  await expect(win.getByTestId('user-roles')).toHaveText('owner');
+  expect(repo.state.audit.map((e) => e.action)).toEqual(
+    expect.arrayContaining(['owner.recovery.failed', 'owner.recovery.reset']),
+  );
 });

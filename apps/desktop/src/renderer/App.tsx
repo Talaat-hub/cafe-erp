@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { loadAppInfo, type AppInfoState } from './app-info.ts';
+import { Auth } from './Auth.tsx';
 import {
   HEALTH_POLL_MS,
   backupWarning,
@@ -69,6 +70,12 @@ export function App() {
           <dd data-testid="schema-version">{health.health.schemaVersion}</dd>
         </dl>
       )}
+      {health?.kind === 'ok' && health.health.audit === 'broken' && (
+        <p role="alert" data-testid="audit-warning">
+          The audit trail failed its integrity check. Contact support before closing the day.
+        </p>
+      )}
+      {health?.kind === 'ok' && window.cafe !== undefined && <Auth bridge={window.cafe} />}
     </main>
   );
 }

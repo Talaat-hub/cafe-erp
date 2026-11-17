@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ERROR_CODES, RPC_CHANNELS } from '@cafe-erp/contracts';
 import { handleRpc } from './rpc.ts';
-import { clientConfigPath, fetchStoreHealth } from './store-node-client.ts';
+import { DesktopSession } from './session.ts';
+import { clientConfigPath, fetchStoreHealth, storeClient } from './store-node-client.ts';
 import {
   APP_ENTRY_URL,
   APP_SCHEME,
@@ -50,16 +51,15 @@ function registerAppProtocol(): void {
 }
 
 function registerRpc(): void {
+  const configPath = clientConfigPath(
+    app.isPackaged ? { ProgramData: process.env['ProgramData'] } : process.env,
+  );
   const ctx = {
     appName: app.getName(),
     appVersion: app.getVersion(),
     // Packaged builds always use %ProgramData%\CafeERP; the override is for development and tests.
-    getStoreHealth: () =>
-      fetchStoreHealth(
-        clientConfigPath(
-          app.isPackaged ? { ProgramData: process.env['ProgramData'] } : process.env,
-        ),
-      ),
+    getStoreHealth: () => fetchStoreHealth(configPath),
+    session: new DesktopSession(storeClient(configPath)),
   };
   for (const channel of Object.values(RPC_CHANNELS)) {
     ipcMain.handle(channel, (event, payload: unknown) => {

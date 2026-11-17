@@ -6,13 +6,46 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 
 ## [Unreleased]
 
+### Changed — final TD rulings on Slice 1.4 (2026-11-17)
+- The owner recovery code is **single-use**: each use asks for the recovery passphrase, replaces the code and seals the new one into a new kit (a fresh kit if the old one was already moved off the machine). The new code is shown once. `POST /api/v1/owner/recovery` now returns `{ recoveryCode }`.
+- A wrong password during ownership transfer counts toward the sign-in lockout.
+- The recovery-code screen tells the owner to copy the kit to a USB drive and delete the local copy.
+- ADR-027 confirmed by the TD.
+
+### Changed — Slice 1.4 amended per CR-004 (TD Gate 1 confirmations, 2026-11-10)
+- **Owner-only peer resets:** only the owner resets the password or PIN of another user who holds `users.manage`. R-032 closed by the restriction (not accepted).
+- **Exactly one active owner per store:** granting the owner role by create or update is `USER_SINGLE_OWNER`; the owner cannot be demoted or deactivated (`USER_LAST_OWNER`). `POST /api/v1/owner/transfer` (owner, password session, password re-entered) moves ownership; the old owner becomes a manager; `owner.transfer` audited.
+- **Break-glass owner recovery code:** generated at owner setup and shown once in the desktop. Setup asks for the recovery passphrase and seals the code into the recovery kit under it; a passphrase that does not open this machine's kit is refused before anything is written. Only an Argon2id hash is stored (`owner_recovery`, migration 0003). `POST /api/v1/owner/recovery` resets the owner password or transfers ownership, with no session; failures, resets and transfers are audited. The sign-in screen has an owner reset form. `npm run recovery-kit` shows the code from a kit, given the passphrase.
+- New codes `USER_SINGLE_OWNER`; new audited actions `owner.transfer`, `owner.recovery.reset`, `owner.recovery.transfer`, `owner.recovery.failed`. Logs redact `newPassword`, `recoveryCode` and `recoveryPassphrase`.
+- Setup now tells the installer to leave the kit on the machine until the owner account exists.
+- R-033 (installer failure on `3c50574`) recorded as monitored. Coverage below 70% accepted for Gate 1. Licensing clarified, not built.
 ### Fixed — Argon2id on the installed app (ADR-027, 2026-11-10)
 - The recovery-kit KDF now uses `@noble/hashes` 2.4.0 (pure JS, MIT, no dependencies). Electron's Node has no Argon2 in `node:crypto`, so first-install provisioning failed on the installed app (`ERR_CRYPTO_ARGON2_NOT_SUPPORTED`). Same parameters and output; a unit test checks the bytes against OpenSSL.
+- Slice 1.4: password, PIN and owner recovery code hashing also use `@noble/hashes` (`argon2idAsync`). Before this, sign-in could not work on the installed app. Existing PHC strings are unchanged; unit tests check both directions against OpenSSL. The CI installer job now creates the owner, signs in, rejects a wrong password and reads the code back from the kit on the installed Store Node.
 
 ### Changed — Slice 1.3 amended per CR-004 (TD Gate 1 confirmations, 2026-11-10)
 - **Passphrase-encrypted recovery kit** (CR-002 item 3 as amended): Argon2id (64 MiB, 3 passes, random salt) derives the key; AES-256-GCM encrypts the backup key; the raw key is never written to the kit (format version 2). The passphrase is chosen at first install (installer page; `CAFE_ERP_RECOVERY_PASSPHRASE` for silent installs and CI; a hidden prompt for the CLIs), is never stored, and is required by `restore` and `backup --recovery-kit`. A wrong passphrase fails with `RECOVERY_PASSPHRASE_WRONG` before anything is read or written. New codes `RECOVERY_PASSPHRASE_REQUIRED`, `RECOVERY_PASSPHRASE_TOO_SHORT`, `RECOVERY_PASSPHRASE_WRONG`.
 - R-031 closed by this mitigation (not accepted). CR-002 accepted by the TD (items 1–14, item 3 amended); the Store Node moves off SYSTEM before the first pilot install.
 - CI drill: machine B refuses to restore with no passphrase and with a wrong one (exit 78), then restores with the right one into the still-empty store.
+
+### Added — Slice 1.4 (users, roles, sign-in, sessions, audit chain) [USR-001..003, AUD-001/002, GLB-007/009]
+- **Started before TD acceptance of Slices 1.2 and 1.3 on the Principal's direction (2026-11-10).** Branch `slice/1.4-users-roles-audit` is stacked on the 1.3 branch. There is no detailed brief in `06`; the scope and 16 decisions are in CR-003, awaiting the TD.
+- Executable role matrix of `03` §9 (7 roles, approval cells, password-only permissions) in `packages/contracts`, tested cell by cell and through `authorize()` for every role.
+- Migration 0002: `users`, `roles`, `auth_sessions`; `audit_log` gains a required `seq` and a unique per-store order. The app user may find, insert and update, never delete.
+- Store Node:
+  - first-run owner setup, safe against parallel attempts;
+  - password and POS-PIN sign-in, with Argon2id from Node's built-in crypto;
+  - lockout after 5 failures for 15 minutes, with one answer for every failure (including locked accounts) and no user enumeration;
+  - a sign-in rate limit;
+  - 15-minute access tokens; refresh tokens rotate within a 12-hour absolute lifetime, and reuse revokes all sessions;
+  - logout; user create, update and deactivate;
+  - credential changes and deactivation end that user's sessions;
+  - the last active owner is protected, and nobody can grant more than they hold.
+- Authorization recomputed per request from current roles (GLB-007). A cashier calling a manager-only API directly gets 403.
+- Audit hash chain (AUD-001): SHA-256 over canonical JSON with a per-store counter inside the transaction. Verification detects edits, deletions, reordering and truncation. It runs at startup (`health.audit`) and through the API. A broken chain shows a warning and does not stop sales.
+- AUD-002: `AUDITED_ACTIONS` registry. Every implemented sensitive action has a test trigger; audit calls are typed against the registry.
+- Desktop: owner setup, sign-in (password or PIN), sign-out. Tokens stay in main-process memory and never reach the renderer, the page or web storage.
+- Dev dependency `jose` 6.2.13 (MIT, zero dependencies; approved stack). TypeScript `erasableSyntaxOnly` enabled.
 
 ### Added — Slice 1.3 (backup, restore drill, installer, support bundle) [FND-004, FND-006, OPS-001, OPS-003, OPS-004, OPS-005, OPS-007]
 - **Started before TD acceptance of Slice 1.2 on the Principal's direction (2026-11-09).** Branch `slice/1.3-backup-installer-support` is stacked on the 1.2 branch. Design decisions are in CR-002, awaiting the TD.

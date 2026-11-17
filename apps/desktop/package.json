@@ -13,6 +13,7 @@
     "@cafe-erp/contracts": "0.0.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "electron": "45.2.3"
+    "electron": "45.2.3",
+    "zod": "4.6.7"
   }
 }

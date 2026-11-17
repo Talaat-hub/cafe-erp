@@ -13,13 +13,23 @@ const healthy = {
   db: 'up',
   disk: { status: 'ok', freeMb: 50_000 },
   backup: { status: 'ok', lastAt: '2026-11-09T03:00:00.000Z', code: null },
+  audit: 'ok',
   schemaVersion: '202611091200_init',
   serviceVersion: '0.1.0',
 };
 
 describe('RPC contracts', () => {
-  it('allowlist contains exactly the Slice 1.2 channels', () => {
-    expect(Object.values(RPC_CHANNELS)).toEqual(['app:get-info', 'store:get-health']);
+  it('allowlist contains exactly the Slice 1.4 channels (owner recovery: CR-004)', () => {
+    expect(Object.values(RPC_CHANNELS)).toEqual([
+      'app:get-info',
+      'store:get-health',
+      'auth:get-state',
+      'auth:setup-owner',
+      'auth:login',
+      'auth:login-pin',
+      'auth:logout',
+      'auth:recover-owner',
+    ]);
   });
 
   it('every allowlisted method has request and response schemas', () => {

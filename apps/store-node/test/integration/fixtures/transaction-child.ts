@@ -28,8 +28,9 @@ await db.collection('audit_log').insertOne(
     action: 'smoke',
     entityType: 'sequence',
     entityId: 'smoke:T1:2026',
-    prevHash: '0',
-    hash: '1',
+    seq: 1,
+    prevHash: '0'.repeat(64),
+    hash: '1'.repeat(64),
   },
   { session },
 );

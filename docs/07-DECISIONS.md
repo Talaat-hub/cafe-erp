@@ -38,7 +38,7 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 | ADR-024 | AI development governance: Principal → TD → Lead Developer → advisory subagents → skills | Accepted | Low |
 | ADR-025 | Default-driven delivery: no external inputs will arrive; documented defaults and best fits | **Accepted (Principal 2026-11-09)** | Low |
 | ADR-026 | Slice 1.2 delivery decisions: installed MongoDB for tests, FND-004 in 1.3, port 27018, interim credential custody | Accepted (TD 2026-11-09) | Low |
-| ADR-027 | Argon2id from `@noble/hashes` (pure JS), because Electron's Node has no Argon2 | Accepted (Principal 2026-11-10); TD to confirm at PR #10 review | Low |
+| ADR-027 | Argon2id from `@noble/hashes` (pure JS), because Electron's Node has no Argon2 | Accepted (Principal 2026-11-10; TD confirmed 2026-11-17) | Low |
 
 ---
 
@@ -569,7 +569,7 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 
 ## ADR-027: Argon2id from `@noble/hashes`
 
-**Status:** Accepted (Principal 2026-11-10, after the Lead Developer raised the blocker under CLAUDE.md §8); TD to confirm at the PR #10 review
+**Status:** Accepted (Principal 2026-11-10; **TD confirmed 2026-11-17**: keep the OpenSSL byte-compatibility test, pin the version, record the ADR)
 **Date / approver:** 2026-11-10 / Principal
 
 **Context:** The installed Store Node and its CLIs run as `Cafe ERP.exe` with `ELECTRON_RUN_AS_NODE` (CR-002 item 6). Electron's Node is built on BoringSSL, so `node:crypto` `argon2`/`argon2Sync` throw `ERR_CRYPTO_ARGON2_NOT_SUPPORTED`; `process.versions.openssl` is `0.0.0`. CI's unit, integration and drill jobs run on system Node 24 (OpenSSL 3.5), where Argon2 works, so only the installer job ran Electron's crypto. It failed on PR #10 (`f80e441`, run 42837904300: setup exit 3, provision.log `ERR_CRYPTO_ARGON2_NOT_SUPPORTED`). Password, PIN and owner recovery code hashing (ADR-010, `11` §6) and the recovery-kit KDF (`11` §11.2, CR-004) all need Argon2id in that runtime.

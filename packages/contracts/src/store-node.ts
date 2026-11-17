@@ -42,6 +42,8 @@ export const StoreHealth = z.strictObject({
     lastAt: z.iso.datetime().nullable(),
     code: errorCode.nullable(),
   }),
+  /** Audit hash chain verified at startup (ADR-007); `broken` never stops sales but is loud. */
+  audit: z.enum(['ok', 'broken', 'unchecked']),
   /** Last applied migration id, or null before the first migration. */
   schemaVersion: z.string().min(1).nullable(),
   serviceVersion: z.string().min(1),

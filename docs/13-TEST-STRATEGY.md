@@ -26,6 +26,8 @@ A test exists to prove a rule or a rejection path, not to increase a number. A t
 
 Overall coverage target: ≥ 70%, and never decreasing.
 
+> **Gate 1 exception (TD, CR-004, 2026-11-10):** overall coverage below 70% is accepted for Gate 1. The Phase 1 suites are integration-heavy (real replica set, installer, two-machine drill), and that evidence is not counted by the unit coverage report. Coverage is still reported on every CI run and must not decrease; the 70% target applies again from Phase 2.
+
 ---
 
 ## 2. What to test at each layer

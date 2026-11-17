@@ -58,6 +58,11 @@ export function appRolePrivileges(dbName: string): Document[] {
     on('settings', ['find', 'insert', 'update']),
     on('sequences', ['find', 'insert', 'update']),
     on('audit_log', ['find', 'insert']),
+    // Slice 1.4. No `remove` anywhere: users are deactivated, sessions revoked, never deleted.
+    on('users', ['find', 'insert', 'update']),
+    on('roles', ['find', 'insert', 'update']),
+    on('auth_sessions', ['find', 'insert', 'update']),
+    on('owner_recovery', ['find', 'insert', 'update']), // CR-004
   ];
 }
 
@@ -368,6 +373,8 @@ export async function provision(o: ProvisionOptions): Promise<ProvisionResult> {
   const storeNode: StoreNodeConfig = {
     port: storeNodePort,
     tokenSha256: createHash('sha256').update(token).digest('hex'),
+    storeId: previousString(paths, 'storeId', /^[A-Za-z0-9_-]{8,64}$/) ?? `store-${newSecret(12)}`,
+    authSecret: previousString(paths, 'authSecret', /^[A-Za-z0-9_-]{43}$/) ?? newSecret(),
     mongo: { port: mongoPort, replicaSet: 'rs0', dbName, app, migrator, backup },
     backup: { directory: previousBackupDirectory(paths) ?? paths.backups },
   };
@@ -401,6 +408,17 @@ function previousCredentials(
     };
     const parsed = Credentials.safeParse(raw.mongo?.[role]);
     return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A top-level value from an earlier store-node.json (kept across re-installs). */
+function previousString(paths: DataPaths, key: string, pattern: RegExp): string | null {
+  try {
+    const raw = JSON.parse(readFileSync(paths.storeNode, 'utf8')) as Record<string, unknown>;
+    const v = raw[key];
+    return typeof v === 'string' && pattern.test(v) ? v : null;
   } catch {
     return null;
   }

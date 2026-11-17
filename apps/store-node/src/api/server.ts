@@ -8,6 +8,9 @@ import {
   type ErrorEnvelope,
   type StoreHealth,
 } from '@cafe-erp/contracts/store-node';
+import type { AuthService } from '../application/auth-service.ts';
+import { AppError } from '../application/errors.ts';
+import { registerAuthRoutes, STATUS_OF } from './auth-routes.ts';
 
 export interface ServerOptions {
   /** The port this server listens on; part of the Host allowlist. */
@@ -17,13 +20,24 @@ export interface ServerOptions {
   getHealth: () => Promise<StoreHealth>;
   /** JSON log destination (rotating file in production); no logging when absent. */
   logStream?: Writable;
+  /** Users, sessions and audit (Slice 1.4); without it only health is served. */
+  auth?: AuthService;
+  /** Why user routes are unavailable right now, or null (see registerAuthRoutes). */
+  unavailable?: () => ErrorCode | null;
 }
 
 /** Pino redaction paths (11-SECURITY §13.1): tokens, passwords, keys never reach a log line. */
 export const LOG_REDACT_PATHS = [
   'req.headers.authorization',
+  'req.headers["x-cafe-user-token"]',
   'req.headers.cookie',
   '*.password',
+  '*.pin',
+  '*.refreshToken',
+  '*.accessToken',
+  '*.newPassword',
+  '*.recoveryCode',
+  '*.recoveryPassphrase',
   '*.pwd',
   '*.token',
   '*.backupKey',
@@ -110,12 +124,31 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
     return reply.code(health.status === 'ok' ? 200 : 503).send(health);
   });
 
+  if (opts.auth !== undefined) registerAuthRoutes(app, opts.auth, opts.unavailable);
+
   app.setNotFoundHandler((req, reply) =>
     sendError(req, reply, 404, ERROR_CODES.ROUTE_NOT_FOUND, 'Not found.'),
   );
 
   // Never leak stack traces or internal messages (11-SECURITY §4).
   app.setErrorHandler((err: { statusCode?: number }, req, reply) => {
+    if (err instanceof AppError) {
+      const mapped = STATUS_OF[err.code];
+      if (mapped !== undefined) {
+        return sendError(req, reply, mapped, err.code, err.message, err.details);
+      }
+    }
+    // The database went away mid-request: a maintenance answer, not an internal error.
+    const name = (err as { name?: string }).name ?? '';
+    if (/^Mongo(ServerSelection|Network|NotConnected|Topology)/.test(name)) {
+      return sendError(
+        req,
+        reply,
+        503,
+        ERROR_CODES.HEALTH_DB_DOWN,
+        'The database is not available.',
+      );
+    }
     const status = err.statusCode ?? 500;
     if (status >= 400 && status < 500) {
       return sendError(req, reply, status, ERROR_CODES.VALIDATION_ERROR, 'Invalid request.');

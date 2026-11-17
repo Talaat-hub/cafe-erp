@@ -4,7 +4,10 @@ import { Double, MongoServerError, type Db } from 'mongodb';
 import { EXIT_CONFIG } from '../../src/cli.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { M0001_INIT } from '../../src/infrastructure/migrations/0001-init.ts';
-import { runMigrations } from '../../src/infrastructure/migrations/runner.ts';
+import { MIGRATIONS, runMigrations } from '../../src/infrastructure/migrations/runner.ts';
+
+const ALL_IDS = MIGRATIONS.map((m) => m.id);
+const LATEST = MIGRATIONS.at(-1)?.id ?? null;
 import { startStoreNode } from '../../src/runtime.ts';
 import { freshDbName, provisionTestStore, type TestStore } from './harness.ts';
 
@@ -25,16 +28,13 @@ describe('migration 0001 from an empty database (FND-003)', () => {
     db = (await store.adminClient()).db(freshDbName());
   });
 
-  it('creates the four collections with strict validators, indexes and a record', async () => {
+  it('creates the collections of every migration with strict validators, indexes and records', async () => {
     const r = await runMigrations(db);
-    expect(r).toEqual({ applied: [M0001_INIT.id], schemaVersion: M0001_INIT.id });
+    expect(r).toEqual({ applied: ALL_IDS, schemaVersion: LATEST });
     const cols = await db.listCollections().toArray();
-    expect(cols.map((c) => c.name).sort()).toEqual([
-      'audit_log',
-      'schema_migrations',
-      'sequences',
-      'settings',
-    ]);
+    expect(cols.map((c) => c.name).sort()).toEqual(
+      [...new Set(MIGRATIONS.flatMap((m) => m.collections.map((c) => c.name)))].sort(),
+    );
     for (const c of cols) {
       const options = (c as { options?: { validationLevel?: string; validationAction?: string } })
         .options;
@@ -56,7 +56,7 @@ describe('migration 0001 from an empty database (FND-003)', () => {
   });
 
   it('a second run is a no-op (forward-only, recorded version)', async () => {
-    await expect(runMigrations(db)).resolves.toEqual({ applied: [], schemaVersion: M0001_INIT.id });
+    await expect(runMigrations(db)).resolves.toEqual({ applied: [], schemaVersion: LATEST });
   });
 
   it('validators reject unknown fields and floating-point integers', async () => {
@@ -74,7 +74,7 @@ describe('migration 0001 from an empty database (FND-003)', () => {
   it('converges when a previous run stopped after creating collections but before recording', async () => {
     const half = (await store.adminClient()).db(freshDbName());
     await half.createCollection('settings'); // no validator yet, as if interrupted
-    await expect(runMigrations(half)).resolves.toMatchObject({ applied: [M0001_INIT.id] });
+    await expect(runMigrations(half)).resolves.toMatchObject({ applied: ALL_IDS });
     await rejectedByValidator(
       half.collection('settings').insertOne({ _id: 'a' as never, bogus: 1 }),
     );
@@ -83,8 +83,8 @@ describe('migration 0001 from an empty database (FND-003)', () => {
   it('two concurrent runners converge on one record', async () => {
     const target = (await store.adminClient()).db(freshDbName());
     const results = await Promise.all([runMigrations(target), runMigrations(target)]);
-    expect(results.flatMap((r) => r.applied)).toEqual([M0001_INIT.id]);
-    expect(await target.collection('schema_migrations').countDocuments()).toBe(1);
+    expect(results.flatMap((r) => r.applied).sort()).toEqual(ALL_IDS);
+    expect(await target.collection('schema_migrations').countDocuments()).toBe(MIGRATIONS.length);
   });
 });
 

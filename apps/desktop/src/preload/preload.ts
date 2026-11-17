@@ -6,6 +6,12 @@ import type { CafeBridge } from '@cafe-erp/contracts';
 const bridge: CafeBridge = {
   getAppInfo: () => ipcRenderer.invoke(RPC_CHANNELS.getAppInfo, {}),
   getStoreHealth: () => ipcRenderer.invoke(RPC_CHANNELS.getStoreHealth, {}),
+  getAuthState: () => ipcRenderer.invoke(RPC_CHANNELS.getAuthState, {}),
+  setupOwner: (r) => ipcRenderer.invoke(RPC_CHANNELS.setupOwner, r),
+  login: (r) => ipcRenderer.invoke(RPC_CHANNELS.login, r),
+  loginPin: (r) => ipcRenderer.invoke(RPC_CHANNELS.loginPin, r),
+  logout: () => ipcRenderer.invoke(RPC_CHANNELS.logout, {}),
+  recoverOwner: (r) => ipcRenderer.invoke(RPC_CHANNELS.recoverOwner, r),
 };
 
 contextBridge.exposeInMainWorld('cafe', Object.freeze(bridge));

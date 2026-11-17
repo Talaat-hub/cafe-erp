@@ -4,12 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build --mode store-node && vite build --mode provision && vite build --mode backup && vite build --mode restore && vite build --mode support-bundle"
+    "build": "vite build --mode store-node && vite build --mode provision && vite build --mode backup && vite build --mode restore && vite build --mode support-bundle && vite build --mode recovery-kit"
   },
   "dependencies": {
     "@cafe-erp/contracts": "0.0.0",
     "@noble/hashes": "2.4.0",
     "fastify": "5.12.7",
+    "jose": "6.2.13",
     "mongodb": "7.7.0",
     "zod": "4.6.7"
   }

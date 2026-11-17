@@ -36,11 +36,14 @@ async function main(): Promise<void> {
       purge: { type: 'boolean' },
       // Installer pre-check: MONGO_PREREQUISITE_MISSING (exit 78) or exit 0, changes nothing.
       check: { type: 'boolean' },
+      // Setup passes a file in its own temp folder: readable even if the data folder never appears.
+      log: { type: 'string' },
     },
     strict: true,
   });
   const root = resolveDataRoot();
-  mirrorReportTo(join(dataPaths(root).logs, 'provision.log'));
+  const extra = values.log === undefined ? [] : [values.log];
+  mirrorReportTo(join(dataPaths(root).logs, 'provision.log'), ...extra);
   if (values.uninstall === true && values.upgrade === true) {
     stopForUpgrade(root);
     report('info', { message: 'Store Node stopped for upgrade; data and services kept', root });

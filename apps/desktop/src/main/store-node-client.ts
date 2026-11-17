@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { z } from 'zod';
 import {
   ERROR_CODES,
   ErrorEnvelope,
@@ -70,5 +71,81 @@ export async function fetchStoreHealth(
   return {
     ok: false,
     error: { code: ERROR_CODES.RPC_INTERNAL_ERROR, message: 'Unexpected store service response.' },
+  };
+}
+
+export type StoreCall = <T>(
+  schema: z.ZodType<T> | null,
+  method: 'GET' | 'POST',
+  path: string,
+  opts?: { body?: unknown; userToken?: string },
+) => Promise<RpcResult<T | null>>;
+
+/** Fixed identifier of this terminal in v1 (one terminal per store, Gate 0 decision 5.2). */
+export const TERMINAL_ID = 'desktop-1';
+
+/**
+ * General Store Node call from the main process (TB-2): service token from client.json, optional
+ * user token, strict response parsing. `schema` null means "no body expected" (204).
+ */
+export function storeClient(
+  configPath: string = clientConfigPath(),
+  fetchImpl: typeof fetch = fetch,
+): StoreCall {
+  return async <T>(
+    schema: z.ZodType<T> | null,
+    method: 'GET' | 'POST',
+    path: string,
+    opts: { body?: unknown; userToken?: string } = {},
+  ): Promise<RpcResult<T | null>> => {
+    let config: StoreNodeClientConfig;
+    try {
+      const parsed = StoreNodeClientConfig.safeParse(
+        JSON.parse(await readFile(configPath, 'utf8')),
+      );
+      if (!parsed.success) return unavailable('Store service configuration is invalid.');
+      config = parsed.data;
+    } catch {
+      return unavailable('Store service is not set up on this computer.');
+    }
+    let res: Response;
+    let body: unknown = null;
+    try {
+      res = await fetchImpl(`http://127.0.0.1:${String(config.port)}${path}`, {
+        method,
+        headers: {
+          authorization: `Bearer ${config.token}`,
+          'x-cafe-terminal': TERMINAL_ID,
+          ...(opts.userToken === undefined ? {} : { 'x-cafe-user-token': opts.userToken }),
+          ...(opts.body === undefined ? {} : { 'content-type': 'application/json' }),
+        },
+        ...(opts.body === undefined ? {} : { body: JSON.stringify(opts.body) }),
+        signal: AbortSignal.timeout(10_000),
+        redirect: 'error',
+      });
+      if (res.status !== 204) body = await res.json();
+    } catch {
+      return unavailable('Store service is not responding.');
+    }
+    if (res.ok) {
+      if (schema === null) return { ok: true, data: null };
+      const parsed = schema.safeParse(body);
+      if (parsed.success) return { ok: true, data: parsed.data };
+    } else {
+      const envelope = ErrorEnvelope.safeParse(body);
+      if (envelope.success) {
+        return {
+          ok: false,
+          error: { code: envelope.data.error.code, message: envelope.data.error.message },
+        };
+      }
+    }
+    return {
+      ok: false,
+      error: {
+        code: ERROR_CODES.RPC_INTERNAL_ERROR,
+        message: 'Unexpected store service response.',
+      },
+    };
   };
 }
