@@ -251,10 +251,7 @@ test('owner recovery: the single-use code sets a new owner password and a new co
 });
 
 test('Phase 2.0: the admin edits the company profile through the generic ops channel', async () => {
-  const win = await app.firstWindow();
-  await win.getByTestId('login-username').fill('mona');
-  await win.getByTestId('login-password').fill('owner reset pass 1');
-  await win.getByTestId('login-submit').click();
+  const win = await app.firstWindow(); // still signed in as the admin from the test above
   await win.getByTestId('nav-settings').click();
   await expect(win.getByTestId('company-name')).toHaveValue('Cafe ERP');
   await win.getByTestId('company-name').fill('مقهى النيل');

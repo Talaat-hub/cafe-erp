@@ -6,6 +6,11 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 
 ## [Unreleased]
 
+### Added — Slice 2.0 platform (Principal 2026-11-17)
+- One generic, allowlisted business-operation channel: the renderer calls `api(op, input)`; the main process checks the op and input against `contracts/ops.ts` and forwards it with the user's token to `POST /api/v1/ops/<op>`; the Store Node checks the permission and validates input and output.
+- Signed-in app shell with a menu filtered by permission; the owner role is shown as "Admin".
+- Company profile settings (name, phone, address, tax number, currency, language, invoice footer), Admin only, audited (`settings.update`).
+
 ### Changed — final TD rulings on Slice 1.4 (2026-11-17)
 - The owner recovery code is **single-use**: each use asks for the recovery passphrase, replaces the code and seals the new one into a new kit (a fresh kit if the old one was already moved off the machine). The new code is shown once. `POST /api/v1/owner/recovery` now returns `{ recoveryCode }`.
 - A wrong password during ownership transfer counts toward the sign-in lockout.
