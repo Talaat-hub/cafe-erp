@@ -20,6 +20,7 @@ import {
   UnitInput,
   Updated,
 } from './catalog.ts';
+import { StockHistoryInput, StockMoveInput, StockMovement } from './inventory.ts';
 
 /*
  * Business operations (Phase 2+). One table drives the whole path: the renderer calls
@@ -88,6 +89,18 @@ export const OPS = {
     permission: 'menu.change',
   },
   'products.delete': { input: IdInput, output: Empty, permission: 'menu.change' },
+  // Slice 2.3 inventory: movements are append-only; stock never goes below zero (D-013).
+  'stock.move': {
+    input: StockMoveInput,
+    output: StockMovement,
+    permission: 'stock.adjust',
+  },
+  'stock.history': {
+    input: StockHistoryInput,
+    output: z.array(StockMovement),
+    permission: 'stock.view',
+  },
+  'stock.low': { input: Empty, output: z.array(Product), permission: 'stock.view' },
 } as const satisfies Record<string, OpSpec>;
 
 export type OpName = keyof typeof OPS;

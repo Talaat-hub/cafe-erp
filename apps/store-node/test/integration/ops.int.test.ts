@@ -201,3 +201,65 @@ describe('Slice 2.2 catalog on a real replica set (migration 0005)', () => {
     expect((await op('categories.create', { name: 'Hack' }, s)).statusCode).toBe(403);
   });
 });
+
+describe('Slice 2.3 inventory on a real replica set (migration 0006)', () => {
+  it('receives with moving average cost, refuses negative stock, keeps history, audits', async () => {
+    const p = (
+      await op(
+        'products.create',
+        { name: 'Milk', sku: 'MILK', priceMinor: 3000, minStockMilli: 5_000 },
+        owner,
+      )
+    ).json<{ id: string }>();
+    const move = (kind: string, quantityMilli: number, unitCostMinor: number | null = null) =>
+      op('stock.move', { productId: p.id, kind, quantityMilli, unitCostMinor }, owner);
+    expect((await move('receive', 10_000, 1500)).json()).toMatchObject({
+      deltaMilli: 10_000,
+      balanceAfterMilli: 10_000,
+    });
+    expect((await move('receive', 5_000, 1800)).json()).toMatchObject({
+      balanceAfterMilli: 15_000,
+    });
+    const prod = (await op('products.list', {}, owner))
+      .json<{ sku: string; costMinor: number; stockMilli: number }[]>()
+      .find((x) => x.sku === 'MILK');
+    expect(prod).toMatchObject({ costMinor: 1600, stockMilli: 15_000 });
+    expect((await move('waste', 11_000)).json()).toMatchObject({
+      deltaMilli: -11_000,
+      balanceAfterMilli: 4_000,
+    });
+    const tooMuch = await move('adjust-out', 4_001);
+    expect(tooMuch.statusCode).toBe(409);
+    expect(
+      (await op('stock.low', {}, owner)).json<{ sku: string }[]>().map((x) => x.sku),
+    ).toContain('MILK');
+    const costOnWaste = await move('waste', 1, 5);
+    expect(costOnWaste.statusCode).toBe(400);
+    const hist = (await op('stock.history', { productId: p.id }, owner)).json<unknown[]>();
+    expect(hist).toHaveLength(3);
+    expect((await op('products.delete', { id: p.id }, owner)).statusCode).toBe(409);
+    const audits = await (
+      await db()
+    )
+      .collection('audit_log')
+      .countDocuments({ action: 'stock.adjust' });
+    expect(audits).toBe(3);
+  });
+
+  it('parallel withdrawals never take stock below zero', async () => {
+    const p = (
+      await op('products.create', { name: 'Beans', sku: 'BEAN', priceMinor: 1 }, owner)
+    ).json<{ id: string }>();
+    await op('stock.move', { productId: p.id, kind: 'receive', quantityMilli: 5_000 }, owner);
+    const results = await Promise.all(
+      Array.from({ length: 8 }, () =>
+        op('stock.move', { productId: p.id, kind: 'adjust-out', quantityMilli: 1_000 }, owner),
+      ),
+    );
+    expect(results.filter((r) => r.statusCode === 200)).toHaveLength(5);
+    const after = (await op('products.list', {}, owner))
+      .json<{ sku: string; stockMilli: number }[]>()
+      .find((x) => x.sku === 'BEAN');
+    expect(after?.stockMilli).toBe(0);
+  });
+});

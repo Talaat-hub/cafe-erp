@@ -7,3 +7,4 @@ export * from './store-node.ts';
 export * from './ops.ts';
 export * from './settings.ts';
 export * from './catalog.ts';
+export * from './inventory.ts';

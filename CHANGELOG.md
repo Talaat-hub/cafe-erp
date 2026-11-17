@@ -6,6 +6,12 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 
 ## [Unreleased]
 
+### Added — Slice 2.3 inventory
+- Stock movements (receive, adjust up/down, waste; sale and return reserved for the POS): append-only, each with the product's stock in one transaction. Stock never goes below zero, even under parallel withdrawals (`STOCK_NEGATIVE`, D-013).
+- Moving weighted average cost on receipts (D-014), integer and exact (BigInt).
+- Low-stock list, recent movements, Inventory screen. Storekeeper can now see the catalog and stock.
+- Migration 0006 (`stock_movements`, insert-only for the app). `stock.adjust` audited. A product with stock history can no longer be deleted.
+
 ### Added — Slice 2.2 catalog (Principal 2026-11-17, item G)
 - Categories, units and products: create, edit, activate/deactivate, delete. Delete marks an unused record deleted (kept for history, hidden, name/SKU free again); a record in use is refused with `CATALOG_IN_USE` and should be deactivated. Duplicate names/SKUs: `CATALOG_DUPLICATE`.
 - Money in integer minor units and quantities in thousandths (ADR-005); `parseMinor`/`formatMinor` parse "12.50" without floating point.

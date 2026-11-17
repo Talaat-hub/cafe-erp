@@ -115,7 +115,7 @@ export const ROLE_PERMISSIONS: Record<SystemRoleName, readonly Permission[]> = {
   ],
   cashier: ['sale.sell', 'sale.void.beforeSend', 'discount.withinLimit', 'reports.ownShift'],
   barista: [],
-  storekeeper: ['stock.adjust', 'purchasing.manage', 'reports.stock'],
+  storekeeper: ['stock.adjust', 'purchasing.manage', 'reports.stock', 'catalog.view', 'stock.view'],
   accountant: ['finance.journal', 'reports.finance'],
   auditor: ['reports.readOnly', 'audit.read'],
   // POS and inventory view only; they may change their own password (Principal 2026-11-17).

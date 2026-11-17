@@ -12,7 +12,8 @@
     "./audit": "./src/audit.ts",
     "./ops": "./src/ops.ts",
     "./settings": "./src/settings.ts",
-    "./catalog": "./src/catalog.ts"
+    "./catalog": "./src/catalog.ts",
+    "./inventory": "./src/inventory.ts"
   },
   "dependencies": {
     "zod": "4.6.7"
