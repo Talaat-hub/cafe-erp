@@ -12,6 +12,7 @@ const bridge: CafeBridge = {
   loginPin: (r) => ipcRenderer.invoke(RPC_CHANNELS.loginPin, r),
   logout: () => ipcRenderer.invoke(RPC_CHANNELS.logout, {}),
   recoverOwner: (r) => ipcRenderer.invoke(RPC_CHANNELS.recoverOwner, r),
+  api: (op, input) => ipcRenderer.invoke(RPC_CHANNELS.api, { op, input }),
 };
 
 contextBridge.exposeInMainWorld('cafe', Object.freeze(bridge));

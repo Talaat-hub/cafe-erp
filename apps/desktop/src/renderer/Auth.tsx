@@ -1,55 +1,8 @@
 import { useEffect, useState, type SyntheticEvent } from 'react';
-import type { AuthState, CafeBridge, RpcResult, SetupOwnerState } from '@cafe-erp/contracts';
+import type { AuthState, CafeBridge, SetupOwnerState } from '@cafe-erp/contracts';
 import { ERROR_CODES, type RpcError } from '@cafe-erp/contracts/errors';
-
-/** Runs a bridge call; never throws (a broken bridge becomes a typed error). */
-async function run<T>(call: () => Promise<RpcResult<T>>): Promise<RpcResult<T>> {
-  try {
-    return await call();
-  } catch {
-    return {
-      ok: false,
-      error: { code: ERROR_CODES.RPC_TRANSPORT_FAILED, message: 'RPC call failed.' },
-    };
-  }
-}
-
-function ErrorLine({ error }: { error: RpcError | null }) {
-  if (error === null) return null;
-  return (
-    <p role="alert" data-testid="auth-error">
-      {error.message} <code>{error.code}</code>
-    </p>
-  );
-}
-
-function Field(p: {
-  id: string;
-  label: string;
-  type?: string;
-  value: string;
-  onChange: (v: string) => void;
-  autoComplete?: string;
-  inputMode?: 'numeric';
-}) {
-  return (
-    <p>
-      <label htmlFor={p.id}>{p.label}</label>{' '}
-      <input
-        id={p.id}
-        data-testid={p.id}
-        type={p.type ?? 'text'}
-        value={p.value}
-        autoComplete={p.autoComplete ?? 'off'}
-        {...(p.inputMode === undefined ? {} : { inputMode: p.inputMode })}
-        onChange={(e) => {
-          p.onChange(e.target.value);
-        }}
-        required
-      />
-    </p>
-  );
-}
+import { ErrorLine, Field, run } from './ui.tsx';
+import { Shell } from './Shell.tsx';
 
 function SetupOwner({ bridge, done }: { bridge: CafeBridge; done: (s: AuthState) => void }) {
   const [username, setUsername] = useState('');
@@ -354,26 +307,16 @@ export function Auth({ bridge }: { bridge: CafeBridge }) {
   if (state.state === 'signed-out' || state.user === null)
     return <SignIn bridge={bridge} done={setState} />;
 
-  const user = state.user;
   return (
-    <section data-testid="signed-in">
-      <p>
-        Signed in: <strong data-testid="user-name">{user.displayName}</strong> (
-        <span data-testid="user-roles">{user.roles.join(', ')}</span>,{' '}
-        <span data-testid="user-method">{user.method === 'pin' ? 'PIN' : 'password'}</span>)
-      </p>
-      <button
-        type="button"
-        data-testid="logout"
-        onClick={() =>
-          void run(() => bridge.logout()).then((r) => {
-            if (r.ok) setState(r.data);
-            else setError(r.error);
-          })
-        }
-      >
-        Sign out
-      </button>
-    </section>
+    <Shell
+      bridge={bridge}
+      user={state.user}
+      logout={() =>
+        void run(() => bridge.logout()).then((r) => {
+          if (r.ok) setState(r.data);
+          else setError(r.error);
+        })
+      }
+    />
   );
 }

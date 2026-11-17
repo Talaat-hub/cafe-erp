@@ -14,6 +14,7 @@ import {
 import { ERROR_CODES, type ErrorCode } from '@cafe-erp/contracts/errors';
 import type { AuthService, Scope } from '../application/auth-service.ts';
 import { AppError } from '../application/errors.ts';
+import { registerOpRoutes, type OpHandlers } from './ops-routes.ts';
 
 /** The user's access token travels beside the service token (which stays in Authorization). */
 export const USER_TOKEN_HEADER = 'x-cafe-user-token';
@@ -87,6 +88,8 @@ export function registerAuthRoutes(
   /** Why user routes are unavailable right now (starting, disk full), or null. */
   unavailable: () => ErrorCode | null = () => null,
   limiter = new LoginRateLimiter(),
+  /** Business operations (Phase 2+), behind the same maintenance check. */
+  ops?: OpHandlers,
 ): void {
   void root.register((app, _opts, done) => {
     app.addHook('preHandler', (_req, _reply, next) => {
@@ -98,6 +101,12 @@ export function registerAuthRoutes(
       );
     });
     routes(app, auth, limiter);
+    if (ops !== undefined) {
+      registerOpRoutes(app, auth, ops, (req) => {
+        const t = req.headers[USER_TOKEN_HEADER];
+        return typeof t === 'string' ? t : undefined;
+      });
+    }
     done();
   });
 }
@@ -175,6 +184,7 @@ function routes(app: FastifyInstance, auth: AuthService, limiter: LoginRateLimit
 /** HTTP status for each typed error the API can return. */
 export const STATUS_OF: Partial<Record<string, number>> = {
   VALIDATION_ERROR: 400,
+  ROUTE_NOT_FOUND: 404,
   AUTH_INVALID_CREDENTIALS: 401,
   AUTH_REQUIRED: 401,
   AUTH_SESSION_EXPIRED: 401,

@@ -8,6 +8,8 @@ export const RPC_CHANNELS = {
   loginPin: 'auth:login-pin',
   logout: 'auth:logout',
   recoverOwner: 'auth:recover-owner',
+  /** Business operations, checked against OPS (ops.ts). */
+  api: 'api:call',
 } as const;
 
 export type RpcMethod = keyof typeof RPC_CHANNELS;

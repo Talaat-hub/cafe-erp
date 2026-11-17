@@ -5,7 +5,7 @@ const unused = () => Promise.reject(new Error('not used in this test'));
 /** The auth half of the bridge, for tests that only exercise health or app info. */
 export const AUTH_STUBS: Pick<
   CafeBridge,
-  'getAuthState' | 'setupOwner' | 'login' | 'loginPin' | 'logout' | 'recoverOwner'
+  'getAuthState' | 'setupOwner' | 'login' | 'loginPin' | 'logout' | 'recoverOwner' | 'api'
 > = {
   getAuthState: unused,
   setupOwner: unused,
@@ -13,6 +13,7 @@ export const AUTH_STUBS: Pick<
   loginPin: unused,
   logout: unused,
   recoverOwner: unused,
+  api: unused,
 };
 
 /** A session that must not be touched by the test. */
@@ -23,4 +24,5 @@ export const SESSION_STUB = {
   loginPin: unused,
   logout: unused,
   recoverOwner: unused,
+  api: unused,
 };

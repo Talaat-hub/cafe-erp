@@ -4,6 +4,8 @@ import type { FastifyInstance } from 'fastify';
 import { ERROR_CODES, type ErrorCode } from '@cafe-erp/contracts/errors';
 import type { StoreHealth } from '@cafe-erp/contracts/store-node';
 import { buildServer } from './api/server.ts';
+import { opHandlers } from './api/ops-handlers.ts';
+import { StoreDb } from './infrastructure/store-db.ts';
 import { AuthService } from './application/auth-service.ts';
 import { AppError, isAppError } from './application/errors.ts';
 import {
@@ -139,6 +141,7 @@ export async function startStoreNode(
     tokenSha256: config.tokenSha256,
     getHealth,
     auth,
+    ops: opHandlers(new StoreDb(app, app.db(mongo.dbName), config.storeId)),
     unavailable: () => {
       if (!state.ready) return ERROR_CODES.HEALTH_STARTING;
       try {

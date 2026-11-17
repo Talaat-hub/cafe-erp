@@ -5,6 +5,9 @@ import {
   OwnerRecoveryResult,
   SetupOwnerResult,
   SetupStatus,
+  OPS,
+  OPS_PATH_PREFIX,
+  type ApiCall,
   type AuthState,
   type SetupOwnerState,
   type RpcResult,
@@ -137,6 +140,33 @@ export class DesktopSession {
   async loginPin(body: unknown): Promise<RpcResult<AuthState>> {
     await this.endCurrent();
     return this.adopt(await this.call(SessionTokens, 'POST', API.pin, { body }));
+  }
+
+  /**
+   * A business operation (Phase 2+): the input is checked against OPS before it leaves the main
+   * process, sent with the user's token, and the answer is checked against the op's output schema.
+   */
+  async api(call: ApiCall): Promise<RpcResult<unknown>> {
+    const spec = OPS[call.op];
+    const input = spec.input.safeParse(call.input ?? {});
+    if (!input.success) {
+      return {
+        ok: false,
+        error: {
+          code: ERROR_CODES.VALIDATION_ERROR,
+          message: 'Invalid input.',
+          details: input.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+        },
+      };
+    }
+    const token = await this.accessToken();
+    if (token === null) {
+      return { ok: false, error: { code: ERROR_CODES.AUTH_REQUIRED, message: 'Sign in first.' } };
+    }
+    return this.call(spec.output, 'POST', `${OPS_PATH_PREFIX}${call.op}`, {
+      body: input.data,
+      userToken: token,
+    });
   }
 
   /** Revokes the session on the Store Node and forgets every token here, even if that call fails. */

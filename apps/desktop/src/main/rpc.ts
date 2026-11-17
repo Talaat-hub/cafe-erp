@@ -2,6 +2,7 @@ import {
   ERROR_CODES,
   RPC_CHANNELS,
   RPC_SCHEMAS,
+  type ApiCall,
   type RpcMethod,
   type RpcResult,
   type StoreHealth,
@@ -14,7 +15,7 @@ export interface RpcContext {
   getStoreHealth: () => Promise<RpcResult<StoreHealth>>;
   session: Pick<
     DesktopSession,
-    'state' | 'setupOwner' | 'login' | 'loginPin' | 'logout' | 'recoverOwner'
+    'state' | 'setupOwner' | 'login' | 'loginPin' | 'logout' | 'recoverOwner' | 'api'
   >;
 }
 
@@ -30,6 +31,7 @@ const HANDLERS: {
   loginPin: (ctx, req) => ctx.session.loginPin(req),
   logout: (ctx) => ctx.session.logout(),
   recoverOwner: (ctx, req) => ctx.session.recoverOwner(req),
+  api: (ctx, req) => ctx.session.api(req as ApiCall),
 };
 
 const METHOD_BY_CHANNEL = new Map<string, RpcMethod>(
