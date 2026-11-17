@@ -1,8 +1,9 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MongoClient } from 'mongodb';
+import { StoreNodeClientConfig } from '@cafe-erp/contracts/store-node';
 import {
   ProvisionConfig,
   StoreNodeConfig,
@@ -10,7 +11,9 @@ import {
   readConfig,
   type Credentials,
 } from '../../src/infrastructure/config.ts';
+import { parseKey } from '../../src/infrastructure/backup/archive.ts';
 import { createMongoClient } from '../../src/infrastructure/mongo.ts';
+import type { StoreNodeOptions } from '../../src/runtime.ts';
 import { findMongod } from '../../src/infrastructure/mongo-prerequisite.ts';
 import {
   provision,
@@ -20,6 +23,8 @@ import {
 
 /** Throws MONGO_PREREQUISITE_MISSING when MongoDB is not installed: the suite fails, never skips. */
 export const mongod = findMongod();
+/** Synthetic passphrase for throwaway test stores; never used for real data. */
+export const TEST_PASSPHRASE = 'test-only recovery passphrase 1234';
 
 /** Distinct free loopback ports: every listener stays open until all ports are known. */
 export async function freePorts(n: number): Promise<number[]> {
@@ -52,6 +57,10 @@ export interface TestStore {
   admin: Credentials;
   /** A root connection for test setup and assertions. */
   adminClient: () => Promise<MongoClient>;
+  /** Runtime options for startStoreNode against this store. */
+  nodeOptions: () => StoreNodeOptions;
+  /** The per-install service token from client.json. */
+  token: () => string;
   provisionAgain: () => Promise<ProvisionResult>;
   stop: () => Promise<void>;
   cleanup: () => Promise<void>;
@@ -63,7 +72,14 @@ export async function provisionTestStore(): Promise<TestStore> {
   const parent = mkdtempSync(join(tmpdir(), 'cafe-int-'));
   const root = join(parent, 'CafeERP');
   const [mongoPort = 0, storeNodePort = 0] = await freePorts(2);
-  const run = () => provision({ root, mongod, mongoPort, storeNodePort });
+  const run = () =>
+    provision({
+      root,
+      mongod,
+      mongoPort,
+      storeNodePort,
+      recoveryPassphrase: () => Promise.resolve(TEST_PASSPHRASE),
+    });
   const result = await run();
   const paths = dataPaths(root);
   const config = readConfig(paths.storeNode, StoreNodeConfig);
@@ -74,6 +90,11 @@ export async function provisionTestStore(): Promise<TestStore> {
     result,
     config,
     admin,
+    token: () => StoreNodeClientConfig.parse(JSON.parse(readFileSync(paths.client, 'utf8'))).token,
+    nodeOptions: () => ({
+      dataRoot: root,
+      backupKey: parseKey(readFileSync(paths.backupKey, 'utf8')),
+    }),
     adminClient: async () => {
       const c = createMongoClient({ port: mongoPort, credentials: admin });
       await c.connect();

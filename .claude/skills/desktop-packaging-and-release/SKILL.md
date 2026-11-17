@@ -25,7 +25,7 @@ If this skill conflicts with a document, the document wins.
 3. Detect an existing official MongoDB Community installation and verify a supported version. **Never bundle, embed, auto-download or redistribute the server (ADR-019, accepted 2026-11-09).** If missing or too old, stop with `MONGO_PREREQUISITE_MISSING` and guide the user to MongoDB's official distribution.
 4. Provision the single-node replica set idempotently; create the app DB user and roles.
 5. Install the Store Node as a Windows service; apply migrations; seed defaults; health check.
-6. Create the recovery kit and require the principal to store it off-machine.
+6. Create the passphrase-encrypted recovery kit (Argon2id + AES-256-GCM, no raw key; passphrase never stored) and require the principal to store it off-machine, apart from the passphrase.
 7. Upgrade: verify backup, take pre-upgrade backup, install, migrate, health check, smoke journey.
 8. Rollback: restore backup + previous installer; no down migrations.
 9. Sign releases when a certificate exists; until then use checksum-verified manual installers and disclose the risk.

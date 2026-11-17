@@ -4,6 +4,7 @@ import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import { ERROR_CODES } from '@cafe-erp/contracts/errors';
 import { AppError } from '../application/errors.ts';
+import { resetOwnershipAndAcl } from './windows-services.ts';
 
 /** `CAFE_ERP_DATA_DIR` overrides the install default `%ProgramData%\CafeERP` (03-ARCHITECTURE §11). */
 export function resolveDataRoot(env: Record<string, string | undefined> = process.env): string {
@@ -19,8 +20,11 @@ export function dataPaths(root: string) {
     db: join(root, 'db'),
     logs: join(root, 'logs'),
     mongodLog: join(root, 'logs', 'mongod.log'),
+    backups: join(root, 'backups'),
     config,
     keyFile: join(config, 'mongo.key'),
+    backupKey: join(config, 'backup.key'),
+    recoveryKit: join(config, 'RECOVERY-KIT-store-this-off-the-machine.json'),
     storeNode: join(config, 'store-node.json'),
     client: join(config, 'client.json'),
     provision: join(config, 'provision.json'),
@@ -45,7 +49,11 @@ export const StoreNodeConfig = z.strictObject({
     dbName: z.string().regex(/^[A-Za-z0-9_]{1,38}$/),
     app: Credentials,
     migrator: Credentials,
+    /** Read-only user for backups (11-SECURITY §5). */
+    backup: Credentials,
   }),
+  /** Backup destination: local folder, network path or removable drive (11-SECURITY §11.1). */
+  backup: z.strictObject({ directory: z.string().min(1) }),
 });
 export type StoreNodeConfig = z.infer<typeof StoreNodeConfig>;
 
@@ -95,12 +103,16 @@ export function writeConfig(path: string, value: unknown): void {
 }
 
 /**
- * Creates the data directories and restricts the data root to the current user, SYSTEM and
- * Administrators. Everything below inherits that ACL, so secrets are never readable by other
+ * Creates the data directories and restricts the data root to SYSTEM and Administrators, plus the
+ * current user in development mode (`grantCurrentUser`). Everything below inherits that ACL, so secrets are never readable by other
  * local users, even briefly.
  * shortcut: grants the provisioning user; Slice 1.3 re-grants to the Store Node service account.
  */
-export function prepareDataRoot(paths: DataPaths, platform = process.platform): void {
+export function prepareDataRoot(
+  paths: DataPaths,
+  platform = process.platform,
+  grantCurrentUser = true,
+): void {
   if (!isAbsolute(paths.root)) {
     throw new AppError(
       ERROR_CODES.CONFIG_INVALID,
@@ -118,28 +130,30 @@ export function prepareDataRoot(paths: DataPaths, platform = process.platform): 
     chmodSync(paths.root, 0o700);
     return;
   }
-  const domain = process.env['USERDOMAIN'];
-  const user = process.env['USERNAME'];
-  if (user === undefined || user === '') {
-    throw new AppError(ERROR_CODES.MONGO_PROVISIONING_FAILED, 'Cannot determine the current user.');
+  if (!grantCurrentUser) resetOwnershipAndAcl(paths.root); // installed mode: admins own everything
+  const grants = [
+    '/grant:r',
+    '*S-1-5-18:(OI)(CI)F', // SYSTEM
+    '/grant:r',
+    '*S-1-5-32-544:(OI)(CI)F', // Administrators
+  ];
+  if (grantCurrentUser) {
+    const domain = process.env['USERDOMAIN'];
+    const user = process.env['USERNAME'];
+    if (user === undefined || user === '') {
+      throw new AppError(
+        ERROR_CODES.MONGO_PROVISIONING_FAILED,
+        'Cannot determine the current user.',
+      );
+    }
+    const account = domain !== undefined && domain !== '' ? `${domain}\\${user}` : user;
+    grants.push('/grant:r', `${account}:(OI)(CI)F`);
   }
-  const account = domain !== undefined && domain !== '' ? `${domain}\\${user}` : user;
   // Fixed program and argument array: no shell, no interpolation into a command line.
   // Absolute path: a bare program name would search the current directory first.
   const icacls = join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'icacls.exe');
-  execFileSync(
-    icacls,
-    [
-      paths.root,
-      '/inheritance:r',
-      '/grant:r',
-      `${account}:(OI)(CI)F`,
-      '/grant:r',
-      '*S-1-5-18:(OI)(CI)F', // SYSTEM
-      '/grant:r',
-      '*S-1-5-32-544:(OI)(CI)F', // Administrators
-      '/Q',
-    ],
-    { windowsHide: true, stdio: 'pipe' },
-  );
+  execFileSync(icacls, [paths.root, '/inheritance:r', ...grants, '/Q'], {
+    windowsHide: true,
+    stdio: 'pipe',
+  });
 }

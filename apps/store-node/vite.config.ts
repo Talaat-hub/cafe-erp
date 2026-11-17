@@ -2,15 +2,21 @@ import { builtinModules } from 'node:module';
 import { resolve } from 'node:path';
 import { defineConfig, type UserConfig } from 'vite';
 
-// Runtime dependencies stay in node_modules: the MongoDB driver loads optional peers at runtime.
+// Self-contained bundles: the installer ships no node_modules. Only Node built-ins and the MongoDB
+// driver's optional peers (loaded inside try/catch, absent by design) stay external.
 const external = [
-  'fastify',
-  'mongodb',
   ...builtinModules,
   ...builtinModules.map((m) => `node:${m}`),
+  'kerberos',
+  'snappy',
+  'socks',
+  'gcp-metadata',
+  'mongodb-client-encryption',
+  '@mongodb-js/zstd',
+  '@aws-sdk/credential-providers',
 ];
 
-// Two entry points: `--mode store-node` (the service) and `--mode provision` (the setup CLI).
+// One entry per CLI: `vite build --mode <store-node|provision|backup|restore|support-bundle>`.
 export default defineConfig(({ mode }): UserConfig => ({
   build: {
     outDir: 'dist',
@@ -24,4 +30,7 @@ export default defineConfig(({ mode }): UserConfig => ({
     },
     rolldownOptions: { external },
   },
+  // Resolve packages for Node, never their `browser` builds (pino's browser build has no
+  // `symbols`, which broke the bundled Store Node at startup).
+  resolve: { mainFields: ['module', 'main'], conditions: ['node', 'module'] },
 }));

@@ -206,9 +206,10 @@ See the role matrix in `03-ARCHITECTURE.md` §9.
 ### 11.2 Key custody
 
 - A random backup key is generated at install.
-- The key is wrapped with Windows DPAPI for the service account and stored locally.
-- A **recovery kit** (encrypted key + instructions) must be stored by the principal outside the machine.
-- Without the recovery kit, offsite backups are unrecoverable. This is disclosed.
+- The key is a 32-byte file in `config\backup.key`, readable by SYSTEM and Administrators only. It is not DPAPI-wrapped while the Store Node runs as SYSTEM (CR-002 item 2); revisit with the dedicated service account required before the first pilot install (CR-004).
+- A **recovery kit** must be stored by the principal outside the machine. It holds the backup key **encrypted only**: AES-256-GCM under a key derived from the **recovery passphrase** with Argon2id (64 MiB, 3 passes, random salt). The raw backup key is never written to the kit (CR-002 item 3 as amended by CR-004).
+- The recovery passphrase is chosen at install, is **never stored on the machine**, and is **required to restore**. A wrong passphrase fails with `RECOVERY_PASSPHRASE_WRONG` and writes nothing. The kit and the passphrase are kept apart.
+- Without the recovery kit **and** its passphrase, offsite backups are unrecoverable. This is disclosed.
 - Key rotation is documented and tested.
 
 ### 11.3 Restore drill (mandatory)

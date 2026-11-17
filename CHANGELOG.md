@@ -6,6 +6,47 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 
 ## [Unreleased]
 
+### Fixed — Argon2id on the installed app (ADR-027, 2026-11-10)
+- The recovery-kit KDF now uses `@noble/hashes` 2.4.0 (pure JS, MIT, no dependencies). Electron's Node has no Argon2 in `node:crypto`, so first-install provisioning failed on the installed app (`ERR_CRYPTO_ARGON2_NOT_SUPPORTED`). Same parameters and output; a unit test checks the bytes against OpenSSL.
+
+### Changed — Slice 1.3 amended per CR-004 (TD Gate 1 confirmations, 2026-11-10)
+- **Passphrase-encrypted recovery kit** (CR-002 item 3 as amended): Argon2id (64 MiB, 3 passes, random salt) derives the key; AES-256-GCM encrypts the backup key; the raw key is never written to the kit (format version 2). The passphrase is chosen at first install (installer page; `CAFE_ERP_RECOVERY_PASSPHRASE` for silent installs and CI; a hidden prompt for the CLIs), is never stored, and is required by `restore` and `backup --recovery-kit`. A wrong passphrase fails with `RECOVERY_PASSPHRASE_WRONG` before anything is read or written. New codes `RECOVERY_PASSPHRASE_REQUIRED`, `RECOVERY_PASSPHRASE_TOO_SHORT`, `RECOVERY_PASSPHRASE_WRONG`.
+- R-031 closed by this mitigation (not accepted). CR-002 accepted by the TD (items 1–14, item 3 amended); the Store Node moves off SYSTEM before the first pilot install.
+- CI drill: machine B refuses to restore with no passphrase and with a wrong one (exit 78), then restores with the right one into the still-empty store.
+
+### Added — Slice 1.3 (backup, restore drill, installer, support bundle) [FND-004, FND-006, OPS-001, OPS-003, OPS-004, OPS-005, OPS-007]
+- **Started before TD acceptance of Slice 1.2 on the Principal's direction (2026-11-09).** Branch `slice/1.3-backup-installer-support` is stacked on the 1.2 branch. Design decisions are in CR-002, awaiting the TD.
+- Encrypted, verified backups through the official driver: one snapshot, canonical EJSON, gzip, AES-256-GCM, key check, SHA-256 manifest. The Store Node backs up at start and whenever the last backup is over 24 hours old, as a read-only `cafe_backup` user. Retention keeps 30 daily and 12 monthly backups. Failures show as a warning on every screen and never stop sales.
+- FND-004: a verified backup is taken before any migration on a database that already holds data. If the backup is impossible, the migration is skipped and startup stops.
+- Restore verifies the checksum, key, tag and counts before writing. It refuses a store that holds data (`RESTORE_TARGET_NOT_EMPTY`) and a running Store Node (`STORE_NODE_RUNNING`), then recreates validators and indexes. `backup`, `restore` and `support-bundle` CLIs added.
+- Health adds disk status (`DISK_LOW` safe-stop under 1 GB free) and backup status.
+- Windows installer (`npm run dist`, electron-builder NSIS, per-machine):
+  - checks for MongoDB 7.0+ before copying anything (`MONGO_PREREQUISITE_MISSING`, exit 78, official download page);
+  - registers the MongoDB Windows service and the Store Node SYSTEM task;
+  - restricts the data root ACL;
+  - writes the backup key and the recovery kit;
+  - can be re-run safely;
+  - on uninstall, keeps data unless deletion is chosen explicitly.
+
+  The package contains no MongoDB binaries and no `node_modules`.
+- Rotating, redacted daily logs (90 days). Support bundle with redaction of tokens, passwords, keys, MongoDB URIs, emails, Egyptian phone numbers and MACs, and a hashed host name.
+- CI:
+  - **installer** job: artefact check, SHA-256, missing-MongoDB refusal, silent install, health, re-run, support bundle without secrets, uninstall keeping data;
+  - **restore drill**: back up on machine A, restore on machine B, content digest, Store Node healthy on the restored data.
+- Fixes found by the new tests and the CI installer and drill jobs:
+  - restore could garble multi-byte (Arabic) text split across stream chunks;
+  - two backups in the same second overwrote each other;
+  - the bundled Store Node crashed at start because Vite resolved pino's browser build; dependencies now resolve for Node, and a `--self-test` runs on every build and on the packaged app;
+  - re-running setup or uninstalling could not close the SYSTEM Store Node; setup now stops it first, and upgrades stop it without touching the MongoDB service;
+  - provisioning now writes `logs/provision.log`, since setup runs silently.
+- Advisory QA and security reviews applied:
+  - installed mode refuses a data root not owned by SYSTEM or Administrators, then resets ownership and ACLs;
+  - setup ignores the user's `CAFE_ERP_*`, `NODE_OPTIONS` and `NODE_PATH`;
+  - restore runs from a private copy and drops a half-restored database;
+  - manifests are HMAC-signed, and future-dated or unsigned ones are ignored;
+  - no host name appears in logs.
+- Dev dependency: `electron-builder` 26.18.0 (MIT; approved stack, `03` §13).
+
 ### Added — Slice 1.2 (Store Node, MongoDB replica set, migrations, secure IPC) [FND-002, FND-003, FND-005, GLB-001, GLB-003, GLB-006]
 - `apps/store-node`: headless Fastify service bound to `127.0.0.1`. It checks a Host allowlist, rejects any browser `Origin`, requires a per-install bearer token (the server stores only its SHA-256), validates with strict Zod and returns the typed error envelope with a correlation ID and no stack traces.
 - `GET /api/v1/health`: `ok`, or `maintenance` with `HEALTH_DB_DOWN` / `HEALTH_STARTING`. The node stays up and retries while MongoDB is down; it never crash-loops.

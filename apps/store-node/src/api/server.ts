@@ -1,4 +1,5 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import type { Writable } from 'node:stream';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { ERROR_CODES, type ErrorCode, type ErrorDetail } from '@cafe-erp/contracts/errors';
 import {
@@ -14,8 +15,20 @@ export interface ServerOptions {
   /** SHA-256 (hex) of the per-install bearer token. The token itself is never stored here. */
   tokenSha256: string;
   getHealth: () => Promise<StoreHealth>;
-  logger?: boolean;
+  /** JSON log destination (rotating file in production); no logging when absent. */
+  logStream?: Writable;
 }
+
+/** Pino redaction paths (11-SECURITY §13.1): tokens, passwords, keys never reach a log line. */
+export const LOG_REDACT_PATHS = [
+  'req.headers.authorization',
+  'req.headers.cookie',
+  '*.password',
+  '*.pwd',
+  '*.token',
+  '*.backupKey',
+  '*.key',
+];
 
 /** Requests are tiny in v1; anything bigger is hostile or a bug. */
 export const BODY_LIMIT_BYTES = 16 * 1024;
@@ -64,9 +77,14 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
     bodyLimit: BODY_LIMIT_BYTES,
     genReqId: () => randomUUID(),
     logger:
-      opts.logger === true
-        ? { redact: { paths: ['req.headers.authorization'], censor: '[redacted]' } }
-        : false,
+      opts.logStream === undefined
+        ? false
+        : {
+            stream: opts.logStream,
+            // No hostname in log lines: logs end up in support bundles.
+            base: { pid: process.pid },
+            redact: { paths: LOG_REDACT_PATHS, censor: '[redacted]' },
+          },
   });
 
   app.addHook('onRequest', async (req, reply) => {

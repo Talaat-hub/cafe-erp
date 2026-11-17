@@ -9,7 +9,7 @@ let store: TestStore;
 let node: StoreNode;
 beforeAll(async () => {
   store = await provisionTestStore();
-  node = await startStoreNode(store.config, { retryMs: 500 });
+  node = await startStoreNode(store.config, { ...store.nodeOptions(), retryMs: 500 });
   await node.ready;
 });
 afterAll(async () => {
@@ -70,7 +70,7 @@ describe('Store Node started while MongoDB is down', () => {
   it('serves maintenance (no crash loop), then becomes ready when MongoDB starts', async () => {
     await node.close();
     await store.stop();
-    node = await startStoreNode(store.config, { retryMs: 500 });
+    node = await startStoreNode(store.config, { ...store.nodeOptions(), retryMs: 500 });
     expect(await healthUntil((h) => h.code === 'HEALTH_DB_DOWN')).toMatchObject({
       code: 'HEALTH_DB_DOWN',
     });

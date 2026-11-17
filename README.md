@@ -152,9 +152,13 @@ npm run dev            # build and launch the desktop app
 | `npm run lint` | ESLint (typescript-eslint strict, type-checked), zero warnings; renderer may not import Node/Electron |
 | `npm run typecheck` | `tsc` strict for Node-side code and, separately, for the renderer with no Node types |
 | `npm run test:coverage` | Unit tests with a v8 coverage report in `coverage/` |
-| `npm run test:integration` | Store Node against a real replica set started from the **installed** MongoDB: provisioning, migration 0001, transaction kill test, DB down/recovery, least-privilege user. Fails with `MONGO_PREREQUISITE_MISSING` if MongoDB is not installed (never skipped) |
+| `npm run test:integration` | Store Node against a real replica set started from the **installed** MongoDB: provisioning, migration 0001, transaction kill test, DB down/recovery, least-privilege users, backup/restore, backup before migration. Fails with `MONGO_PREREQUISITE_MISSING` if MongoDB is not installed (never skipped) |
 | `npm run test:e2e` | Playwright launches the built Electron app: security boundary, health, maintenance screen, single instance |
 | `npm run scan:secrets -- apps/desktop/dist apps/store-node/dist` | Secret scan of tracked files and the built bundles |
+| `npm run dist` | Builds the Windows installer `apps/desktop/release/CafeERP-Setup-<version>.exe` (Slice 1.3) |
+| `npm run backup` / `npm run backup -- --verify <file>.manifest.json` | Takes a verified, encrypted backup now / checks an existing backup without a database |
+| `npm run restore -- --manifest <file>.manifest.json --recovery-kit <kit>.json` | Restores a backup into an empty store (Store Node stopped) |
+| `npm run support-bundle -- --out <folder>` | Writes a redacted support bundle (no secrets, no PII, no database) |
 | `npm audit --audit-level=high` | No high/critical advisories |
 
 ### Layout
@@ -174,11 +178,24 @@ npm run dev            # build and launch the desktop app
 
 1. Install **MongoDB Community Server 7.0 or later** from MongoDB's official page, <https://www.mongodb.com/try/download/community>. Cafe ERP never downloads, bundles or installs it (ADR-019). Without it, both commands below stop once with `MONGO_PREREQUISITE_MISSING` (exit code 78) and that link.
 2. `npm run build`
-3. `npm run provision` sets up `%ProgramData%\CafeERP` (or `CAFE_ERP_DATA_DIR`). It restricts the folder to you, SYSTEM and Administrators; starts the installed `mongod` on `127.0.0.1:27018` with its own data folder, keyfile and auth; initializes replica set `rs0`; creates `cafe_admin`, the least-privilege `cafe_app` and `cafe_migrator`; and writes `config/store-node.json` (database credentials, token hash) and `config/client.json` (service token for the desktop). Re-running is safe. Port 27018 keeps Cafe ERP's instance apart from the MongoDB Windows service that the official installer runs on 27017; that service is left untouched (CR-001). Use `--mongo-port` / `--store-node-port` if a default port is taken.
+3. `npm run provision` sets up `%ProgramData%\CafeERP` (or `CAFE_ERP_DATA_DIR`). It restricts the folder to you, SYSTEM and Administrators; starts the installed `mongod` on `127.0.0.1:27018` with its own data folder, keyfile and auth; initializes replica set `rs0`; creates `cafe_admin`, the least-privilege `cafe_app` and `cafe_migrator`; creates the backup key and its passphrase-encrypted recovery kit (it asks for the recovery passphrase without echo, or reads `CAFE_ERP_RECOVERY_PASSPHRASE`); and writes `config/store-node.json` (database credentials, token hash) and `config/client.json` (service token for the desktop). Re-running is safe. Port 27018 keeps Cafe ERP's instance apart from the MongoDB Windows service that the official installer runs on 27017; that service is left untouched (CR-001). Use `--mongo-port` / `--store-node-port` if a default port is taken.
 4. `npm run store-node` runs migrations, then serves `GET http://127.0.0.1:4780/api/v1/health` (bearer token required).
 5. `npm run dev` shows **Store service: OK**. Stop `mongod` (`Stop-Process -Name mongod`) and the app shows the blocking maintenance screen with `HEALTH_DB_DOWN`. Run `npm run provision` again to restart it; the app recovers without a restart.
 
-Slice 1.3 replaces steps 3–4 with the installer and Windows services.
+### Installing on a café computer (Slice 1.3)
+
+1. Install **MongoDB Community Server 7.0+** from <https://www.mongodb.com/try/download/community>. Setup checks for it first. If it is missing or too old, setup stops with `MONGO_PREREQUISITE_MISSING`, offers to open that page, and installs nothing (silent mode: exit code 78). Cafe ERP never downloads, bundles or installs MongoDB (ADR-019).
+2. Run `CafeERP-Setup-<version>.exe` as an administrator. Check it against the published `.sha256` first: there is no code-signing certificate yet (R-008). On a first install, setup asks for a **recovery passphrase** (at least 12 characters). It encrypts the recovery kit and is not stored on the computer: write it down and keep it apart from the kit. Silent install: set `CAFE_ERP_RECOVERY_PASSPHRASE`, then run `CafeERP-Setup-<version>.exe /S`; setup clears the variable from its own environment after use.
+3. Setup provisions `%ProgramData%\CafeERP`, accessible only to SYSTEM and Administrators except `config\client.json`, which desktop users may read. It also registers:
+   - the **Cafe ERP MongoDB** Windows service, on loopback port 27018 with auth and replica set `rs0`;
+   - the **`\CafeERP\StoreNode`** task, run as SYSTEM at boot, serving `127.0.0.1:4780`.
+
+   It then creates the backup key and a **recovery kit**: `config\RECOVERY-KIT-store-this-off-the-machine.json`. The kit holds the backup key only encrypted under the recovery passphrase (Argon2id + AES-256-GCM). **Copy the kit to a USB drive, keep it away from the computer, then delete it there.** Without the kit **and** the passphrase, backups cannot be restored on another computer.
+4. Backups: the Store Node takes an encrypted, verified backup at start and whenever the last one is over 24 hours old, into `%ProgramData%\CafeERP\backups` (configurable in `store-node.json`). It keeps 30 daily and 12 monthly backups. If a backup fails, a warning appears on every screen while sales continue. If the data drive has less than 1 GB free, the app stops with `DISK_LOW` to protect data.
+5. Restore on another computer: install as above, copy in the backup (`.cebak` + `.manifest.json`) and the recovery kit, then stop the task with `schtasks /End /TN \CafeERP\StoreNode`. Next, as an administrator, run `set ELECTRON_RUN_AS_NODE=1` and `"C:\Program Files\Cafe ERP\Cafe ERP.exe" "C:\Program Files\Cafe ERP\resources\store-node\restore.cjs" --manifest <file> --recovery-kit <kit>`. It asks for the recovery passphrase; a wrong one stops with `RECOVERY_PASSPHRASE_WRONG` and changes nothing. Then `schtasks /Run /TN \CafeERP\StoreNode`.
+6. Uninstall from *Apps & features*. Services and the task are removed. **Data is kept** unless you answer *Yes* to deleting it (silent: add `/PURGE`).
+
+Re-running setup is safe: it keeps data, users, passwords, the service token and the backup key. Design decisions and their reasons are in `docs/change-requests/CR-002-slice-1.3-operations-decisions.md`.
 
 ### Protecting `main` without GitHub branch protection
 

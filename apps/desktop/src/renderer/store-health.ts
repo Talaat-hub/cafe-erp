@@ -11,7 +11,26 @@ const MESSAGES: Partial<Record<ErrorCode, string>> = {
   [ERROR_CODES.HEALTH_STARTING]: 'The store service is starting.',
   [ERROR_CODES.STORE_NODE_UNAVAILABLE]: 'The store service is not running.',
   [ERROR_CODES.STORE_NODE_UNAUTHORIZED]: 'The store service rejected this computer. Re-run setup.',
+  [ERROR_CODES.DISK_LOW]:
+    'The disk is almost full. Sales are paused to protect your data; free some space.',
 };
+
+/**
+ * OPS-003: a failed, stale or missing backup is shown on every screen but never blocks sales.
+ * Returns null when backups are fine.
+ */
+export function backupWarning(h: StoreHealth): string | null {
+  switch (h.backup.status) {
+    case 'ok':
+      return null;
+    case 'never':
+      return 'No backup has been taken yet.';
+    case 'stale':
+      return `The last backup is more than a day old (${h.backup.lastAt ?? 'unknown'}).`;
+    case 'failed':
+      return `The last backup failed (${h.backup.code ?? 'unknown'}). Sales continue; check the backup drive.`;
+  }
+}
 
 function maintenance(code: ErrorCode, fallback: string): StoreHealthState {
   return { kind: 'maintenance', code, message: MESSAGES[code] ?? fallback };
