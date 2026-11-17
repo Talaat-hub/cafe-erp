@@ -92,7 +92,7 @@ jobs:
           if ($health.status -ne 'ok') { Write-Error 'Store Node health did not turn green'; exit 1 }
 
       - name: Dependency audit (high and critical)
-        run: npm audit --audit-level=high
+        run: node scripts/audit-check.mjs
 
       - name: E2E smoke (Electron)
         run: npm run test:e2e
