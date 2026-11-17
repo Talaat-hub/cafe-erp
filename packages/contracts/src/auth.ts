@@ -157,13 +157,18 @@ export const OwnerRecoveryRequest = z.discriminatedUnion('action', [
     action: z.literal('reset-password'),
     recoveryCode: RecoveryCode,
     newPassword: Password,
+    recoveryPassphrase: RecoveryPassphrase,
   }),
   z.strictObject({
     action: z.literal('transfer'),
     recoveryCode: RecoveryCode,
     toUserId: z.string().min(1).max(64),
+    recoveryPassphrase: RecoveryPassphrase,
   }),
 ]);
+/** The code is single-use (TD 2026-11-17): every use issues a new one, sealed into a new kit. */
+export const OwnerRecoveryResult = z.strictObject({ recoveryCode: RecoveryCode });
+export type OwnerRecoveryResult = z.infer<typeof OwnerRecoveryResult>;
 export type OwnerRecoveryRequest = z.infer<typeof OwnerRecoveryRequest>;
 export const LoginRequest = z.strictObject({ username: Username, password: Password });
 export const PinLoginRequest = z.strictObject({ username: Username, pin: Pin });

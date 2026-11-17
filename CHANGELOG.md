@@ -6,6 +6,12 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 
 ## [Unreleased]
 
+### Changed — final TD rulings on Slice 1.4 (2026-11-17)
+- The owner recovery code is **single-use**: each use asks for the recovery passphrase, replaces the code and seals the new one into a new kit (a fresh kit if the old one was already moved off the machine). The new code is shown once. `POST /api/v1/owner/recovery` now returns `{ recoveryCode }`.
+- A wrong password during ownership transfer counts toward the sign-in lockout.
+- The recovery-code screen tells the owner to copy the kit to a USB drive and delete the local copy.
+- ADR-027 confirmed by the TD.
+
 ### Changed — Slice 1.4 amended per CR-004 (TD Gate 1 confirmations, 2026-11-10)
 - **Owner-only peer resets:** only the owner resets the password or PIN of another user who holds `users.manage`. R-032 closed by the restriction (not accepted).
 - **Exactly one active owner per store:** granting the owner role by create or update is `USER_SINGLE_OWNER`; the owner cannot be demoted or deactivated (`USER_LAST_OWNER`). `POST /api/v1/owner/transfer` (owner, password session, password re-entered) moves ownership; the old owner becomes a manager; `owner.transfer` audited.

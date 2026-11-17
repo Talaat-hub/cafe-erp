@@ -208,19 +208,26 @@ test('PIN sign-in is refused for a user without a PIN (same typed error)', async
   expect(after).toBe(before + 1);
 });
 
-test('owner recovery: the recovery code sets a new owner password from the sign-in screen', async () => {
+test('owner recovery: the single-use code sets a new owner password and a new code is shown once', async () => {
   const win = await app.firstWindow();
   await win.getByTestId('mode-password').click();
   await win.getByTestId('owner-recovery').click();
-  await win.getByTestId('recovery-code-input').fill('AAAA-BBBB-CCCC-DDDD-EEEE-FFFF');
-  await win.getByTestId('recovery-password').fill('owner reset pass 1');
-  await win.getByTestId('recovery-confirm').fill('owner reset pass 1');
-  await win.getByTestId('recovery-submit').click();
+  const fill = async (code: string) => {
+    await win.getByTestId('recovery-code-input').fill(code);
+    await win.getByTestId('recovery-password').fill('owner reset pass 1');
+    await win.getByTestId('recovery-confirm').fill('owner reset pass 1');
+    await win.getByTestId('recovery-passphrase').fill(KIT.passphrase);
+    await win.getByTestId('recovery-submit').click();
+  };
+  await fill('AAAA-BBBB-CCCC-DDDD-EEEE-FFFF');
   await expect(win.getByTestId('auth-error')).toContainText('AUTH_INVALID_CREDENTIALS');
-  await win.getByTestId('recovery-code-input').fill(recoveryCode);
-  await win.getByTestId('recovery-password').fill('owner reset pass 1');
-  await win.getByTestId('recovery-confirm').fill('owner reset pass 1');
-  await win.getByTestId('recovery-submit').click();
+  await fill(recoveryCode);
+  // Single use (TD 2026-11-17): a new code is shown once, with the prompt to move the kit.
+  await expect(win.getByTestId('kit-move-prompt')).toBeVisible();
+  const next = (await win.getByTestId('recovery-code').textContent()) ?? '';
+  expect(next).not.toBe(recoveryCode);
+  expect(KIT.codes.at(-1)).toBe(next);
+  await win.getByTestId('recovery-code-ack').click();
   await expect(win.getByTestId('login-form')).toBeVisible();
   await win.getByTestId('login-username').fill('mona');
   await win.getByTestId('login-password').fill('owner reset pass 1');

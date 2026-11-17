@@ -174,6 +174,16 @@ export class MongoAuthRepo implements AuthRepo {
       throw e;
     }
   }
+  async rotateOwnerRecovery(
+    storeId: string,
+    expectedHash: string,
+    next: { codeHash: string; createdAt: string; createdBy: string },
+  ) {
+    const r = await this.db
+      .collection<OwnerRecoveryRecord>('owner_recovery')
+      .updateOne({ storeId, codeHash: expectedHash }, { $set: next, $inc: { version: 1 } }, this.o);
+    return r.modifiedCount === 1;
+  }
   async appendAudit(e: AuditInput) {
     const counter = await this.counters().findOneAndUpdate(
       { _id: `audit:${e.storeId}` },

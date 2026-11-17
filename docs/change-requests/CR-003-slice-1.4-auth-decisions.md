@@ -63,4 +63,5 @@ Accept items 1–16 (item 10 as amended). Amend ADR-010 and `11` §6 (session cu
 **Decided by:** Technical Director (CR-004, Gate 1 confirmations)
 **Date:** 2026-11-10
 **Outcome:** Items 1–16 accepted; item 10 amended as above and implemented on the 1.4 branch. The derived Slice 1.4 brief is ratified
+**Final TD rulings (2026-11-17):** (1) the passphrase is re-entered at owner setup and the kit stays on the machine until then, with a clear prompt to move it off and delete the local copy; (2) the old owner becomes a manager after a transfer, audited, and the new owner may change that role; (3) **amended:** the recovery code is single-use: after use a new code is generated and sealed into a new kit; (4) **amended:** a wrong password during transfer counts toward the same sign-in lockout. All four are implemented on the 1.4 branch with tests
 **Recorded in:** `11-SECURITY-AND-OPERATIONS.md` §6, `04-DATA-MODEL.md` §3.1, `08-RISK-REGISTER.md` R-032 (closed), `15-PROGRESS.md`

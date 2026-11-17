@@ -137,6 +137,16 @@ export class MemoryAuthRepo implements AuthRepo {
     this.state.ownerRecovery.set(r.storeId, structuredClone(r));
     return Promise.resolve();
   }
+  rotateOwnerRecovery(
+    storeId: string,
+    expectedHash: string,
+    next: { codeHash: string; createdAt: string; createdBy: string },
+  ) {
+    const r = this.state.ownerRecovery.get(storeId);
+    if (r?.codeHash !== expectedHash) return Promise.resolve(false);
+    this.state.ownerRecovery.set(storeId, { ...r, ...next, version: r.version + 1 });
+    return Promise.resolve(true);
+  }
   appendAudit(e: AuditInput) {
     const seq = this.state.head + 1;
     const prevHash = this.state.audit.at(-1)?.hash ?? GENESIS_HASH;

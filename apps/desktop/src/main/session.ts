@@ -2,6 +2,7 @@ import {
   ERROR_CODES,
   SessionTokens,
   SessionUser,
+  OwnerRecoveryResult,
   SetupOwnerResult,
   SetupStatus,
   type AuthState,
@@ -115,12 +116,17 @@ export class DesktopSession {
     return { ok: true, data: { state: 'signed-in', user: tokens.user, recoveryCode } };
   }
 
-  /** Break-glass owner reset with the recovery code; signs nobody in. */
-  async recoverOwner(body: unknown): Promise<RpcResult<AuthState>> {
+  /** Break-glass owner reset; signs nobody in. The new single-use code passes through once. */
+  async recoverOwner(body: unknown): Promise<RpcResult<SetupOwnerState>> {
     await this.endCurrent();
-    const r = await this.call(null, 'POST', API.ownerRecovery, { body });
+    const r = await this.call(OwnerRecoveryResult, 'POST', API.ownerRecovery, { body });
     if (!r.ok) return r;
-    return this.signedOutOrSetup();
+    if (r.data === null) {
+      return { ok: false, error: { code: ERROR_CODES.RPC_INTERNAL_ERROR, message: 'No answer.' } };
+    }
+    const next = await this.signedOutOrSetup();
+    if (!next.ok) return next;
+    return { ok: true, data: { ...next.data, recoveryCode: r.data.recoveryCode } };
   }
 
   async login(body: unknown): Promise<RpcResult<AuthState>> {

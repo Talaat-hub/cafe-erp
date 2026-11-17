@@ -6,6 +6,7 @@ import {
   type Permission,
   type RoleName,
   type SessionTokens,
+  type OwnerRecoveryResult,
   type SetupOwnerResult,
   type SessionUser,
   type UserView,
@@ -93,7 +94,7 @@ export class AuthService {
   private readonly lockout: LockoutPolicy;
 
   private readonly d: AuthDeps;
-  /** Owner setups run one at a time: the kit file is not transactional (see setupOwner). */
+  /** Kit writes run one at a time: the kit file is not transactional (see setupOwner). */
   private setupQueue: Promise<unknown> = Promise.resolve();
 
   constructor(d: AuthDeps) {
@@ -122,7 +123,12 @@ export class AuthService {
    * in the kit. The database guard still stops a second owner from any other process.
    */
   setupOwner(...args: Parameters<AuthService['setupOwnerOnce']>): Promise<SetupOwnerResult> {
-    const run = this.setupQueue.then(() => this.setupOwnerOnce(...args));
+    return this.serial(() => this.setupOwnerOnce(...args));
+  }
+
+  /** Runs kit-writing operations one at a time (owner setup and recovery). */
+  private serial<T>(f: () => Promise<T>): Promise<T> {
+    const run = this.setupQueue.then(f);
     this.setupQueue = run.catch(() => undefined);
     return run;
   }
@@ -498,9 +504,8 @@ export class AuthService {
       throw new AppError(ERROR_CODES.AUTH_FORBIDDEN, 'Only the owner can transfer ownership.');
     }
     const me = await this.repo.findUserById(this.storeId, scope.userId);
-    if (me === null || !(await this.d.hasher.verify(password, me.passwordHash))) {
-      throw new AppError(ERROR_CODES.AUTH_INVALID_CREDENTIALS, 'Wrong password.');
-    }
+    if (me === null) throw new AppError(ERROR_CODES.USER_NOT_FOUND, 'User not found.');
+    await this.reenterPassword(me, password, 'owner.transfer');
     const at = this.now().toISOString();
     const to = await this.repo.transaction((tx) =>
       this.moveOwnership(tx, toUserId, scope.userId, 'owner.transfer', at),
@@ -509,41 +514,109 @@ export class AuthService {
   }
 
   /**
+   * A password re-entered for a sensitive action counts toward the sign-in lockout exactly like a
+   * sign-in (TD 2026-11-17): no separate, unlimited guessing path. Locked: refused, not counted.
+   */
+  private async reenterPassword(user: UserRecord, password: string, purpose: string) {
+    const now = this.now();
+    const at = now.toISOString();
+    if (isLocked(user, now)) {
+      await this.d.hasher.verifyDummy(password);
+      throw invalid();
+    }
+    if (await this.d.hasher.verify(password, user.passwordHash)) return;
+    await this.repo.transaction(async (tx) => {
+      const fresh = (await tx.findUserById(this.storeId, user._id)) ?? user;
+      const next = afterFailure(fresh, now, this.lockout);
+      await tx.updateUser(this.storeId, fresh._id, fresh.version, {
+        failedAttempts: next.failedAttempts,
+        lockedUntil: next.lockedUntil,
+        updatedAt: at,
+        updatedBy: 'system',
+      });
+      await this.audit(tx, user._id, 'auth.login.failed', user._id, {
+        method: 'password',
+        reason: 'wrong-secret',
+        purpose,
+      });
+      if (next.lockedNow) {
+        await this.audit(tx, 'system', 'auth.lockout', user._id, {
+          lockedUntil: next.lockedUntil,
+          threshold: this.lockout.threshold,
+        });
+      }
+    });
+    throw invalid();
+  }
+
+  /**
    * Break-glass (CR-004): the owner recovery code resets the owner's password or transfers
    * ownership. It is not an account and opens no session. Every use, failed or not, is audited.
+   * Single use (TD 2026-11-17): a successful use replaces the code and seals the new one into a
+   * new kit under the recovery passphrase; the new code is returned to be shown once.
    */
-  async recoverOwner(r: OwnerRecoveryRequest): Promise<void> {
+  recoverOwner(r: OwnerRecoveryRequest): Promise<OwnerRecoveryResult> {
+    return this.serial(() => this.recoverOwnerOnce(r));
+  }
+
+  private async recoverOwnerOnce(r: OwnerRecoveryRequest): Promise<OwnerRecoveryResult> {
     const at = this.now().toISOString();
     const rec = await this.repo.findOwnerRecovery(this.storeId);
     if (rec === null) await this.d.hasher.verifyDummy(r.recoveryCode);
     const ok = rec !== null && (await this.d.hasher.verify(r.recoveryCode, rec.codeHash));
-    if (!ok) {
+    const failed = async (reason: string) => {
       await this.repo.transaction((tx) =>
-        this.audit(tx, RECOVERY_ACTOR, 'owner.recovery.failed', 'owner', { action: r.action }),
+        this.audit(tx, RECOVERY_ACTOR, 'owner.recovery.failed', 'owner', {
+          action: r.action,
+          reason,
+        }),
       );
-      throw new AppError(ERROR_CODES.AUTH_INVALID_CREDENTIALS, 'Wrong recovery code.');
+      return new AppError(ERROR_CODES.AUTH_INVALID_CREDENTIALS, 'Wrong recovery code.');
+    };
+    if (!ok) throw await failed('wrong-code');
+    const recoveryCode = newRecoveryCode();
+    const codeHash = await this.d.hasher.hash(recoveryCode);
+    const passwordHash =
+      r.action === 'reset-password' ? await this.d.hasher.hash(r.newPassword) : null;
+    let undoKit: () => void;
+    try {
+      undoKit = await this.d.kit.addOwnerCode(r.recoveryPassphrase, recoveryCode);
+    } catch (e) {
+      await failed('wrong-passphrase');
+      throw e;
     }
-    if (r.action === 'transfer') {
-      await this.repo.transaction((tx) =>
-        this.moveOwnership(tx, r.toUserId, RECOVERY_ACTOR, 'owner.recovery.transfer', at),
-      );
-      return;
+    try {
+      await this.repo.transaction(async (tx) => {
+        const rotated = await tx.rotateOwnerRecovery(this.storeId, rec.codeHash, {
+          codeHash,
+          createdAt: at,
+          createdBy: RECOVERY_ACTOR,
+        });
+        if (!rotated)
+          throw new AppError(ERROR_CODES.AUTH_INVALID_CREDENTIALS, 'Code already used.');
+        if (r.action === 'transfer') {
+          await this.moveOwnership(tx, r.toUserId, RECOVERY_ACTOR, 'owner.recovery.transfer', at);
+          return;
+        }
+        await tx.guardUsers(this.storeId);
+        const owner = await this.currentOwner(tx);
+        await tx.updateUser(this.storeId, owner._id, owner.version, {
+          passwordHash: passwordHash ?? owner.passwordHash,
+          ...AFTER_SUCCESS,
+          updatedAt: at,
+          updatedBy: RECOVERY_ACTOR,
+        });
+        const revoked = await tx.revokeUserSessions(this.storeId, owner._id, at);
+        await this.audit(tx, RECOVERY_ACTOR, 'owner.recovery.reset', owner._id, {
+          sessionsRevoked: revoked,
+          codeRotated: true,
+        });
+      });
+    } catch (e) {
+      undoKit();
+      throw e;
     }
-    const passwordHash = await this.d.hasher.hash(r.newPassword);
-    await this.repo.transaction(async (tx) => {
-      await tx.guardUsers(this.storeId);
-      const owner = await this.currentOwner(tx);
-      await tx.updateUser(this.storeId, owner._id, owner.version, {
-        passwordHash,
-        ...AFTER_SUCCESS,
-        updatedAt: at,
-        updatedBy: RECOVERY_ACTOR,
-      });
-      const revoked = await tx.revokeUserSessions(this.storeId, owner._id, at);
-      await this.audit(tx, RECOVERY_ACTOR, 'owner.recovery.reset', owner._id, {
-        sessionsRevoked: revoked,
-      });
-    });
+    return { recoveryCode };
   }
 
   private async currentOwner(tx: AuthRepo): Promise<UserRecord> {
@@ -588,6 +661,7 @@ export class AuthService {
       from: owner._id,
       to: target._id,
       sessionsRevoked: revoked,
+      ...(action === 'owner.recovery.transfer' ? { codeRotated: true } : {}),
     });
     const after = await tx.findUserById(this.storeId, target._id);
     if (after === null) throw new AppError(ERROR_CODES.USER_NOT_FOUND, 'User not found.');

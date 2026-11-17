@@ -118,8 +118,9 @@ A failed checklist item blocks the gate.
 | Failed login | Audited; no user enumeration |
 | Admin actions | Password re-entry or fresh session for license, backup, period reopen |
 | Peer resets | Only the owner resets the password or PIN of another user who holds `users.manage` (CR-004) |
-| Owner | Exactly one active owner per store. The role is never granted by create or update; it moves only by an audited transfer (owner, password session, password re-entered). The old owner becomes a manager |
-| Owner recovery code | Break-glass, generated at owner setup and shown once. Stored offline in the recovery kit, encrypted under the same passphrase as the backup key (§11.2); only its Argon2id hash is on the machine. It resets the owner password or transfers ownership; it is not an account and opens no session. Every use, failed or not, is audited. Rate-limited like sign-in (CR-004) |
+| Owner | Exactly one active owner per store. The role is never granted by create or update; it moves only by an audited transfer (owner, password session, password re-entered). The old owner becomes a manager; the new owner may then change that role (TD 2026-11-17) |
+| Re-entered passwords | A wrong password re-entered for a sensitive action (ownership transfer) counts toward the same sign-in lockout; there is no separate guessing path (TD 2026-11-17) |
+| Owner recovery code | Break-glass, generated at owner setup and shown once. Stored offline in the recovery kit, encrypted under the same passphrase as the backup key (§11.2); only its Argon2id hash is on the machine. It resets the owner password or transfers ownership; it is not an account and opens no session. Every use, failed or not, is audited. Rate-limited like sign-in (CR-004). **Single use** (TD 2026-11-17): each use needs the recovery passphrase, replaces the code, and seals the new code into a new kit (a fresh kit if the old one is already off the machine); the new code is shown once with a prompt to move the kit off the machine |
 
 The renderer never receives an access or refresh token. It shows the owner recovery code once, at setup, and does not keep it.
 

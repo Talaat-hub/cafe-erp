@@ -203,6 +203,7 @@ describe('rate limit, maintenance, logs', () => {
       action: 'reset-password',
       recoveryCode: t.recoveryCode,
       newPassword: 'new owner pass 1',
+      recoveryPassphrase: KIT_PASSPHRASE,
     });
     for (const secret of [
       PASSWORD,
@@ -263,12 +264,13 @@ describe('CR-004 over HTTP: ownership transfer and owner recovery', () => {
     expect(moved.json()).toMatchObject({ username: 'hany', roles: ['owner'] });
   });
 
-  it('the recovery code resets the owner password (204); a wrong code is 401', async () => {
+  it('the recovery code resets the owner password and returns a new code; a wrong code is 401', async () => {
     const t = await setup();
     const wrong = await call('POST', AUTH_API.ownerRecovery, {
       action: 'reset-password',
       recoveryCode: 'AAAA-BBBB-CCCC-DDDD-EEEE-FFFF',
       newPassword: 'new owner pass 1',
+      recoveryPassphrase: KIT_PASSPHRASE,
     });
     expect(wrong.statusCode).toBe(401);
     expect(code(wrong.body)).toBe('AUTH_INVALID_CREDENTIALS');
@@ -276,8 +278,12 @@ describe('CR-004 over HTTP: ownership transfer and owner recovery', () => {
       action: 'reset-password',
       recoveryCode: t.recoveryCode.toLowerCase(), // typed by hand: case does not matter
       newPassword: 'new owner pass 1',
+      recoveryPassphrase: KIT_PASSPHRASE,
     });
-    expect(ok.statusCode).toBe(204);
+    expect(ok.statusCode).toBe(200);
+    const fresh = ok.json<{ recoveryCode: string }>().recoveryCode;
+    expect(fresh).toMatch(/^([A-HJ-NP-Z2-9]{4}-){5}[A-HJ-NP-Z2-9]{4}$/);
+    expect(fresh).not.toBe(t.recoveryCode);
     const login = await call('POST', AUTH_API.login, {
       username: 'mona',
       password: 'new owner pass 1',

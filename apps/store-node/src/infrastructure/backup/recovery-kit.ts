@@ -3,7 +3,7 @@
 // recovery passphrase with Argon2id. The passphrase is never stored on the machine.
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { argon2id } from '@noble/hashes/argon2.js';
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import type { RecoveryKitStore } from '../../application/ports.ts';
 import { z } from 'zod';
 import { ERROR_CODES } from '@cafe-erp/contracts/errors';
@@ -164,7 +164,21 @@ export function fileKitStore(path: string, machineKey: Buffer): RecoveryKitStore
     // A throw inside the executor becomes a rejection: nothing has been written at that point.
     addOwnerCode: (passphrase, code) =>
       new Promise((resolve) => {
-        const kit = readRecoveryKit(path); // owner setup needs the kit still on this machine
+        // The kit may already be off the machine (owner recovery later on): then a new kit is
+        // sealed under the passphrase given now, holding this machine's backup key and the code.
+        if (!existsSync(path)) {
+          const fresh = createRecoveryKit(machineKey, passphrase);
+          const key = kitKey(fresh, passphrase);
+          const ours = seal(key, 'ownerRecoveryCode', Buffer.from(code));
+          writeKit(path, `${JSON.stringify({ ...fresh, ownerRecoveryCode: ours }, null, 2)}\n`);
+          resolve(() => {
+            if (readRecoveryKit(path).ownerRecoveryCode?.ciphertext === ours.ciphertext) {
+              rmSync(path, { force: true });
+            }
+          });
+          return;
+        }
+        const kit = readRecoveryKit(path);
         const before = readFileSync(path, 'utf8');
         const key = kitKey(kit, passphrase);
         if (!unseal(key, 'backupKey', kit.backupKey).equals(machineKey)) {

@@ -42,7 +42,8 @@ export const RPC_SCHEMAS = {
   login: { request: LoginRequest, response: AuthState },
   loginPin: { request: PinLoginRequest, response: AuthState },
   logout: { request: Empty, response: AuthState },
-  recoverOwner: { request: OwnerRecoveryRequest, response: AuthState },
+  // The new single-use recovery code is shown once, like at setup.
+  recoverOwner: { request: OwnerRecoveryRequest, response: SetupOwnerState },
 } as const satisfies Record<RpcMethod, { request: z.ZodType; response: z.ZodType }>;
 
 export type RpcRequest<M extends RpcMethod> = z.input<(typeof RPC_SCHEMAS)[M]['request']>;
@@ -56,5 +57,5 @@ export interface CafeBridge {
   login(r: RpcRequest<'login'>): Promise<RpcResult<AuthState>>;
   loginPin(r: RpcRequest<'loginPin'>): Promise<RpcResult<AuthState>>;
   logout(): Promise<RpcResult<AuthState>>;
-  recoverOwner(r: RpcRequest<'recoverOwner'>): Promise<RpcResult<AuthState>>;
+  recoverOwner(r: RpcRequest<'recoverOwner'>): Promise<RpcResult<SetupOwnerState>>;
 }

@@ -77,32 +77,7 @@ function SetupOwner({ bridge, done }: { bridge: CafeBridge; done: (s: AuthState)
     else setError(r.error);
   };
 
-  if (created !== null) {
-    const { recoveryCode, ...state } = created;
-    return (
-      <section data-testid="recovery-code-screen">
-        <h2>Write down your owner recovery code</h2>
-        <p>
-          If the owner password is ever lost, this code resets it or hands ownership to another
-          user. It is shown <strong>only now</strong>. It is also saved, encrypted with your
-          recovery passphrase, in the recovery kit: copy the kit to a USB drive, then delete it from
-          this computer.
-        </p>
-        <p>
-          <code data-testid="recovery-code">{recoveryCode}</code>
-        </p>
-        <button
-          type="button"
-          data-testid="recovery-code-ack"
-          onClick={() => {
-            done(state);
-          }}
-        >
-          I have written it down
-        </button>
-      </section>
-    );
-  }
+  if (created !== null) return <RecoveryCodeScreen issued={created} done={done} />;
 
   return (
     <form data-testid="setup-form" onSubmit={(e) => void submit(e)}>
@@ -141,13 +116,55 @@ function SetupOwner({ bridge, done }: { bridge: CafeBridge; done: (s: AuthState)
   );
 }
 
+/** A newly issued owner recovery code, shown once (at setup and after every use). */
+function RecoveryCodeScreen({
+  issued,
+  done,
+}: {
+  issued: SetupOwnerState;
+  done: (s: AuthState) => void;
+}) {
+  const { recoveryCode, ...state } = issued;
+  return (
+    <section data-testid="recovery-code-screen">
+      <h2>Write down your owner recovery code</h2>
+      <p>
+        If the owner password is ever lost, this code resets it or hands ownership to another user.
+        It works <strong>once</strong>: each use gives a new code. It is shown{' '}
+        <strong>only now</strong>.
+      </p>
+      <p>
+        <code data-testid="recovery-code">{recoveryCode}</code>
+      </p>
+      <p data-testid="kit-move-prompt">
+        <strong>Now move the recovery kit off this computer.</strong> The code is also saved,
+        encrypted with your recovery passphrase, in{' '}
+        <code>%ProgramData%\CafeERP\config\RECOVERY-KIT-store-this-off-the-machine.json</code>. Copy
+        that file to a USB drive kept away from this computer, then delete it here. Keep the
+        passphrase apart from the kit.
+      </p>
+      <button
+        type="button"
+        data-testid="recovery-code-ack"
+        onClick={() => {
+          done(state);
+        }}
+      >
+        I have written it down and moved the kit
+      </button>
+    </section>
+  );
+}
+
 /** Break-glass (CR-004): the owner recovery code sets a new owner password. */
 function OwnerRecovery({ bridge, back }: { bridge: CafeBridge; back: (s: AuthState) => void }) {
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [passphrase, setPassphrase] = useState('');
   const [error, setError] = useState<RpcError | null>(null);
   const [busy, setBusy] = useState(false);
+  const [issued, setIssued] = useState<SetupOwnerState | null>(null);
 
   const submit = async (e: SyntheticEvent) => {
     e.preventDefault();
@@ -157,15 +174,23 @@ function OwnerRecovery({ bridge, back }: { bridge: CafeBridge; back: (s: AuthSta
     }
     setBusy(true);
     const r = await run(() =>
-      bridge.recoverOwner({ action: 'reset-password', recoveryCode: code, newPassword: password }),
+      bridge.recoverOwner({
+        action: 'reset-password',
+        recoveryCode: code,
+        newPassword: password,
+        recoveryPassphrase: passphrase,
+      }),
     );
     setBusy(false);
     setCode('');
     setPassword('');
     setConfirm('');
-    if (r.ok) back(r.data);
+    setPassphrase('');
+    if (r.ok) setIssued(r.data);
     else setError(r.error);
   };
+
+  if (issued !== null) return <RecoveryCodeScreen issued={issued} done={back} />;
 
   return (
     <form data-testid="recovery-form" onSubmit={(e) => void submit(e)}>
@@ -187,6 +212,13 @@ function OwnerRecovery({ bridge, back }: { bridge: CafeBridge; back: (s: AuthSta
         value={confirm}
         onChange={setConfirm}
         autoComplete="new-password"
+      />
+      <Field
+        id="recovery-passphrase"
+        label="Recovery passphrase (seals the new code into a new kit)"
+        type="password"
+        value={passphrase}
+        onChange={setPassphrase}
       />
       <ErrorLine error={error} />
       <button type="submit" data-testid="recovery-submit" disabled={busy}>

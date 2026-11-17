@@ -88,6 +88,12 @@ export interface AuthRepo {
   findOwnerRecovery(storeId: string): Promise<OwnerRecoveryRecord | null>;
   /** Stores the store's one recovery-code hash; a second insert is USER_SINGLE_OWNER. */
   insertOwnerRecovery(r: OwnerRecoveryRecord): Promise<void>;
+  /** Replaces the hash only if it is still `expectedHash` (single use under races). */
+  rotateOwnerRecovery(
+    storeId: string,
+    expectedHash: string,
+    next: { codeHash: string; createdAt: string; createdBy: string },
+  ): Promise<boolean>;
   /** Appends to the per-store hash chain inside the current transaction. */
   appendAudit(e: AuditInput): Promise<AuditEntry>;
   /** Last sequence number handed out by the chain counter (0 when empty). */

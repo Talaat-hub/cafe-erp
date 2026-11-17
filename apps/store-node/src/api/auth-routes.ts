@@ -160,11 +160,10 @@ function routes(app: FastifyInstance, auth: AuthService, limiter: LoginRateLimit
 
   // Break-glass (CR-004): no user session; the recovery code is the credential, so it shares
   // the sign-in rate limit.
-  app.post(AUTH_API.ownerRecovery, async (req, reply) => {
+  app.post(AUTH_API.ownerRecovery, async (req) => {
     const r = parse(OwnerRecoveryRequest, req.body);
     limiter.check('owner-recovery');
-    await auth.recoverOwner(r);
-    return reply.code(204).send();
+    return auth.recoverOwner(r);
   });
 
   app.get(AUTH_API.auditVerify, async (req) => {
