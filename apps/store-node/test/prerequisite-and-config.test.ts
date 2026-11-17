@@ -79,6 +79,20 @@ describe('MongoDB prerequisite detection (ADR-019)', () => {
     });
   });
 
+  it('R-033: a version probe that times out once (slow first start) is retried', () => {
+    let calls = 0;
+    const slow = {
+      ...probe({ [bin('7.0')]: '7.0.45' }),
+      readVersion: () => {
+        calls += 1;
+        if (calls === 1) throw new Error('spawnSync mongod.exe ETIMEDOUT');
+        return 'db version v7.0.45';
+      },
+    };
+    expect(findMongod(slow)).toMatchObject({ version: '7.0.45' });
+    expect(calls).toBe(2);
+  });
+
   it('treats an unreadable binary as missing instead of crashing', () => {
     const p = probe({ [bin('7.0')]: '7.0.45' });
     p.readVersion = () => {

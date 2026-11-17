@@ -11,6 +11,7 @@ import { buildServer } from '../../store-node/src/api/server.ts';
 import { AuthService } from '../../store-node/src/application/auth-service.ts';
 import { argon2Hasher, jwtIssuer } from '../../store-node/src/infrastructure/secrets.ts';
 import { MemoryAuthRepo, MemoryKit } from '../../store-node/test/support/memory-auth-repo.ts';
+import { DEFAULT_COMPANY_PROFILE, type CompanyProfile } from '@cafe-erp/contracts';
 
 const KIT = new MemoryKit();
 
@@ -64,6 +65,8 @@ const capturingIssuer: typeof realIssuer = {
   verify: (t) => realIssuer.verify(t),
 };
 
+let profile: CompanyProfile = DEFAULT_COMPANY_PROFILE;
+
 test.beforeAll(async () => {
   const port = await freePort();
   await repo.syncSystemRoles();
@@ -77,6 +80,15 @@ test.beforeAll(async () => {
     }),
     port,
     tokenSha256: createHash('sha256').update(TOKEN).digest('hex'),
+    // Business ops stubbed in memory: this suite proves renderer → main → Store Node; the real
+    // services are covered by the integration tests on a replica set.
+    ops: {
+      'settings.get': () => Promise.resolve(profile),
+      'settings.update': (_scope, p) => {
+        profile = p;
+        return Promise.resolve(profile);
+      },
+    },
     getHealth: () =>
       Promise.resolve(
         dbUp ? healthy : { ...healthy, status: 'maintenance', code: 'HEALTH_DB_DOWN', db: 'down' },
@@ -156,7 +168,7 @@ test('first run: the owner account is created from the setup screen', async () =
   await win.getByTestId('recovery-code-ack').click();
   await expect(win.getByTestId('recovery-code')).toHaveCount(0);
   await expect(win.getByTestId('user-name')).toHaveText('منى');
-  await expect(win.getByTestId('user-roles')).toHaveText('owner');
+  await expect(win.getByTestId('user-roles')).toHaveText('admin');
 });
 
 test('sign out, a wrong password is refused with a typed error, the right one signs in', async () => {
@@ -232,8 +244,18 @@ test('owner recovery: the single-use code sets a new owner password and a new co
   await win.getByTestId('login-username').fill('mona');
   await win.getByTestId('login-password').fill('owner reset pass 1');
   await win.getByTestId('login-submit').click();
-  await expect(win.getByTestId('user-roles')).toHaveText('owner');
+  await expect(win.getByTestId('user-roles')).toHaveText('admin');
   expect(repo.state.audit.map((e) => e.action)).toEqual(
     expect.arrayContaining(['owner.recovery.failed', 'owner.recovery.reset']),
   );
+});
+
+test('Phase 2.0: the admin edits the company profile through the generic ops channel', async () => {
+  const win = await app.firstWindow(); // still signed in as the admin from the test above
+  await win.getByTestId('nav-settings').click();
+  await expect(win.getByTestId('company-name')).toHaveValue('Cafe ERP');
+  await win.getByTestId('company-name').fill('مقهى النيل');
+  await win.getByTestId('settings-save').click();
+  await expect(win.getByTestId('settings-saved')).toBeVisible();
+  expect(profile.companyName).toBe('مقهى النيل');
 });

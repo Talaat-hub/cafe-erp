@@ -10,6 +10,7 @@ import {
   SetupOwnerRequest,
 } from './auth.ts';
 import { StoreHealth } from './store-node.ts';
+import { ApiCall, type OpInput, type OpName, type OpOutput } from './ops.ts';
 
 export const GetAppInfoRequest = z.strictObject({});
 
@@ -44,6 +45,8 @@ export const RPC_SCHEMAS = {
   logout: { request: Empty, response: AuthState },
   // The new single-use recovery code is shown once, like at setup.
   recoverOwner: { request: OwnerRecoveryRequest, response: SetupOwnerState },
+  // The output is validated per op (OPS[op].output) by the main process.
+  api: { request: ApiCall, response: z.unknown() },
 } as const satisfies Record<RpcMethod, { request: z.ZodType; response: z.ZodType }>;
 
 export type RpcRequest<M extends RpcMethod> = z.input<(typeof RPC_SCHEMAS)[M]['request']>;
@@ -58,4 +61,5 @@ export interface CafeBridge {
   loginPin(r: RpcRequest<'loginPin'>): Promise<RpcResult<AuthState>>;
   logout(): Promise<RpcResult<AuthState>>;
   recoverOwner(r: RpcRequest<'recoverOwner'>): Promise<RpcResult<SetupOwnerState>>;
+  api<O extends OpName>(op: O, input: OpInput<O>): Promise<RpcResult<OpOutput<O>>>;
 }

@@ -847,7 +847,7 @@ describe('AUD-002 / GLB-009 audit coverage', () => {
 
   it('every implemented sensitive action has a trigger', () => {
     const implemented = Object.entries(AUDITED_ACTIONS)
-      .filter(([, v]) => v.status === 'implemented')
+      .filter(([, v]) => v.status === 'implemented' && v.slice === '1.4') // 2.x actions: ops.int.test.ts
       .map(([k]) => k)
       .sort();
     expect(Object.keys(TRIGGERS).sort()).toEqual(implemented);

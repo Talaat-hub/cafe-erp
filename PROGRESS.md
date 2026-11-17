@@ -6,7 +6,16 @@ Read this first when a session resumes (Principal instruction 2026-11-17). It ho
 
 ## Last completed step
 
-2026-11-17 — Final TD rulings on Slice 1.4 implemented on `slice/1.4-users-roles-audit` (single-use recovery code, transfer lockout, kit-move prompt, new owner can change the old owner's role). Local checks green: 260 unit, 54 integration (MongoDB 9.0.8 on the Principal's PC), 13 E2E, lint, typecheck, format, secret scan.
+2026-11-17 (session cut by usage limit):
+
+- PR #8 merged (`67eb130`), PR #10 merged (`3931187`).
+- PR #11 retargeted to `main` at `4c81c64`; its CI was running. **Next: check that run; if green, merge #11 (`gh pr merge 11 --merge --match-head-commit 4c81c64...`), then merge `main` into `slice/2.0-platform`.**
+- Slice 2.0 in progress on `slice/2.0-platform` (committed locally, not pushed):
+  - generic ops channel (`contracts/ops.ts`, `api/ops-routes.ts`, `api/ops-handlers.ts`, `infrastructure/store-db.ts`, desktop `session.api`, preload `api`);
+  - company settings (`contracts/settings.ts`, `application/settings-service.ts`, `pages/SettingsPage.tsx`);
+  - app shell (`Shell.tsx`, `ui.tsx`, `styles.css`; owner shown as "admin");
+  - tests: `ops.int.test.ts` (3 pass); unit 261 pass; e2e settings test added but **not yet run**.
+- Remaining for 2.0: run E2E, push, CI, PR, merge. Then 2.1 onward (plan below).
 
 ## Authority now
 

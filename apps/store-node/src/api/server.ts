@@ -11,6 +11,7 @@ import {
 import type { AuthService } from '../application/auth-service.ts';
 import { AppError } from '../application/errors.ts';
 import { registerAuthRoutes, STATUS_OF } from './auth-routes.ts';
+import type { OpHandlers } from './ops-routes.ts';
 
 export interface ServerOptions {
   /** The port this server listens on; part of the Host allowlist. */
@@ -24,6 +25,8 @@ export interface ServerOptions {
   auth?: AuthService;
   /** Why user routes are unavailable right now, or null (see registerAuthRoutes). */
   unavailable?: () => ErrorCode | null;
+  /** Business operations (Phase 2+); needs `auth`. */
+  ops?: OpHandlers;
 }
 
 /** Pino redaction paths (11-SECURITY §13.1): tokens, passwords, keys never reach a log line. */
@@ -124,7 +127,9 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
     return reply.code(health.status === 'ok' ? 200 : 503).send(health);
   });
 
-  if (opts.auth !== undefined) registerAuthRoutes(app, opts.auth, opts.unavailable);
+  if (opts.auth !== undefined) {
+    registerAuthRoutes(app, opts.auth, opts.unavailable, undefined, opts.ops);
+  }
 
   app.setNotFoundHandler((req, reply) =>
     sendError(req, reply, 404, ERROR_CODES.ROUTE_NOT_FOUND, 'Not found.'),

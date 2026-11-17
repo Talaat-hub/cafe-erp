@@ -65,6 +65,7 @@ test('renderer has no Node, Electron or generic IPC access', async () => {
       'loginPin',
       'logout',
       'recoverOwner',
+      'api',
     ],
     bridgeFrozen: true,
     popupBlocked: true,

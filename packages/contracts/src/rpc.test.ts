@@ -29,6 +29,7 @@ describe('RPC contracts', () => {
       'auth:login-pin',
       'auth:logout',
       'auth:recover-owner',
+      'api:call',
     ]);
   });
 

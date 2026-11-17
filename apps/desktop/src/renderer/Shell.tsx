@@ -1,0 +1,86 @@
+import { useState, type ReactNode } from 'react';
+import type { CafeBridge, Permission, SessionUser } from '@cafe-erp/contracts';
+import { SettingsPage } from './pages/SettingsPage.tsx';
+
+/** Shown to the user for the single owner role (Principal 2026-11-17: "Admin"). */
+export function roleLabel(role: string): string {
+  return role === 'owner' ? 'admin' : role;
+}
+
+interface Page {
+  id: string;
+  label: string;
+  /** Hidden from the menu without it; the Store Node checks again (GLB-007). */
+  permission: Permission | null;
+  render: (p: { bridge: CafeBridge; user: SessionUser }) => ReactNode;
+}
+
+const PAGES: Page[] = [
+  {
+    id: 'home',
+    label: 'Home',
+    permission: null,
+    render: ({ user }) => (
+      <section data-testid="page-home">
+        <h2>Welcome, {user.displayName}</h2>
+        <p>Choose a section from the menu.</p>
+      </section>
+    ),
+  },
+  {
+    id: 'settings',
+    label: 'Settings',
+    permission: 'admin.settings',
+    render: ({ bridge }) => <SettingsPage bridge={bridge} />,
+  },
+];
+
+/** The signed-in app: a menu filtered by the user's permissions and the selected page. */
+export function Shell({
+  bridge,
+  user,
+  logout,
+}: {
+  bridge: CafeBridge;
+  user: SessionUser;
+  logout: () => void;
+}) {
+  const pages = PAGES.filter(
+    (p) => p.permission === null || user.permissions.includes(p.permission),
+  );
+  const [current, setCurrent] = useState(pages[0]?.id ?? 'home');
+  const page = pages.find((p) => p.id === current) ?? pages[0];
+
+  return (
+    <section className="shell" data-testid="signed-in">
+      <nav className="sidebar" aria-label="Sections">
+        <p className="who">
+          <strong data-testid="user-name">{user.displayName}</strong>
+          <br />
+          <span data-testid="user-roles">{user.roles.map(roleLabel).join(', ')}</span> ·{' '}
+          <span data-testid="user-method">{user.method === 'pin' ? 'PIN' : 'password'}</span>
+        </p>
+        <ul>
+          {pages.map((p) => (
+            <li key={p.id}>
+              <button
+                type="button"
+                data-testid={`nav-${p.id}`}
+                aria-current={p.id === page?.id ? 'page' : undefined}
+                onClick={() => {
+                  setCurrent(p.id);
+                }}
+              >
+                {p.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button type="button" data-testid="logout" onClick={logout}>
+          Sign out
+        </button>
+      </nav>
+      <div className="content">{page?.render({ bridge, user })}</div>
+    </section>
+  );
+}
