@@ -63,6 +63,10 @@ export function appRolePrivileges(dbName: string): Document[] {
     on('roles', ['find', 'insert', 'update']),
     on('auth_sessions', ['find', 'insert', 'update']),
     on('owner_recovery', ['find', 'insert', 'update']), // CR-004
+    // Slice 2.2: "delete" marks an unused record deleted (kept for history); still no remove.
+    on('categories', ['find', 'insert', 'update']),
+    on('units', ['find', 'insert', 'update']),
+    on('products', ['find', 'insert', 'update']),
   ];
 }
 

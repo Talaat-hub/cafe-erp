@@ -11,7 +11,10 @@ let owner = '';
 
 beforeAll(async () => {
   store = await provisionTestStore();
-  node = await startStoreNode(store.config, store.nodeOptions());
+  node = await startStoreNode(store.config, {
+    ...store.nodeOptions(),
+    logStream: process.env['DEBUG_LOG'] === '1' ? process.stderr : undefined,
+  } as never);
   await node.ready;
   const setup = await call('POST', AUTH_API.setupOwner, {
     username: 'mona',
@@ -134,5 +137,67 @@ describe('Phase 2.1 roles on a real replica set (migration 0004)', () => {
     expect(managerRole.statusCode).toBe(403);
     const doc = await (await db()).collection('roles').findOne({ _id: 'role:waiter' as never });
     expect(doc).toMatchObject({ name: 'waiter', system: false, archived: false });
+  });
+});
+
+describe('Slice 2.2 catalog on a real replica set (migration 0005)', () => {
+  it('creates, refuses duplicates and in-use deletes, deactivates, deletes unused, audits', async () => {
+    const cat = (await op('categories.create', { name: 'Hot drinks' }, owner)).json<{
+      id: string;
+    }>();
+    const unit = (await op('units.create', { name: 'Cup', abbreviation: 'cup' }, owner)).json<{
+      id: string;
+    }>();
+    const product = await op(
+      'products.create',
+      { name: 'Latte', sku: 'LAT', categoryId: cat.id, unitId: unit.id, priceMinor: 4500 },
+      owner,
+    );
+    expect(product.statusCode).toBe(200);
+    expect(product.json()).toMatchObject({
+      sku: 'LAT',
+      priceMinor: 4500,
+      stockMilli: 0,
+      active: true,
+    });
+    const dup = await op('products.create', { name: 'Other', sku: 'LAT', priceMinor: 1 }, owner);
+    expect(dup.statusCode).toBe(409);
+    const float = await op('products.create', { name: 'X', sku: 'X', priceMinor: 1.5 }, owner);
+    expect(float.statusCode).toBe(400);
+    const badRef = await op(
+      'products.create',
+      { name: 'Y', sku: 'Y', priceMinor: 1, categoryId: 'nope' },
+      owner,
+    );
+    expect(badRef.statusCode).toBe(400);
+    const inUse = await op('categories.delete', { id: cat.id }, owner);
+    expect(inUse.statusCode).toBe(409);
+    expect(
+      (await op('categories.update', { id: cat.id, changes: { active: false } }, owner)).json(),
+    ).toMatchObject({
+      active: false,
+    });
+    const pid = product.json<{ id: string }>().id;
+    expect((await op('products.delete', { id: pid }, owner)).statusCode).toBe(200);
+    expect((await op('categories.delete', { id: cat.id }, owner)).statusCode).toBe(200);
+    const audit = await (
+      await db()
+    )
+      .collection('audit_log')
+      .countDocuments({ action: 'catalog.change' });
+    expect(audit).toBeGreaterThanOrEqual(6);
+  });
+
+  it('a Seller reads the catalog but cannot change it (403)', async () => {
+    await op(
+      'users.create',
+      { username: 'sami', displayName: 'Sami', password: PASSWORD, roles: ['seller'] },
+      owner,
+    );
+    const s = SessionTokens.parse(
+      (await call('POST', AUTH_API.login, { username: 'sami', password: PASSWORD })).json(),
+    ).accessToken;
+    expect((await op('products.list', {}, s)).statusCode).toBe(200);
+    expect((await op('categories.create', { name: 'Hack' }, s)).statusCode).toBe(403);
   });
 });

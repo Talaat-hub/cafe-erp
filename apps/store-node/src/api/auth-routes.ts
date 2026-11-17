@@ -89,7 +89,7 @@ export function registerAuthRoutes(
   unavailable: () => ErrorCode | null = () => null,
   limiter = new LoginRateLimiter(),
   /** Business operations (Phase 2+), behind the same maintenance check. */
-  ops?: OpHandlers,
+  ops?: Partial<OpHandlers>,
 ): void {
   void root.register((app, _opts, done) => {
     app.addHook('preHandler', (_req, _reply, next) => {
@@ -197,6 +197,9 @@ export const STATUS_OF: Partial<Record<string, number>> = {
   ROLE_NAME_TAKEN: 409,
   ROLE_IN_USE: 409,
   ROLE_SYSTEM: 409,
+  CATALOG_IN_USE: 409,
+  CATALOG_DUPLICATE: 409,
+  NOT_FOUND: 404,
   BACKUP_KEY_INVALID: 409, // owner setup: the recovery kit is not on this machine
   RECOVERY_PASSPHRASE_WRONG: 400,
   SETUP_ALREADY_DONE: 409,

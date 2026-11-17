@@ -21,12 +21,13 @@ export type OpHandlers = {
 export function registerOpRoutes(
   app: FastifyInstance,
   auth: AuthService,
-  handlers: OpHandlers,
+  /** Partial only in test harnesses; production passes every op (opHandlers). */
+  handlers: Partial<OpHandlers>,
   userToken: (req: { headers: Record<string, unknown> }) => string | undefined,
 ): void {
   app.post(`${OPS_PATH_PREFIX}:op`, async (req) => {
     const name = (req.params as { op: string }).op;
-    if (!Object.hasOwn(OPS, name)) {
+    if (!Object.hasOwn(OPS, name) || handlers[name as OpName] === undefined) {
       throw new AppError(ERROR_CODES.ROUTE_NOT_FOUND, 'Unknown operation.');
     }
     const op = name as OpName;
@@ -41,7 +42,7 @@ export function registerOpRoutes(
         input.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
       );
     }
-    const run = handlers[op] as (s: Scope, i: unknown) => Promise<unknown>;
+    const run = handlers[op] as unknown as (s: Scope, i: unknown) => Promise<unknown>;
     return spec.output.parse(await run(scope, input.data));
   });
 }

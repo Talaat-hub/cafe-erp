@@ -6,6 +6,12 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 
 ## [Unreleased]
 
+### Added — Slice 2.2 catalog (Principal 2026-11-17, item G)
+- Categories, units and products: create, edit, activate/deactivate, delete. Delete marks an unused record deleted (kept for history, hidden, name/SKU free again); a record in use is refused with `CATALOG_IN_USE` and should be deactivated. Duplicate names/SKUs: `CATALOG_DUPLICATE`.
+- Money in integer minor units and quantities in thousandths (ADR-005); `parseMinor`/`formatMinor` parse "12.50" without floating point.
+- Catalog screen (Products / Categories / Units); read-only for Seller and Delivery (`catalog.view`), editable with `menu.change` (Admin, Manager).
+- Migration 0005 (`categories`, `units`, `products`, uniqueness among records not deleted). Audited `catalog.change`.
+
 ### Added — Slice 2.1 roles (Principal 2026-11-17)
 - Admin / Manager / Seller / Delivery, plus custom roles created by the Admin or a Manager (`03` §9.1). A Manager never sees the Admin, never creates or grants Manager-level rights, and has no import/export (`data.transfer`) or database access.
 - Users, Roles and "My password" screens; every user may change their own password (a wrong current password counts toward lockout; all sessions end).

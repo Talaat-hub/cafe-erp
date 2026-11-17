@@ -1,4 +1,5 @@
 import type { AuthService } from '../application/auth-service.ts';
+import { CatalogService } from '../application/catalog-service.ts';
 import { SettingsService } from '../application/settings-service.ts';
 import type { StoreDb } from '../infrastructure/store-db.ts';
 import type { OpHandlers } from './ops-routes.ts';
@@ -6,7 +7,21 @@ import type { OpHandlers } from './ops-routes.ts';
 /** Every op in contracts/ops.ts mapped to its service (the type makes a missing op a compile error). */
 export function opHandlers(s: StoreDb, auth: AuthService): OpHandlers {
   const settings = new SettingsService(s);
+  const catalog = new CatalogService(s);
   return {
+    'categories.list': () => catalog.list('categories'),
+    'categories.create': (scope, r) => catalog.create(scope, 'categories', r) as never,
+    'categories.update': (scope, r) =>
+      catalog.update(scope, 'categories', r.id, r.changes) as never,
+    'categories.delete': (scope, r) => catalog.remove(scope, 'categories', r.id),
+    'units.list': () => catalog.list('units'),
+    'units.create': (scope, r) => catalog.create(scope, 'units', r) as never,
+    'units.update': (scope, r) => catalog.update(scope, 'units', r.id, r.changes) as never,
+    'units.delete': (scope, r) => catalog.remove(scope, 'units', r.id),
+    'products.list': () => catalog.list('products'),
+    'products.create': (scope, r) => catalog.create(scope, 'products', r) as never,
+    'products.update': (scope, r) => catalog.update(scope, 'products', r.id, r.changes) as never,
+    'products.delete': (scope, r) => catalog.remove(scope, 'products', r.id),
     'settings.get': () => settings.get(),
     'settings.update': (scope, p) => settings.update(scope, p),
     ...authOpHandlers(auth),

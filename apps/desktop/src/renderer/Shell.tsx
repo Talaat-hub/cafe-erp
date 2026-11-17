@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { CafeBridge, Permission, SessionUser } from '@cafe-erp/contracts';
 import { AccountPage } from './pages/AccountPage.tsx';
+import { CatalogPage } from './pages/CatalogPage.tsx';
 import { RolesPage } from './pages/RolesPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { UsersPage } from './pages/UsersPage.tsx';
@@ -29,6 +30,12 @@ const PAGES: Page[] = [
         <p>Choose a section from the menu.</p>
       </section>
     ),
+  },
+  {
+    id: 'catalog',
+    label: 'Catalog',
+    permission: 'catalog.view',
+    render: ({ bridge, user }) => <CatalogPage bridge={bridge} user={user} />,
   },
   {
     id: 'users',

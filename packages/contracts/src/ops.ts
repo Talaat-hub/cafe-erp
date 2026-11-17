@@ -10,6 +10,16 @@ import {
   type Permission,
 } from './auth.ts';
 import { CompanyProfile } from './settings.ts';
+import {
+  Category,
+  CategoryInput,
+  IdInput,
+  Product,
+  ProductInput,
+  Unit,
+  UnitInput,
+  Updated,
+} from './catalog.ts';
 
 /*
  * Business operations (Phase 2+). One table drives the whole path: the renderer calls
@@ -52,6 +62,32 @@ export const OPS = {
     permission: 'roles.manage',
   },
   'me.changePassword': { input: ChangeOwnPasswordRequest, output: Empty, permission: null },
+  // Slice 2.2 catalog: everyone with catalog.view reads; menu.change (Admin, Manager) writes.
+  // Delete removes an unused record; one in use is refused (CATALOG_IN_USE): deactivate it.
+  'categories.list': { input: Empty, output: z.array(Category), permission: 'catalog.view' },
+  'categories.create': { input: CategoryInput, output: Category, permission: 'menu.change' },
+  'categories.update': {
+    input: Updated(CategoryInput.extend({ active: z.boolean() }).partial()),
+    output: Category,
+    permission: 'menu.change',
+  },
+  'categories.delete': { input: IdInput, output: Empty, permission: 'menu.change' },
+  'units.list': { input: Empty, output: z.array(Unit), permission: 'catalog.view' },
+  'units.create': { input: UnitInput, output: Unit, permission: 'menu.change' },
+  'units.update': {
+    input: Updated(UnitInput.extend({ active: z.boolean() }).partial()),
+    output: Unit,
+    permission: 'menu.change',
+  },
+  'units.delete': { input: IdInput, output: Empty, permission: 'menu.change' },
+  'products.list': { input: Empty, output: z.array(Product), permission: 'catalog.view' },
+  'products.create': { input: ProductInput, output: Product, permission: 'menu.change' },
+  'products.update': {
+    input: Updated(ProductInput.extend({ active: z.boolean() }).partial()),
+    output: Product,
+    permission: 'menu.change',
+  },
+  'products.delete': { input: IdInput, output: Empty, permission: 'menu.change' },
 } as const satisfies Record<string, OpSpec>;
 
 export type OpName = keyof typeof OPS;
