@@ -36,9 +36,9 @@ It covers:
 | Item | State |
 |---|---|
 | Phase 0 documents | Complete in this commit |
-| Application code | Slice 1.1 merged (PR #1, `f96b174`): monorepo, toolchain, hardened Electron shell with one typed RPC stub. Slice 1.2 (Store Node + MongoDB) authorized; no business logic yet |
+| Application code | Slice 1.1 merged (PR #1, `f96b174`). Slice 1.2 on `slice/1.2-store-node-mongo-ipc`, awaiting TD review: loopback Store Node, MongoDB provisioning on the installed official server, migration 0001, health and maintenance screen. No business logic yet |
 | AI development governance | `CLAUDE.md`, `.claude/agents/`, `.claude/skills/`, `docs/17` — configuration only, no application code |
-| CI | `.github/workflows/ci.yml` on `windows-latest`: format, lint, typecheck, unit + coverage, build, secret scan, dependency audit, E2E smoke. CI and `main-guard` green on `f96b174` |
+| CI | `.github/workflows/ci.yml` on `windows-latest`: format, lint, typecheck, unit + coverage, build, secret scan, no-MongoDB-binaries check, integration tests on the runner's preinstalled MongoDB 7.0, provision-and-serve demo, dependency audit, E2E. CI and `main-guard` green on `f96b174` |
 | Gate 0 | **Approved 2026-11-09** - see `docs/16-GATE-0-REPORT.md`; Principal direction addendum 2026-11-09 |
 | External inputs | **None blocking.** Printers (D-011 final), scale (disabled in v1, D-021), e-invoicing (ADR-023) and MongoDB (ADR-019) are resolved by documented defaults and best fits (ADR-025) |
 
@@ -140,9 +140,9 @@ Full rules: `docs/09-DEVELOPER-PLAYBOOK.md`.
 
 ```bash
 npm ci                 # install from the lockfile (preinstall rejects a non-24 Node with SETUP_NODE_VERSION_UNSUPPORTED)
-npm run build          # setup check, then build main, preload and renderer
-npm test               # unit tests (Vitest)
-npm run dev            # build and launch the app shell
+npm run build          # setup check, then build the Store Node and the desktop app
+npm test               # unit tests (Vitest, no database needed)
+npm run dev            # build and launch the desktop app
 ```
 
 | Command | What it proves |
@@ -152,8 +152,9 @@ npm run dev            # build and launch the app shell
 | `npm run lint` | ESLint (typescript-eslint strict, type-checked), zero warnings; renderer may not import Node/Electron |
 | `npm run typecheck` | `tsc` strict for Node-side code and, separately, for the renderer with no Node types |
 | `npm run test:coverage` | Unit tests with a v8 coverage report in `coverage/` |
-| `npm run test:e2e` | Playwright launches the built Electron app and probes the security boundary |
-| `npm run scan:secrets -- apps/desktop/dist` | Secret scan of tracked files and the built bundles |
+| `npm run test:integration` | Store Node against a real replica set started from the **installed** MongoDB: provisioning, migration 0001, transaction kill test, DB down/recovery, least-privilege user. Fails with `MONGO_PREREQUISITE_MISSING` if MongoDB is not installed (never skipped) |
+| `npm run test:e2e` | Playwright launches the built Electron app: security boundary, health, maintenance screen, single instance |
+| `npm run scan:secrets -- apps/desktop/dist apps/store-node/dist` | Secret scan of tracked files and the built bundles |
 | `npm audit --audit-level=high` | No high/critical advisories |
 
 ### Layout
@@ -162,11 +163,22 @@ npm run dev            # build and launch the app shell
 
 | Path | Role |
 |---|---|
-| `apps/desktop/src/main` | Electron main: window, `app://` protocol, CSP, navigation/permission guards, RPC dispatch |
-| `apps/desktop/src/preload` | Exposes `window.cafe.getAppInfo()` only. No `ipcRenderer`, no generic invoke |
-| `apps/desktop/src/renderer` | React placeholder shell (version + health placeholder) |
-| `packages/contracts` | RPC allowlist, Zod schemas, typed error codes |
+| `apps/desktop/src/main` | Electron main: window, `app://` protocol, CSP, navigation/permission guards, single-instance lock, RPC dispatch, Store Node client (holds the service token) |
+| `apps/desktop/src/preload` | Exposes `window.cafe.getAppInfo()` and `window.cafe.getStoreHealth()` only. No `ipcRenderer`, no generic invoke |
+| `apps/desktop/src/renderer` | React shell: version, Store Node health, blocking maintenance screen with support code |
+| `apps/store-node/src` | Store Node: `api/` (Fastify, auth, error envelope), `application/` (typed errors), `infrastructure/` (config, MongoDB detection, provisioning, migrations), `runtime.ts`, CLIs `store-node.ts` and `provision.ts` |
+| `packages/contracts` | RPC allowlist, Store Node HTTP contract, Zod schemas, typed error codes |
 | `scripts/` | `check-env.mjs`, `scan-secrets.mjs` |
+
+### Running the Store Node locally (Slice 1.2)
+
+1. Install **MongoDB Community Server 7.0 or later** from MongoDB's official page, <https://www.mongodb.com/try/download/community>. Cafe ERP never downloads, bundles or installs it (ADR-019). Without it, both commands below stop once with `MONGO_PREREQUISITE_MISSING` (exit code 78) and that link.
+2. `npm run build`
+3. `npm run provision` sets up `%ProgramData%\CafeERP` (or `CAFE_ERP_DATA_DIR`). It restricts the folder to you, SYSTEM and Administrators; starts the installed `mongod` on `127.0.0.1:27018` with its own data folder, keyfile and auth; initializes replica set `rs0`; creates `cafe_admin`, the least-privilege `cafe_app` and `cafe_migrator`; and writes `config/store-node.json` (database credentials, token hash) and `config/client.json` (service token for the desktop). Re-running is safe. Port 27018 keeps Cafe ERP's instance apart from the MongoDB Windows service that the official installer runs on 27017; that service is left untouched (CR-001). Use `--mongo-port` / `--store-node-port` if a default port is taken.
+4. `npm run store-node` runs migrations, then serves `GET http://127.0.0.1:4780/api/v1/health` (bearer token required).
+5. `npm run dev` shows **Store service: OK**. Stop `mongod` (`Stop-Process -Name mongod`) and the app shows the blocking maintenance screen with `HEALTH_DB_DOWN`. Run `npm run provision` again to restart it; the app recovers without a restart.
+
+Slice 1.3 replaces steps 3–4 with the installer and Windows services.
 
 ### Protecting `main` without GitHub branch protection
 

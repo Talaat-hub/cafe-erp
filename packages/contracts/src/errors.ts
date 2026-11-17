@@ -5,14 +5,31 @@ export const ERROR_CODES = {
   RPC_TRANSPORT_FAILED: 'RPC_TRANSPORT_FAILED',
   RPC_BRIDGE_UNAVAILABLE: 'RPC_BRIDGE_UNAVAILABLE',
   RPC_INTERNAL_ERROR: 'RPC_INTERNAL_ERROR',
+  // Store Node (Slice 1.2)
+  HEALTH_DB_DOWN: 'HEALTH_DB_DOWN',
+  HEALTH_STARTING: 'HEALTH_STARTING',
+  MONGO_PREREQUISITE_MISSING: 'MONGO_PREREQUISITE_MISSING',
+  MONGO_PROVISIONING_FAILED: 'MONGO_PROVISIONING_FAILED',
+  MIGRATION_CHECKSUM_MISMATCH: 'MIGRATION_CHECKSUM_MISMATCH',
+  CONFIG_INVALID: 'CONFIG_INVALID',
+  STORE_NODE_UNAVAILABLE: 'STORE_NODE_UNAVAILABLE',
+  STORE_NODE_UNAUTHORIZED: 'STORE_NODE_UNAUTHORIZED',
+  STORE_NODE_PORT_IN_USE: 'STORE_NODE_PORT_IN_USE',
+  ROUTE_NOT_FOUND: 'ROUTE_NOT_FOUND',
+  INTERNAL_ERROR: 'INTERNAL_ERROR',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 
+export interface ErrorDetail {
+  path: string;
+  message: string;
+}
+
 export interface RpcError {
   code: ErrorCode;
   message: string;
-  details?: { path: string; message: string }[];
+  details?: ErrorDetail[];
 }
 
 export type RpcResult<T> = { ok: true; data: T } | { ok: false; error: RpcError };

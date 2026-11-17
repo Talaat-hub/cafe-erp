@@ -1,6 +1,6 @@
 # 15 — Progress Record
 
-**Status:** Gate 0 approved 2026-11-09; Slice 1.1 accepted and merged; **Slice 1.2 authorized**; Gate 1 not signed
+**Status:** Gate 0 approved 2026-11-09; Slice 1.1 accepted and merged; **Slice 1.2 implemented on its branch, awaiting TD review**; Gate 1 not signed
 **Owner:** Technical Director
 **Last updated:** 2026-11-09
 
@@ -12,11 +12,11 @@
 
 | Item | Value |
 |---|---|
-| Phase | 1 — Slice 1.1 accepted and merged; **Slice 1.2 authorized** |
+| Phase | 1 — Slice 1.1 accepted and merged; **Slice 1.2 implemented on `slice/1.2-store-node-mongo-ipc`, awaiting TD review** |
 | Branch | `main`; create Slice 1.2 as `slice/1.2-store-node-mongo-ipc` from `main`. `chore/ponytail-plugin` is a separate PR (tooling only) handled by the Principal |
 | Head commit | See `git log -1 --oneline` on `main`. Docs-only merges after `222b510` do not change the application tree; the tree check is that `main` contains the Slice 1.1 merge `f96b174` and the Principal-direction merge `222b510` |
 | CI | Application evidence: PR #1 head `5c6af60` run [42547186347](https://github.com/Talaat-hub/cafe-erp/actions/runs/42547186347) success; merge `f96b174` `CI` `42611840271` and `Main guard` `42611840255` success. Docs evidence: PR #3 head `0871e3d` run [42613363713](https://github.com/Talaat-hub/cafe-erp/actions/runs/42613363713) success; merge `222b510` `CI` `42613604739` and `Main guard` `42613604783` success |
-| Application code | Slice 1.1 shell only (no business logic, no MongoDB yet) |
+| Application code | Slice 1.1 shell + Slice 1.2 on its branch: loopback Store Node, provisioning on the installed official MongoDB, migration 0001, health and maintenance screen, single instance. No business logic |
 | Gate 0 | **Approved 2026-11-09** — 5.1=A, 5.2=A, 5.3=A, 5.4=C (finalized by ADR-023), 5.5=C (custom) |
 | Gate 1 | **Not signed.** Phase gate after Slices 1.1–1.4; only the Principal signs |
 | Next authorized slice | **Slice 1.2 — Store Node + Mongo replica set + migrations + secure IPC**; brief in `06-DELIVERY-PLAN.md` §4.2 |
@@ -65,8 +65,8 @@
 
 ## 4. Next three actions
 
-1. **Builder:** start **Slice 1.2** on branch `slice/1.2-store-node-mongo-ipc` from `main`, using the brief in `06-DELIVERY-PLAN.md` §4.2. Do not start Slice 1.3.
-2. **TD:** review Slice 1.2 against the exact head commit; accept or return it. Gate 1 remains open until Slices 1.2–1.4 are accepted.
+1. **TD:** review the Slice 1.2 PR (#8) against the exact head commit (CI link in the PR); CR-001 applies ADR-026 (C-008 option A, FND-004 to 1.3, port 27018 per D-022, R-030); accept or return the slice. Gate 1 remains open until Slices 1.2–1.4 are accepted.
+2. **Builder:** wait. Do not start Slice 1.3 until the TD accepts 1.2 and issues its brief.
 3. **Principal:** no input required. Review Gate 1 when the TD presents it; the `chore/ponytail-plugin` PR remains the Principal's separate tooling decision.
 
 ---
@@ -135,3 +135,6 @@
 | 2026-11-09 | TD review Slice 1.1 | Accepted at `5c6af60` after fixing the NUL byte, RPC hardening and C-007; merged with the exact-commit procedure as `f96b174`. CI run `42611840271` and `main-guard` run `42611840255` green on `main` |
 | 2026-11-09 | Principal direction | Default-driven delivery (ADR-025): no further external inputs. D-011 and D-008 final; ADR-019 option (a) and ADR-023 accepted; weighing disabled in v1 (D-021); residual risks R-002/R-010/R-018/R-029 accepted. Slice 1.2 authorized |
 | 2026-11-09 | TD docs merge | Principal-direction changes merged via PR #3 as `222b5107` after `verify (windows-latest)` passed on head `0871e3d`; `CI` run `42613604739` and `main-guard` run `42613604783` green on the merge commit |
+| 2026-11-09 | Builder (Claude Code) Slice 1.2 | Loopback Store Node (token, Host/Origin checks, strict Zod, typed envelope), idempotent provisioning on the installed official MongoDB (ACL, keyfile, rs0, least-privilege users), migration 0001 with checksums, health and maintenance screen, single instance. Integration tests on CI's preinstalled MongoDB. C-008 raised. PR opened for TD review |
+| 2026-11-09 | Builder | CR-001 applies the Slice 1.2 report recommendations under the Principal's early-start authorization; the technical decision is ADR-026 (TD): C-008 option A, FND-004 to Slice 1.3, port 27018 (D-022), R-030 |
+| 2026-11-10 | Builder | PR #8 reconciled with `main` 93a19b5 (CR-004) by a merge commit, not a rebase (no force-push, `09` §7); docs take `main`'s ADR-026 / C-008 / D-022 / R-030 wording; code unchanged |

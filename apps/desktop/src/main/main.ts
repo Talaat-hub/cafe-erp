@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ERROR_CODES, RPC_CHANNELS } from '@cafe-erp/contracts';
 import { handleRpc } from './rpc.ts';
+import { clientConfigPath, fetchStoreHealth } from './store-node-client.ts';
 import {
   APP_ENTRY_URL,
   APP_SCHEME,
@@ -13,6 +14,12 @@ import {
 } from './security.ts';
 
 const RENDERER_DIR = join(__dirname, '..', 'renderer');
+
+// FND-005: one desktop instance per user; a second launch focuses the first and exits.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+  process.exit(0);
+}
 
 app.enableSandbox();
 protocol.registerSchemesAsPrivileged([
@@ -43,7 +50,17 @@ function registerAppProtocol(): void {
 }
 
 function registerRpc(): void {
-  const ctx = { appName: app.getName(), appVersion: app.getVersion() };
+  const ctx = {
+    appName: app.getName(),
+    appVersion: app.getVersion(),
+    // Packaged builds always use %ProgramData%\CafeERP; the override is for development and tests.
+    getStoreHealth: () =>
+      fetchStoreHealth(
+        clientConfigPath(
+          app.isPackaged ? { ProgramData: process.env['ProgramData'] } : process.env,
+        ),
+      ),
+  };
   for (const channel of Object.values(RPC_CHANNELS)) {
     ipcMain.handle(channel, (event, payload: unknown) => {
       if (!isTrustedSender(event.senderFrame?.url)) {
@@ -70,6 +87,10 @@ function createWindow(): void {
   });
   win.once('ready-to-show', () => {
     win.show();
+  });
+  app.on('second-instance', () => {
+    if (win.isMinimized()) win.restore();
+    win.focus();
   });
   void win.loadURL(APP_ENTRY_URL);
 }

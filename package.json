@@ -7,6 +7,7 @@
   },
   "workspaces": [
     "apps/desktop",
+    "apps/store-node",
     "packages/contracts"
   ],
   "scripts": {
@@ -14,13 +15,16 @@
     "prepare": "git config core.hooksPath .githooks || exit 0",
     "check:env": "node scripts/check-env.mjs",
     "dev": "npm run build && electron apps/desktop",
-    "build": "npm run check:env && npm run build -w @cafe-erp/desktop",
+    "build": "npm run check:env && npm run build -w @cafe-erp/store-node && npm run build -w @cafe-erp/desktop",
+    "provision": "node apps/store-node/dist/provision.cjs",
+    "store-node": "node apps/store-node/dist/store-node.cjs",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc -p tsconfig.json && tsc -p apps/desktop/src/renderer/tsconfig.json",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:e2e": "playwright test",
     "scan:secrets": "node scripts/scan-secrets.mjs"
   },
