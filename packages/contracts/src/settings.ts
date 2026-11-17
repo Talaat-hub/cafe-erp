@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEFAULT_INVOICE_TEMPLATE } from './invoice.ts';
 
 /** Company profile printed on invoices and shown in the app (Phase 2.0). */
 export const CompanyProfile = z.strictObject({
@@ -13,6 +14,8 @@ export const CompanyProfile = z.strictObject({
     .default('EGP'),
   locale: z.enum(['ar-EG', 'en']).default('ar-EG'),
   invoiceFooter: z.string().trim().max(300).default(''),
+  /** Printed invoice / receipt layout with variables (invoice.ts). */
+  invoiceTemplate: z.string().max(20_000).default(DEFAULT_INVOICE_TEMPLATE),
 });
 export type CompanyProfile = z.infer<typeof CompanyProfile>;
 
@@ -24,4 +27,5 @@ export const DEFAULT_COMPANY_PROFILE: CompanyProfile = {
   currency: 'EGP',
   locale: 'ar-EG',
   invoiceFooter: '',
+  invoiceTemplate: DEFAULT_INVOICE_TEMPLATE,
 };

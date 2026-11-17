@@ -21,6 +21,7 @@ import {
   Updated,
 } from './catalog.ts';
 import { StockHistoryInput, StockMoveInput, StockMovement } from './inventory.ts';
+import { ReturnInput, Sale, SaleInput, SalesQuery } from './pos.ts';
 
 /*
  * Business operations (Phase 2+). One table drives the whole path: the renderer calls
@@ -101,6 +102,10 @@ export const OPS = {
     permission: 'stock.view',
   },
   'stock.low': { input: Empty, output: z.array(Product), permission: 'stock.view' },
+  // Slice 2.4 POS. Discounts also need discount.withinLimit / aboveLimit (checked in the service).
+  'pos.sell': { input: SaleInput, output: Sale, permission: 'sale.sell' },
+  'sales.list': { input: SalesQuery, output: z.array(Sale), permission: 'sale.sell' },
+  'sales.return': { input: ReturnInput, output: Sale, permission: 'sale.refund' },
 } as const satisfies Record<string, OpSpec>;
 
 export type OpName = keyof typeof OPS;

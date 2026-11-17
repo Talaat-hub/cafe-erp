@@ -6,6 +6,17 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 
 ## [Unreleased]
 
+### Added — Slice 2.4 POS and invoice template (Principal item F)
+- POS: product search/grid, cart, discount, cash (with change) or card, receipt number `RCP-{terminal}-{YYYYMMDD}-{seq:04}` (D-019). Prices come from the catalog on the server. Pricing per `05-DOMAIN-RULES` §2/§4: VAT 14% inclusive per line (D-003), order discount allocated by largest remainder, integer half-up (worked example §23.1 is a test).
+- The sale, its number and every stock deduction are one transaction; a sale beyond stock is refused whole (D-013).
+- Discounts need `discount.withinLimit`; above 10% `discount.aboveLimit` (audited `discount.override`).
+- Returns: partial or full, refunded in exact proportion, restocked, never more than sold; append-only `sale_returns`, audited `sale.refund`.
+- Invoice template with variables (`{{company.name}}`, `{{invoice.number}}`, `{{#lines}}…{{/lines}}`, totals, payment), edited in Settings, values HTML-escaped; printed through the Windows printer driver (80/58 mm thermal printers work through their driver). ESC/POS direct printing remains Phase 6.
+- Migration 0007 (`sales`, `sale_returns`, insert-only for the app).
+
+### Fixed
+- Sign-in rate-limit test no longer depends on the wall-clock minute (fixed-clock limiter injected).
+
 ### Added — Slice 2.3 inventory
 - Stock movements (receive, adjust up/down, waste; sale and return reserved for the POS): append-only, each with the product's stock in one transaction. Stock never goes below zero, even under parallel withdrawals (`STOCK_NEGATIVE`, D-013).
 - Moving weighted average cost on receipts (D-014), integer and exact (BigInt).

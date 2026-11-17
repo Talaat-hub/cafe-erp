@@ -122,3 +122,54 @@ td {
   min-width: 14rem;
   margin-block: 0.15rem;
 }
+
+.pos {
+  display: grid;
+  grid-template-columns: 1fr 22rem;
+  gap: 1rem;
+}
+.pos-history {
+  grid-column: 1 / -1;
+}
+.pos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 0.5rem;
+  margin-block-start: 0.75rem;
+}
+.pos-grid button {
+  min-height: 4rem;
+}
+.qty {
+  width: 4.5rem;
+}
+.total {
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+.print-area {
+  display: none;
+}
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 72mm;
+    font-size: 11pt;
+  }
+  .inv-center,
+  .inv-title {
+    text-align: center;
+  }
+  .inv-lines {
+    width: 100%;
+  }
+}

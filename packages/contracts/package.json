@@ -13,7 +13,8 @@
     "./ops": "./src/ops.ts",
     "./settings": "./src/settings.ts",
     "./catalog": "./src/catalog.ts",
-    "./inventory": "./src/inventory.ts"
+    "./inventory": "./src/inventory.ts",
+    "./pos": "./src/pos.ts"
   },
   "dependencies": {
     "zod": "4.6.7"

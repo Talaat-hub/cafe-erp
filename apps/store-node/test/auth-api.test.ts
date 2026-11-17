@@ -10,6 +10,7 @@ import {
 } from '@cafe-erp/contracts';
 import { AUTH_API, USER_TOKEN_HEADER } from '../src/api/auth-routes.ts';
 import { buildServer } from '../src/api/server.ts';
+import { LoginRateLimiter } from '../src/api/auth-routes.ts';
 import { AuthService } from '../src/application/auth-service.ts';
 import { argon2Hasher, jwtIssuer } from '../src/infrastructure/secrets.ts';
 import { MemoryAuthRepo, MemoryKit } from './support/memory-auth-repo.ts';
@@ -54,6 +55,8 @@ beforeEach(async () => {
     }),
     unavailable: () => unavailable,
     logStream: out,
+    // Fixed clock: real hashing is slow enough that 12 sign-ins can cross a minute boundary.
+    loginLimiter: new LoginRateLimiter(10, 60, () => 0),
   });
 });
 

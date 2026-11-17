@@ -100,6 +100,8 @@ export interface Scope {
   userId: string;
   storeId: string;
   sessionId: string;
+  /** The terminal the session was opened on (receipt numbering, D-019). */
+  terminalId: string;
   method: 'password' | 'pin';
   roles: RoleName[];
   permissions: ReadonlySet<Permission>;
@@ -371,6 +373,7 @@ export class AuthService {
       userId: user._id,
       storeId: this.storeId,
       sessionId: s._id,
+      terminalId: s.terminalId,
       method: s.method,
       roles: user.roleIds.flatMap((id) => {
         const r = roles.get(id);
