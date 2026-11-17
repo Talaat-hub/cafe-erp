@@ -12,6 +12,7 @@ import {
   type SetupOwnerState,
   type RpcResult,
 } from '@cafe-erp/contracts';
+import type { z } from 'zod';
 import type { StoreCall } from './store-node-client.ts';
 
 const API = {
@@ -147,7 +148,7 @@ export class DesktopSession {
    * process, sent with the user's token, and the answer is checked against the op's output schema.
    */
   async api(call: ApiCall): Promise<RpcResult<unknown>> {
-    const spec = OPS[call.op];
+    const spec: { input: z.ZodType; output: z.ZodType } = OPS[call.op];
     const input = spec.input.safeParse(call.input ?? {});
     if (!input.success) {
       return {

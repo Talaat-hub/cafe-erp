@@ -6,16 +6,17 @@ Read this first when a session resumes (Principal instruction 2026-11-17). It ho
 
 ## Last completed step
 
-2026-11-17 (session cut by usage limit):
+2026-11-17:
 
-- PR #8 merged (`67eb130`), PR #10 merged (`3931187`).
-- PR #11 retargeted to `main` at `4c81c64`; its CI was running. **Next: check that run; if green, merge #11 (`gh pr merge 11 --merge --match-head-commit 4c81c64...`), then merge `main` into `slice/2.0-platform`.**
-- Slice 2.0 in progress on `slice/2.0-platform` (committed locally, not pushed):
-  - generic ops channel (`contracts/ops.ts`, `api/ops-routes.ts`, `api/ops-handlers.ts`, `infrastructure/store-db.ts`, desktop `session.api`, preload `api`);
-  - company settings (`contracts/settings.ts`, `application/settings-service.ts`, `pages/SettingsPage.tsx`);
-  - app shell (`Shell.tsx`, `ui.tsx`, `styles.css`; owner shown as "admin");
-  - tests: `ops.int.test.ts` (3 pass); unit 261 pass; e2e settings test added but **not yet run**.
-- Remaining for 2.0: run E2E, push, CI, PR, merge. Then 2.1 onward (plan below).
+- Gate 1 merged to `main`: PR #8 (`67eb130`), PR #10 (`3931187`), PR #11 (`5395c37`).
+- Slice 2.0: PR #13, `slice/2.0-platform` @ `869e9f1`.
+  - Local checks green. CI: installer and drills green; `verify` fails only on the dependency audit.
+  - The audit failure is the new advisory GHSA-fc5q-39xc-vjpf: `picomatch` ≤ 4.0.7, high, no fix, dev/build tooling only (`npm audit --omit=dev` is clean).
+  - An auto-mode safety check refused my change adding a dated exception (`scripts/audit-check.mjs` + `audit-exceptions.json`). **Waiting for the Principal's decision.**
+- Slice 2.1: PR #14 (base `slice/2.0-platform`), `slice/2.1-roles` @ `8d1796a`.
+  - Delivered: custom roles, hidden Admin, Manager limits, own password, migration 0004.
+  - Local: 270 unit, 58 integration, 15 E2E.
+- Next: Slice 2.2 catalog (categories, units, products) on a branch stacked on 2.1.
 
 ## Authority now
 

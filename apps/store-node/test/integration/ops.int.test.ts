@@ -92,3 +92,47 @@ describe('Phase 2.0 ops channel on a real replica set', () => {
     expect(denied.statusCode).toBe(403);
   });
 });
+
+describe('Phase 2.1 roles on a real replica set (migration 0004)', () => {
+  it('a custom role is stored, granted, archived; a Manager cannot see the Admin or make a Manager', async () => {
+    const created = await op(
+      'roles.create',
+      { name: 'waiter', label: 'Waiter', permissions: ['sale.sell', 'catalog.view'] },
+      owner,
+    );
+    expect(created.statusCode).toBe(200);
+    expect(
+      (
+        await op(
+          'users.create',
+          { username: 'wael', displayName: 'Wael', password: PASSWORD, roles: ['waiter'] },
+          owner,
+        )
+      ).statusCode,
+    ).toBe(200);
+    await op(
+      'users.create',
+      { username: 'hany', displayName: 'Hany', password: PASSWORD, roles: ['manager'] },
+      owner,
+    );
+    const m = SessionTokens.parse(
+      (await call('POST', AUTH_API.login, { username: 'hany', password: PASSWORD })).json(),
+    ).accessToken;
+    const seen = (await op('users.list', {}, m)).json<{ username: string }[]>();
+    expect(seen.map((u) => u.username)).not.toContain('mona');
+    const asManager = await op(
+      'users.create',
+      { username: 'kim', displayName: 'Kim', password: PASSWORD, roles: ['manager'] },
+      m,
+    );
+    expect(asManager.statusCode).toBe(403);
+    const managerRole = await op(
+      'roles.create',
+      { name: 'boss', label: 'Boss', permissions: ['users.manage'] },
+      m,
+    );
+    expect(managerRole.statusCode).toBe(403);
+    const doc = await (await db()).collection('roles').findOne({ _id: 'role:waiter' as never });
+    expect(doc).toMatchObject({ name: 'waiter', system: false, archived: false });
+  });
+});

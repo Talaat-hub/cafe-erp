@@ -1,5 +1,14 @@
 import { z } from 'zod';
-import type { Permission } from './auth.ts';
+import {
+  ChangeOwnPasswordRequest,
+  CreateUserRequest,
+  RoleInput,
+  RoleNameSchema,
+  RoleView,
+  UpdateUserRequest,
+  UserView,
+  type Permission,
+} from './auth.ts';
 import { CompanyProfile } from './settings.ts';
 
 /*
@@ -25,6 +34,24 @@ export const OPS = {
     output: CompanyProfile,
     permission: 'admin.settings',
   },
+  // Phase 2.1: users, roles, own password. The Store Node applies the finer rules (hidden Admin,
+  // Manager never creates or grants Manager-level rights).
+  'users.list': { input: Empty, output: z.array(UserView), permission: 'users.manage' },
+  'users.create': { input: CreateUserRequest, output: UserView, permission: 'users.manage' },
+  'users.update': {
+    input: z.strictObject({ userId: z.string().min(1).max(64), changes: UpdateUserRequest }),
+    output: UserView,
+    permission: 'users.manage',
+  },
+  'roles.list': { input: Empty, output: z.array(RoleView), permission: 'users.manage' },
+  'roles.create': { input: RoleInput, output: RoleView, permission: 'roles.manage' },
+  'roles.update': { input: RoleInput, output: RoleView, permission: 'roles.manage' },
+  'roles.archive': {
+    input: z.strictObject({ name: RoleNameSchema }),
+    output: RoleView,
+    permission: 'roles.manage',
+  },
+  'me.changePassword': { input: ChangeOwnPasswordRequest, output: Empty, permission: null },
 } as const satisfies Record<string, OpSpec>;
 
 export type OpName = keyof typeof OPS;

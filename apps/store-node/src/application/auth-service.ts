@@ -1,6 +1,11 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
+  ADMIN_ONLY_PERMISSIONS,
+  MANAGER_LEVEL_PERMISSIONS,
   PASSWORD_ONLY_PERMISSIONS,
+  ROLE_NAMES,
+  type RoleInput,
+  type RoleView,
   effectivePermissions,
   type OwnerRecoveryRequest,
   type Permission,
@@ -26,6 +31,7 @@ import type {
   AuditInput,
   AuthRepo,
   RecoveryKitStore,
+  RoleInfo,
   SecretHasher,
   SessionRecord,
   TokenIssuer,
@@ -50,6 +56,32 @@ export function newRecoveryCode(): string {
 export const RECOVERY_ACTOR = 'owner-recovery';
 
 /** CR-004: a store has exactly one owner; the role moves only by ownership transfer. */
+const isAdmin = (scope: Scope) => scope.roles.includes('owner');
+
+/** Manager-level and Admin-only rights stay with the Admin (Principal 2026-11-17). */
+function assertBelowManager(permissions: readonly Permission[], name: string): void {
+  const p = permissions.find(
+    (x) => MANAGER_LEVEL_PERMISSIONS.includes(x) || ADMIN_ONLY_PERMISSIONS.includes(x),
+  );
+  if (p !== undefined) {
+    throw new AppError(
+      ERROR_CODES.AUTH_FORBIDDEN,
+      `Only the Admin can give ${name} role rights such as ${p}.`,
+    );
+  }
+}
+
+function roleView(r: RoleInfo, users: number): RoleView {
+  return {
+    name: r.name,
+    label: r.label ?? r.name,
+    permissions: [...r.permissions].sort(),
+    system: r.system === true,
+    archived: r.archived === true,
+    users,
+  };
+}
+
 function assertNotGrantingOwner(roles: readonly RoleName[]): void {
   if (roles.includes('owner')) {
     throw new AppError(
@@ -372,7 +404,9 @@ export class AuthService {
   async listUsers(scope: Scope): Promise<UserView[]> {
     this.authorize(scope, 'users.manage');
     const roles = await this.repo.roles(this.storeId);
-    return (await this.repo.listUsers(this.storeId)).map((u) => this.view(u, roles));
+    const all = (await this.repo.listUsers(this.storeId)).map((u) => this.view(u, roles));
+    // Principal 2026-11-17: a Manager never sees the Admin in the user list.
+    return isAdmin(scope) ? all : all.filter((u) => !u.roles.includes('owner'));
   }
 
   async createUser(
@@ -493,6 +527,118 @@ export class AuthService {
       return after;
     });
     return this.view(updated, await this.repo.roles(this.storeId));
+  }
+
+  // ---------- roles and own password (Phase 2.1, Principal 2026-11-17)
+
+  async listRoles(scope: Scope): Promise<RoleView[]> {
+    this.authorize(scope, 'users.manage');
+    const roles = await this.repo.roles(this.storeId);
+    const users = await this.repo.listUsers(this.storeId);
+    return [...roles.entries()]
+      .filter(([, r]) => isAdmin(scope) || r.name !== 'owner')
+      .map(([id, r]) => roleView(r, users.filter((u) => u.active && u.roleIds.includes(id)).length))
+      .sort((a, b) => Number(b.system) - Number(a.system) || a.name.localeCompare(b.name));
+  }
+
+  /** A role may hold only what its creator holds; a Manager never makes a Manager-level role. */
+  private assertRolePermissions(scope: Scope, permissions: readonly Permission[]): void {
+    for (const p of permissions) {
+      if (!scope.permissions.has(p)) {
+        throw new AppError(ERROR_CODES.AUTH_FORBIDDEN, `You cannot give ${p}.`);
+      }
+    }
+    if (!isAdmin(scope)) assertBelowManager(permissions, 'this');
+  }
+
+  private async customRole(name: string): Promise<RoleInfo> {
+    const r = (await this.repo.roles(this.storeId)).get(roleId(name));
+    if (r === undefined) throw new AppError(ERROR_CODES.VALIDATION_ERROR, `Unknown role ${name}.`);
+    if (r.system === true) {
+      throw new AppError(ERROR_CODES.ROLE_SYSTEM, 'Built-in roles cannot be changed.');
+    }
+    return r;
+  }
+
+  async createRole(scope: Scope, r: RoleInput): Promise<RoleView> {
+    this.authorize(scope, 'roles.manage');
+    if ((ROLE_NAMES as readonly string[]).includes(r.name)) {
+      throw new AppError(ERROR_CODES.ROLE_SYSTEM, 'That is a built-in role name.');
+    }
+    this.assertRolePermissions(scope, r.permissions);
+    const role: RoleInfo = { ...r, system: false, archived: false };
+    const at = this.now().toISOString();
+    await this.repo.transaction(async (tx) => {
+      await tx.saveRole(this.storeId, role, at, scope.userId, true);
+      await this.audit(tx, scope.userId, 'role.create', roleId(r.name), { ...r }, 'role');
+    });
+    return roleView(role, 0);
+  }
+
+  async updateRole(scope: Scope, r: RoleInput): Promise<RoleView> {
+    this.authorize(scope, 'roles.manage');
+    const before = await this.customRole(r.name);
+    if (!isAdmin(scope)) assertBelowManager(before.permissions, r.name);
+    this.assertRolePermissions(scope, r.permissions);
+    const role: RoleInfo = { ...r, system: false, archived: before.archived === true };
+    const at = this.now().toISOString();
+    await this.repo.transaction(async (tx) => {
+      await tx.saveRole(this.storeId, role, at, scope.userId, false);
+      await this.audit(
+        tx,
+        scope.userId,
+        'role.update',
+        roleId(r.name),
+        { before: before.permissions, after: r.permissions, label: r.label },
+        'role',
+      );
+      // Permissions changed: holders sign in again so their sessions carry the new rights.
+      for (const u of await tx.listUsers(this.storeId)) {
+        if (u.roleIds.includes(roleId(r.name))) {
+          await tx.revokeUserSessions(this.storeId, u._id, at);
+        }
+      }
+    });
+    return roleView(role, 0);
+  }
+
+  /** Archived, never deleted (users' history keeps the name); refused while active users hold it. */
+  async archiveRole(scope: Scope, name: string): Promise<RoleView> {
+    this.authorize(scope, 'roles.manage');
+    const before = await this.customRole(name);
+    if (!isAdmin(scope)) assertBelowManager(before.permissions, name);
+    const users = await this.repo.listUsers(this.storeId);
+    if (users.some((u) => u.active && u.roleIds.includes(roleId(name)))) {
+      throw new AppError(ERROR_CODES.ROLE_IN_USE, 'Active users still hold this role.');
+    }
+    const role: RoleInfo = { ...before, archived: true };
+    const at = this.now().toISOString();
+    await this.repo.transaction(async (tx) => {
+      await tx.saveRole(this.storeId, role, at, scope.userId, false);
+      await this.audit(tx, scope.userId, 'role.archive', roleId(name), {}, 'role');
+    });
+    return roleView(role, 0);
+  }
+
+  /** Every signed-in user may change their own password (Seller and Delivery included). */
+  async changeOwnPassword(scope: Scope, currentPassword: string, newPassword: string) {
+    const me = await this.repo.findUserById(this.storeId, scope.userId);
+    if (me === null) throw new AppError(ERROR_CODES.AUTH_SESSION_EXPIRED, 'Session ended.');
+    await this.reenterPassword(me, currentPassword, 'user.password.self');
+    const passwordHash = await this.d.hasher.hash(newPassword);
+    const at = this.now().toISOString();
+    await this.repo.transaction(async (tx) => {
+      const fresh = (await tx.findUserById(this.storeId, me._id)) ?? me;
+      await tx.updateUser(this.storeId, me._id, fresh.version, {
+        passwordHash,
+        updatedAt: at,
+        updatedBy: me._id,
+      });
+      // A credential change ends every session (security review 1.4 SR-2): sign in again.
+      const revoked = await tx.revokeUserSessions(this.storeId, me._id, at);
+      await this.audit(tx, me._id, 'user.password.self', me._id, { sessionsRevoked: revoked });
+    });
+    return {};
   }
 
   // ---------- ownership (CR-004): exactly one active owner per store
@@ -715,8 +861,10 @@ export class AuthService {
     const all = await this.repo.roles(this.storeId);
     for (const name of roles) {
       const r = all.get(roleId(name));
-      if (r === undefined)
+      if (r === undefined || r.archived === true)
         throw new AppError(ERROR_CODES.VALIDATION_ERROR, `Unknown role ${name}.`);
+      // A Manager never creates another Manager (Principal 2026-11-17).
+      if (!isAdmin(scope)) assertBelowManager(r.permissions, name);
       for (const p of r.permissions) {
         if (!scope.permissions.has(p)) {
           throw new AppError(ERROR_CODES.AUTH_FORBIDDEN, `You cannot grant the ${name} role.`);
@@ -800,13 +948,14 @@ export class AuthService {
     action: AuditedAction,
     entityId: string,
     payload: Record<string, unknown>,
+    entityType = 'user',
   ): Promise<void> {
     const e: AuditInput = {
       storeId: this.storeId,
       at: this.now().toISOString(),
       actorId,
       action,
-      entityType: 'user',
+      entityType,
       entityId,
       payload,
     };

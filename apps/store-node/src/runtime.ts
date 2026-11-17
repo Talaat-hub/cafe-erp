@@ -141,7 +141,7 @@ export async function startStoreNode(
     tokenSha256: config.tokenSha256,
     getHealth,
     auth,
-    ops: opHandlers(new StoreDb(app, app.db(mongo.dbName), config.storeId)),
+    ops: opHandlers(new StoreDb(app, app.db(mongo.dbName), config.storeId), auth),
     unavailable: () => {
       if (!state.ready) return ERROR_CODES.HEALTH_STARTING;
       try {

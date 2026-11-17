@@ -20,6 +20,10 @@ export const AUDITED_ACTIONS = {
   'owner.recovery.failed': { status: 'implemented', slice: '1.4' },
   // Phase 2 (Principal 2026-11-17).
   'settings.update': { status: 'implemented', slice: '2.0' },
+  'role.create': { status: 'implemented', slice: '2.1' },
+  'role.update': { status: 'implemented', slice: '2.1' },
+  'role.archive': { status: 'implemented', slice: '2.1' },
+  'user.password.self': { status: 'implemented', slice: '2.1' },
   // GLB-009 actions owned by later slices (06-DELIVERY-PLAN §3).
   'sale.void': { status: 'planned', slice: '2.x' },
   'sale.refund': { status: 'planned', slice: '5.x' },

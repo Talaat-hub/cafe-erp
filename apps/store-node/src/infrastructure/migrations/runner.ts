@@ -4,10 +4,16 @@ import { AppError } from '../../application/errors.ts';
 import { M0001_INIT } from './0001-init.ts';
 import { M0002_USERS } from './0002-users-roles-sessions.ts';
 import { M0003_OWNER_RECOVERY } from './0003-owner-recovery.ts';
+import { M0004_CUSTOM_ROLES } from './0004-custom-roles.ts';
 import { migrationChecksum, type Migration } from './migration.ts';
 
 /** All migrations, in order. Append only. */
-export const MIGRATIONS: readonly Migration[] = [M0001_INIT, M0002_USERS, M0003_OWNER_RECOVERY];
+export const MIGRATIONS: readonly Migration[] = [
+  M0001_INIT,
+  M0002_USERS,
+  M0003_OWNER_RECOVERY,
+  M0004_CUSTOM_ROLES,
+];
 
 export interface AppliedMigration {
   _id: string;

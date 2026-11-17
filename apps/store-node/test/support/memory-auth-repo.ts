@@ -1,14 +1,10 @@
-import {
-  ROLE_NAMES,
-  ROLE_PERMISSIONS,
-  type Permission,
-  type RoleName,
-} from '@cafe-erp/contracts/auth';
+import { ROLE_NAMES, ROLE_PERMISSIONS } from '@cafe-erp/contracts/auth';
 import { ERROR_CODES } from '@cafe-erp/contracts/errors';
 import { auditHash, GENESIS_HASH } from '../../src/application/audit-chain.ts';
 import { roleId } from '../../src/application/auth-service.ts';
 import { AppError } from '../../src/application/errors.ts';
 import type {
+  RoleInfo,
   AuditEntry,
   AuditInput,
   AuthRepo,
@@ -21,7 +17,7 @@ import type {
 interface State {
   users: Map<string, UserRecord>;
   sessions: Map<string, SessionRecord>;
-  roles: Map<string, { name: RoleName; permissions: Permission[] }>;
+  roles: Map<string, RoleInfo>;
   audit: AuditEntry[];
   head: number;
   ownerRecovery: Map<string, OwnerRecoveryRecord>;
@@ -84,12 +80,25 @@ export class MemoryAuthRepo implements AuthRepo {
     this.state.users.set(id, { ...u, ...structuredClone(set), version: u.version + 1 });
     return Promise.resolve();
   }
+  saveRole(_storeId: string, r: RoleInfo, _at: string, _by: string, create: boolean) {
+    const id = roleId(r.name);
+    if (create && this.state.roles.has(id)) {
+      return Promise.reject(new AppError(ERROR_CODES.ROLE_NAME_TAKEN, 'Role exists.'));
+    }
+    if (!create && this.state.roles.get(id)?.system === true) return Promise.resolve();
+    this.state.roles.set(id, { ...structuredClone(r), system: false });
+    return Promise.resolve();
+  }
   roles() {
     return Promise.resolve(new Map(this.state.roles));
   }
   syncSystemRoles() {
     for (const name of ROLE_NAMES) {
-      this.state.roles.set(roleId(name), { name, permissions: [...ROLE_PERMISSIONS[name]] });
+      this.state.roles.set(roleId(name), {
+        name,
+        permissions: [...ROLE_PERMISSIONS[name]],
+        system: true,
+      });
     }
     return Promise.resolve();
   }

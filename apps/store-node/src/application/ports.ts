@@ -60,6 +60,14 @@ export interface AuditEntry extends AuditInput {
   hash: string;
 }
 
+export interface RoleInfo {
+  name: RoleName;
+  permissions: Permission[];
+  label?: string | undefined;
+  system?: boolean | undefined;
+  archived?: boolean | undefined;
+}
+
 export interface AuthRepo {
   countUsers(storeId: string): Promise<number>;
   findUserByUsername(storeId: string, username: string): Promise<UserRecord | null>;
@@ -70,7 +78,9 @@ export interface AuthRepo {
   /** Optimistic concurrency: throws CONFLICT when `version` no longer matches. */
   updateUser(storeId: string, id: string, version: number, set: Partial<UserRecord>): Promise<void>;
   /** Roles of the store keyed by id, as stored (permissions are data). */
-  roles(storeId: string): Promise<Map<string, { name: RoleName; permissions: Permission[] }>>;
+  roles(storeId: string): Promise<Map<string, RoleInfo>>;
+  /** Inserts (ROLE_NAME_TAKEN on a duplicate) or updates a custom role; never a system role. */
+  saveRole(storeId: string, r: RoleInfo, at: string, by: string, create: boolean): Promise<void>;
   /** Creates or refreshes the system roles from the contract matrix. */
   syncSystemRoles(storeId: string, at: string): Promise<void>;
   insertSession(s: SessionRecord): Promise<void>;
