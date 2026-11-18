@@ -11,3 +11,4 @@ export * from './inventory.ts';
 export * from './pos.ts';
 export * from './invoice.ts';
 export * from './crm.ts';
+export * from './dashboard.ts';

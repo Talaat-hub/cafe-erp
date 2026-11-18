@@ -3,6 +3,7 @@ import type { CafeBridge, Permission, SessionUser } from '@cafe-erp/contracts';
 import { AccountPage } from './pages/AccountPage.tsx';
 import { CatalogPage } from './pages/CatalogPage.tsx';
 import { CustomersPage } from './pages/CustomersPage.tsx';
+import { DashboardPage } from './pages/DashboardPage.tsx';
 import { InventoryPage } from './pages/InventoryPage.tsx';
 import { PosPage } from './pages/PosPage.tsx';
 import { RolesPage } from './pages/RolesPage.tsx';
@@ -33,6 +34,12 @@ const PAGES: Page[] = [
         <p>Choose a section from the menu.</p>
       </section>
     ),
+  },
+  {
+    id: 'dashboard',
+    label: 'Dashboard',
+    permission: 'dashboard.view',
+    render: ({ bridge }) => <DashboardPage bridge={bridge} />,
   },
   {
     id: 'pos',

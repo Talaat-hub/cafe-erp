@@ -464,3 +464,49 @@ describe('Slice 2.5 CRM on a real replica set (migration 0008, item A encryption
     expect((await op('customers.dueTasks', {}, owner)).json<unknown[]>()).toHaveLength(0);
   });
 });
+
+describe('Slice 2.6 dashboard and employee KPIs', () => {
+  it('summarises today, ranks employees, hides the Admin from a Manager, refuses a Seller', async () => {
+    const s = SessionTokens.parse(
+      (await call('POST', AUTH_API.login, { username: 'sami', password: PASSWORD })).json(),
+    ).accessToken;
+    const m = SessionTokens.parse(
+      (await call('POST', AUTH_API.login, { username: 'hany', password: PASSWORD })).json(),
+    ).accessToken;
+    const before = (await op('dashboard.summary', {}, owner)).json<{
+      today: { revenueMinor: number; salesCount: number };
+    }>();
+    const p = (
+      await op('products.create', { name: 'Espresso', sku: 'ESP', priceMinor: 2500 }, owner)
+    ).json<{ id: string }>();
+    await op('stock.move', { productId: p.id, kind: 'receive', quantityMilli: 100_000 }, owner);
+    const sell = (token: string, qty: number) =>
+      op(
+        'pos.sell',
+        { lines: [{ productId: p.id, quantityMilli: qty }], payment: { method: 'card' } },
+        token,
+      );
+    await sell(s, 2000);
+    await sell(s, 1000);
+    await sell(owner, 4000);
+    const after = (await op('dashboard.summary', {}, owner)).json<{
+      today: { revenueMinor: number; salesCount: number };
+      days: unknown[];
+      topProducts: { name: string }[];
+    }>();
+    expect(after.today.salesCount - before.today.salesCount).toBe(3);
+    expect(after.today.revenueMinor - before.today.revenueMinor).toBe(17_500);
+    expect(after.days).toHaveLength(7);
+    expect(after.topProducts.map((t) => t.name)).toContain('Espresso');
+    const today = new Date().toISOString().slice(0, 10);
+    const range = { from: '2026-01-01', to: today > '2026-12-31' ? today : '2026-12-31' };
+    const asAdmin = (await op('kpi.employees', range, owner)).json<
+      { name: string; salesCount: number }[]
+    >();
+    expect(asAdmin.find((k) => k.name === 'Sami')?.salesCount).toBeGreaterThanOrEqual(2);
+    expect(asAdmin.map((k) => k.name)).toContain('Mona');
+    const asManager = (await op('kpi.employees', range, m)).json<{ name: string }[]>();
+    expect(asManager.map((k) => k.name)).not.toContain('Mona');
+    expect((await op('dashboard.summary', {}, s)).statusCode).toBe(403);
+  });
+});

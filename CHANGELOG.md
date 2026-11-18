@@ -6,6 +6,11 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 
 ## [Unreleased]
 
+### Added — Slice 2.6 dashboard and employee KPIs (Principal item D)
+- Dashboard (Admin, Manager): today's sales, tickets, average ticket, returns, low stock, due follow-ups; 7-day sales chart; top products (30 days).
+- Employee performance for a date range: sales, revenue, average ticket, items, returns, days present, worked and break hours, revenue per hour (attendance from Slice 2.7), with charts per employee. A Manager does not see the Admin's figures.
+- Charts are plain SVG (no new dependency).
+
 ### Added — Slice 2.5 CRM (Principal item C) and field encryption (item A, part 1)
 - Customers (name, phone, email, address, notes, tags, customer discount), segments (new, regular, VIP, inactive), interactions log (call, visit, WhatsApp, email, note, complaint), follow-up tasks with a due list, purchase history, loyalty points (1 per whole 10.00). Customers screen; POS customer picker (fills the customer's discount; sale updates visits, spend and points in the same transaction).
 - **Personal data encrypted at rest:** customer fields and interaction notes are AES-256-GCM in the database and its backups, with a key derived (HKDF) from the store's backup key, which the recovery kit already protects; exact phone lookup via a keyed blind index. Checked under Electron's crypto.
