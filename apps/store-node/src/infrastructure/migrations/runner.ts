@@ -9,6 +9,7 @@ import { M0005_CATALOG } from './0005-catalog.ts';
 import { M0006_STOCK_MOVEMENTS } from './0006-stock-movements.ts';
 import { M0007_SALES } from './0007-sales.ts';
 import { M0008_CRM } from './0008-crm.ts';
+import { M0009_ATTENDANCE } from './0009-attendance.ts';
 import { migrationChecksum, type Migration } from './migration.ts';
 
 /** All migrations, in order. Append only. */
@@ -21,6 +22,7 @@ export const MIGRATIONS: readonly Migration[] = [
   M0006_STOCK_MOVEMENTS,
   M0007_SALES,
   M0008_CRM,
+  M0009_ATTENDANCE,
 ];
 
 export interface AppliedMigration {

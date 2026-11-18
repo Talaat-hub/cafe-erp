@@ -33,6 +33,7 @@ import {
   TaskInput,
 } from './crm.ts';
 import { DashboardSummary, EmployeeKpi, KpiQuery } from './dashboard.ts';
+import { AttendanceDay, AttendanceLink, ImportPunches, ImportResult } from './attendance.ts';
 
 /*
  * Business operations (Phase 2+). One table drives the whole path: the renderer calls
@@ -153,6 +154,32 @@ export const OPS = {
   // Slice 2.6 dashboard and employee KPIs (Admin, Manager).
   'dashboard.summary': { input: Empty, output: DashboardSummary, permission: 'dashboard.view' },
   'kpi.employees': { input: KpiQuery, output: z.array(EmployeeKpi), permission: 'dashboard.view' },
+  // Slice 2.7 attendance (item E). Everyone clocks themselves; attendance.manage for the rest.
+  'attendance.clock': {
+    input: z.strictObject({ type: z.enum(['in', 'out', 'break_out', 'break_in']) }),
+    output: z.strictObject({ at: z.string(), type: z.string() }),
+    permission: null,
+  },
+  'attendance.import': {
+    input: ImportPunches,
+    output: ImportResult,
+    permission: 'attendance.manage',
+  },
+  'attendance.links': {
+    input: Empty,
+    output: z.array(AttendanceLink.extend({ name: z.string() })),
+    permission: 'attendance.manage',
+  },
+  'attendance.link': {
+    input: AttendanceLink,
+    output: AttendanceLink,
+    permission: 'attendance.manage',
+  },
+  'attendance.days': {
+    input: KpiQuery,
+    output: z.array(AttendanceDay),
+    permission: 'attendance.manage',
+  },
 } as const satisfies Record<string, OpSpec>;
 
 export type OpName = keyof typeof OPS;

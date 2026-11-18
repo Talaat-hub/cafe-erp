@@ -16,7 +16,8 @@
     "./inventory": "./src/inventory.ts",
     "./pos": "./src/pos.ts",
     "./crm": "./src/crm.ts",
-    "./dashboard": "./src/dashboard.ts"
+    "./dashboard": "./src/dashboard.ts",
+    "./attendance": "./src/attendance.ts"
   },
   "dependencies": {
     "zod": "4.6.7"

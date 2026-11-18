@@ -73,6 +73,8 @@ export function appRolePrivileges(dbName: string): Document[] {
     on('customers', ['find', 'insert', 'update']), // Slice 2.5
     on('customer_interactions', ['find', 'insert']),
     on('customer_tasks', ['find', 'insert', 'update']),
+    on('attendance_links', ['find', 'insert', 'update']), // Slice 2.7
+    on('attendance_punches', ['find', 'insert']),
   ];
 }
 

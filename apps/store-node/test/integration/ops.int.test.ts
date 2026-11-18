@@ -510,3 +510,51 @@ describe('Slice 2.6 dashboard and employee KPIs', () => {
     expect((await op('dashboard.summary', {}, s)).statusCode).toBe(403);
   });
 });
+
+describe('Slice 2.7 attendance (migration 0009)', () => {
+  it('links machine numbers, imports once, clocks in the app, summarises days and feeds KPIs', async () => {
+    const users = (await op('attendance.links', {}, owner)).json<
+      { userId: string; name: string }[]
+    >();
+    const sami = users.find((u) => u.name === 'Sami');
+    expect(sami).toBeDefined();
+    expect(
+      (await op('attendance.link', { userId: sami?.userId, userNo: 7 }, owner)).statusCode,
+    ).toBe(200);
+    const day = '2026-06-10';
+    const punches = [
+      { userNo: 7, at: `${day}T06:00:00.000Z`, type: 'in' },
+      { userNo: 7, at: `${day}T10:00:00.000Z`, type: 'break_out' },
+      { userNo: 7, at: `${day}T10:30:00.000Z`, type: 'break_in' },
+      { userNo: 7, at: `${day}T14:00:00.000Z`, type: 'out' },
+      { userNo: 99, at: `${day}T06:00:00.000Z`, type: 'in' },
+    ];
+    expect((await op('attendance.import', { punches }, owner)).json()).toEqual({
+      added: 5,
+      duplicates: 0,
+      unknownUserNos: [99],
+    });
+    expect((await op('attendance.import', { punches }, owner)).json()).toMatchObject({
+      added: 0,
+      duplicates: 5,
+    });
+    const days = (await op('attendance.days', { from: day, to: day }, owner)).json<
+      { name: string; workedMinutes: number; breakMinutes: number }[]
+    >();
+    expect(days).toEqual([
+      expect.objectContaining({ name: 'Sami', workedMinutes: 450, breakMinutes: 30 }),
+    ]);
+    const kpi = (await op('kpi.employees', { from: day, to: day }, owner)).json<
+      { name: string; daysPresent: number; workedMinutes: number }[]
+    >();
+    expect(kpi.find((k) => k.name === 'Sami')).toMatchObject({
+      daysPresent: 1,
+      workedMinutes: 450,
+    });
+    const s = SessionTokens.parse(
+      (await call('POST', AUTH_API.login, { username: 'sami', password: PASSWORD })).json(),
+    ).accessToken;
+    expect((await op('attendance.clock', { type: 'in' }, s)).statusCode).toBe(200);
+    expect((await op('attendance.days', { from: day, to: day }, s)).statusCode).toBe(403);
+  });
+});

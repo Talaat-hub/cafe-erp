@@ -4,6 +4,7 @@ import { InventoryService } from '../application/inventory-service.ts';
 import { PosService, localDay } from '../application/pos-service.ts';
 import { CrmService } from '../application/crm-service.ts';
 import { DashboardService } from '../application/dashboard-service.ts';
+import { AttendanceService } from '../application/attendance-service.ts';
 import { SettingsService } from '../application/settings-service.ts';
 import type { StoreDb } from '../infrastructure/store-db.ts';
 import type { OpHandlers } from './ops-routes.ts';
@@ -15,8 +16,14 @@ export function opHandlers(s: StoreDb, auth: AuthService): OpHandlers {
   const inventory = new InventoryService(s, catalog);
   const crm = new CrmService(s);
   const pos = new PosService(s, inventory, crm);
-  const dashboard = new DashboardService(s, inventory, crm);
+  const attendance = new AttendanceService(s);
+  const dashboard = new DashboardService(s, inventory, crm, attendance.totals);
   return {
+    'attendance.clock': (scope, r) => attendance.clock(scope, r.type),
+    'attendance.import': (_scope, r) => attendance.import(r.punches),
+    'attendance.links': () => attendance.linkList(),
+    'attendance.link': (_scope, r) => attendance.link(r.userId, r.userNo),
+    'attendance.days': (_scope, r) => attendance.days(r.from, r.to),
     'dashboard.summary': () => dashboard.summary(),
     'kpi.employees': (scope, r) => dashboard.employees(scope, r.from, r.to),
     'customers.list': () => crm.list(),
