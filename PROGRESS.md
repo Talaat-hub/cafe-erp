@@ -6,21 +6,25 @@ Read this first when a session resumes (Principal instruction 2026-11-17). It ho
 
 ## Last completed step
 
-2026-11-17:
+2026-11-18:
 
-- `main` now holds Gate 1, 2.0 (`c42d64e`) and 2.1 (`f658013`).
-- The audit gate's dated, dev-only exception was approved by the Principal (R-034).
-- R-033 root cause found and fixed: the `mongod --version` probe now allows 60 s with one retry.
+- `main`: Gate 1, 2.0 (`c42d64e`), 2.1 (`f658013`), 2.2 (`0596c55`), 2.3 (`4ced165`).
 
-| Slice                      | PR  | Branch                | State                                              |
-| -------------------------- | --- | --------------------- | -------------------------------------------------- |
-| 2.2 catalog                | #15 | `slice/2.2-catalog`   | Retargeted to `main`, CI running on `d8200c3`      |
-| 2.3 inventory              | #16 | `slice/2.3-inventory` | Base: 2.2                                          |
-| 2.4 POS + invoice template | #17 | `slice/2.4-pos`       | Base: 2.3; local: 284 unit, 66 integration, 15 E2E |
+| Slice                      | PR  | Branch                 | State                                                 |
+| -------------------------- | --- | ---------------------- | ----------------------------------------------------- |
+| 2.4 POS + invoice template | #17 | `slice/2.4-pos`        | Targets `main` at `323f681`; CI did not run (minutes) |
+| 2.5 CRM + PII encryption   | #18 | `slice/2.5-crm`        | Base 2.4                                              |
+| 2.6 dashboard + KPIs       | #19 | `slice/2.6-dashboard`  | Base 2.5                                              |
+| 2.7 attendance             | #20 | `slice/2.7-attendance` | Base 2.6; local: 294 unit, 69 integration, 15 E2E     |
 
-Merge rule: when a PR is green on its exact head, merge it, merge `main` into the next branch, retarget that PR to `main`, push, wait for CI, repeat.
+**Blocker: GitHub Actions minutes are exhausted.** CI jobs on the private repo do not start ("recent account payments have failed or your spending limit needs to be increased"), so merges are paused pending the Principal's choice.
 
-Next: Slice 2.5 CRM on `slice/2.5-crm` (base 2.4).
+Remaining:
+
+- 2.8 licensing: needs the panel product code and public key.
+- 2.9 data protection, rest: Admin-only database access, BitLocker check, admin-only import/export.
+- 2.10 topology: LAN main PC, branches cluster.
+- Manual test guide.
 
 ## Authority now
 
