@@ -39,6 +39,7 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 | ADR-025 | Default-driven delivery: no external inputs will arrive; documented defaults and best fits | **Accepted (Principal 2026-11-09)** | Low |
 | ADR-026 | Slice 1.2 delivery decisions: installed MongoDB for tests, FND-004 in 1.3, port 27018, interim credential custody | Accepted (TD 2026-11-09) | Low |
 | ADR-027 | Argon2id from `@noble/hashes` (pure JS), because Electron's Node has no Argon2 | Accepted (Principal 2026-11-10; TD confirmed 2026-11-17) | Low |
+| ADR-028 | Local merge gate while GitHub Actions minutes are exhausted | Accepted (Principal 2026-11-18) | Low |
 
 ---
 
@@ -588,6 +589,22 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 **Evidence:** PR #10 installer failure (run 42837904300); local check under `ELECTRON_RUN_AS_NODE=1 electron.exe`; `apps/store-node/test/recovery-kit.test.ts` (OpenSSL known-answer test); CI installer job on the PR #10 and #11 heads.
 
 **Reversal cost:** Low — one module per use site; output is standard Argon2id.
+
+---
+
+## ADR-028: Local merge gate while CI minutes are exhausted
+
+**Status:** Accepted (Principal 2026-11-18)
+
+**Context:** The repository is private on GitHub's free plan. On 2026-11-18 the Actions minutes ran out: jobs no longer start ("recent account payments have failed or your spending limit needs to be increased"). The merge rule was "green CI on the exact head". The Principal keeps GitHub free.
+
+**Decision:** Until the minutes reset, a PR merges when `npm run gate` passes on its exact head commit on the builder's PC: format, lint, typecheck, unit tests with coverage, build, integration tests on the installed MongoDB (Community 9.0.8), Electron E2E, secret scan, the dependency audit gate and the installer build. The commit SHA and the result are posted on the PR before merging, which uses `--match-head-commit`. The installer-on-a-clean-machine job and the two-machine restore drill cannot run locally; they run again on the first CI run after the reset, on `main`, and any failure is fixed before new work.
+
+**Alternatives:** make the repository public (free unlimited minutes; exposes the source); pay for minutes (the Principal keeps GitHub free); stop merging until the reset (stalls integration).
+
+**Consequences:** Weaker evidence for installer and cross-machine restore while CI is down: recorded as R-035. Normal CI resumes automatically after the reset.
+
+**Reversal cost:** Low.
 
 ---
 

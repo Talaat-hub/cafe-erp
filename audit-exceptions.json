@@ -1,0 +1,10 @@
+[
+  {
+    "advisory": "https://github.com/advisories/GHSA-fc5q-39xc-vjpf",
+    "package": "picomatch",
+    "severity": "high",
+    "reason": "ReDoS in extglob patterns. Dev/build tooling only (vite, vitest, tinyglobby); not in the shipped app (npm audit --omit=dev is clean). No patched version exists (<= 4.0.7, published 2026-10-19). Glob patterns are ours, not user input. R-034. Approved by the Principal 2026-11-17.",
+    "added": "2026-11-17",
+    "expires": "2026-12-17"
+  }
+]

@@ -156,3 +156,4 @@
 | 2026-11-17 | Builder | Slice 2.3 inventory: append-only movements, no negative stock under races, moving average cost, low stock, Inventory screen, migration 0006 |
 | 2026-11-17 | Builder | Slice 2.4 POS: server-priced sales per 05 §2/§4, numbering D-019, stock in the same transaction, discount limits, returns, invoice template (item F), migration 0007. PR #13 (2.0) merged `c42d64e`; PR #14 (2.1) CI green |
 | 2026-11-18 | Builder | Slice 2.5 CRM: customers, segments, interactions, follow-ups, purchase history, loyalty, POS picker; personal data AES-256-GCM at rest (HKDF from the backup key), blind phone index; migration 0008. PR #15 (2.2) merged `0596c55` |
+| 2026-11-17 | Builder | **R-033 recurred** on `main` `5395c37` (installer setup exit 3) and in a 2.0 integration run: `mongod --version` exceeded the 15 s probe on a cold runner. Probe now 60 s with one retry (test added); fixed on the 2.0 branch, merged to `main` with it |
