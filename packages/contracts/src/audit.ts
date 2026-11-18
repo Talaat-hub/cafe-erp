@@ -25,6 +25,7 @@ export const AUDITED_ACTIONS = {
   'role.archive': { status: 'implemented', slice: '2.1' },
   'user.password.self': { status: 'implemented', slice: '2.1' },
   'catalog.change': { status: 'implemented', slice: '2.2' },
+  'customer.change': { status: 'implemented', slice: '2.5' },
   // GLB-009 actions owned by later slices (06-DELIVERY-PLAN §3).
   'sale.void': { status: 'planned', slice: '2.x' },
   'sale.refund': { status: 'implemented', slice: '2.4' },

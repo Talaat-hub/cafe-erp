@@ -13,6 +13,7 @@ import {
 import type { StoreDb } from '../infrastructure/store-db.ts';
 import type { Scope } from './auth-service.ts';
 import { AppError } from './errors.ts';
+import type { CrmService } from './crm-service.ts';
 import type { InventoryService } from './inventory-service.ts';
 
 interface ProductDoc extends Document {
@@ -68,15 +69,14 @@ export function localDay(d: Date, timeZone = 'Africa/Cairo'): string {
 export class PosService {
   private readonly s: StoreDb;
   private readonly inventory: InventoryService;
-  constructor(s: StoreDb, inventory: InventoryService) {
+  private readonly crm: CrmService;
+  constructor(s: StoreDb, inventory: InventoryService, crm: CrmService) {
     this.s = s;
     this.inventory = inventory;
+    this.crm = crm;
   }
 
   async sell(scope: Scope, r: SaleInput): Promise<Sale> {
-    if (r.customerId !== null) {
-      throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Customers arrive with the CRM slice.');
-    }
     const ids = [...new Set(r.lines.map((l) => l.productId))];
     const products = new Map(
       (
@@ -120,7 +120,7 @@ export class PosService {
         at,
         by: scope.userId,
         byName,
-        customerId: null,
+        customerId: r.customerId,
         lines: lines.map((l, i) => {
           const pl = priced.lines[i];
           if (pl === undefined) throw new Error('pricing mismatch');
@@ -158,6 +158,9 @@ export class PosService {
           reason: '',
           reference: number,
         });
+      }
+      if (r.customerId !== null) {
+        await this.crm.recordPurchase(session, r.customerId, doc.totalMinor, at);
       }
       await this.s.col<SaleDoc>('sales').insertOne(doc, { session });
       if (doc.discountMinor * 10_000 > doc.subtotalMinor * DISCOUNT_LIMIT_BP) {

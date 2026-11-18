@@ -1,5 +1,6 @@
 import type { ClientSession, Db, Document, MongoClient } from 'mongodb';
 import type { AuditedAction } from '@cafe-erp/contracts/audit';
+import type { FieldCipher } from './field-crypto.ts';
 import { MongoAuthRepo } from './mongo-auth-repo.ts';
 
 /*
@@ -12,11 +13,20 @@ export class StoreDb {
   readonly db: Db;
   readonly storeId: string;
   readonly now: () => Date;
+  /** Encrypts personal fields at rest (item A). */
+  readonly cipher: FieldCipher;
 
-  constructor(client: MongoClient, db: Db, storeId: string, now: () => Date = () => new Date()) {
+  constructor(
+    client: MongoClient,
+    db: Db,
+    storeId: string,
+    cipher: FieldCipher,
+    now: () => Date = () => new Date(),
+  ) {
     this.client = client;
     this.db = db;
     this.storeId = storeId;
+    this.cipher = cipher;
     this.now = now;
   }
 

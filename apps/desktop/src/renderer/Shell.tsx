@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { CafeBridge, Permission, SessionUser } from '@cafe-erp/contracts';
 import { AccountPage } from './pages/AccountPage.tsx';
 import { CatalogPage } from './pages/CatalogPage.tsx';
+import { CustomersPage } from './pages/CustomersPage.tsx';
 import { InventoryPage } from './pages/InventoryPage.tsx';
 import { PosPage } from './pages/PosPage.tsx';
 import { RolesPage } from './pages/RolesPage.tsx';
@@ -44,6 +45,12 @@ const PAGES: Page[] = [
     label: 'Catalog',
     permission: 'catalog.view',
     render: ({ bridge, user }) => <CatalogPage bridge={bridge} user={user} />,
+  },
+  {
+    id: 'customers',
+    label: 'Customers',
+    permission: 'customers.manage',
+    render: ({ bridge }) => <CustomersPage bridge={bridge} />,
   },
   {
     id: 'inventory',

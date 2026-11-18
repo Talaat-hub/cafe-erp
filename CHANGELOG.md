@@ -6,6 +6,11 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 
 ## [Unreleased]
 
+### Added — Slice 2.5 CRM (Principal item C) and field encryption (item A, part 1)
+- Customers (name, phone, email, address, notes, tags, customer discount), segments (new, regular, VIP, inactive), interactions log (call, visit, WhatsApp, email, note, complaint), follow-up tasks with a due list, purchase history, loyalty points (1 per whole 10.00). Customers screen; POS customer picker (fills the customer's discount; sale updates visits, spend and points in the same transaction).
+- **Personal data encrypted at rest:** customer fields and interaction notes are AES-256-GCM in the database and its backups, with a key derived (HKDF) from the store's backup key, which the recovery kit already protects; exact phone lookup via a keyed blind index. Checked under Electron's crypto.
+- Migration 0008 (`customers`, `customer_interactions` append-only, `customer_tasks`). Audited `customer.change` (field names only).
+
 ### Added — Slice 2.4 POS and invoice template (Principal item F)
 - POS: product search/grid, cart, discount, cash (with change) or card, receipt number `RCP-{terminal}-{YYYYMMDD}-{seq:04}` (D-019). Prices come from the catalog on the server. Pricing per `05-DOMAIN-RULES` §2/§4: VAT 14% inclusive per line (D-003), order discount allocated by largest remainder, integer half-up (worked example §23.1 is a test).
 - The sale, its number and every stock deduction are one transaction; a sale beyond stock is refused whole (D-013).

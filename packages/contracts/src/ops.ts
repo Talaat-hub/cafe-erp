@@ -22,6 +22,16 @@ import {
 } from './catalog.ts';
 import { StockHistoryInput, StockMoveInput, StockMovement } from './inventory.ts';
 import { ReturnInput, Sale, SaleInput, SalesQuery } from './pos.ts';
+import {
+  Customer,
+  CustomerDetail,
+  CustomerInput,
+  CustomerPick,
+  FollowUp,
+  Interaction,
+  InteractionInput,
+  TaskInput,
+} from './crm.ts';
 
 /*
  * Business operations (Phase 2+). One table drives the whole path: the renderer calls
@@ -106,6 +116,39 @@ export const OPS = {
   'pos.sell': { input: SaleInput, output: Sale, permission: 'sale.sell' },
   'sales.list': { input: SalesQuery, output: z.array(Sale), permission: 'sale.sell' },
   'sales.return': { input: ReturnInput, output: Sale, permission: 'sale.refund' },
+  // Slice 2.5 CRM: customers.manage (Admin, Manager); the POS picker needs only sale.sell.
+  'customers.list': { input: Empty, output: z.array(Customer), permission: 'customers.manage' },
+  'customers.search': {
+    input: z.strictObject({ q: z.string().max(60) }),
+    output: z.array(CustomerPick),
+    permission: 'sale.sell',
+  },
+  'customers.create': { input: CustomerInput, output: Customer, permission: 'customers.manage' },
+  'customers.update': {
+    input: z.strictObject({
+      id: z.string().min(1).max(64),
+      changes: CustomerInput.extend({ active: z.boolean().optional() }),
+    }),
+    output: Customer,
+    permission: 'customers.manage',
+  },
+  'customers.detail': {
+    input: z.strictObject({ id: z.string().min(1).max(64) }),
+    output: CustomerDetail,
+    permission: 'customers.manage',
+  },
+  'customers.interaction': {
+    input: InteractionInput,
+    output: Interaction,
+    permission: 'customers.manage',
+  },
+  'customers.task': { input: TaskInput, output: FollowUp, permission: 'customers.manage' },
+  'customers.taskDone': {
+    input: z.strictObject({ id: z.string().min(1).max(64) }),
+    output: FollowUp,
+    permission: 'customers.manage',
+  },
+  'customers.dueTasks': { input: Empty, output: z.array(FollowUp), permission: 'customers.manage' },
 } as const satisfies Record<string, OpSpec>;
 
 export type OpName = keyof typeof OPS;
