@@ -10,3 +10,4 @@ export * from './catalog.ts';
 export * from './inventory.ts';
 export * from './pos.ts';
 export * from './invoice.ts';
+export * from './crm.ts';

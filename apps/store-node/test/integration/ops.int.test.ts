@@ -389,3 +389,78 @@ describe('Slice 2.4 POS on a real replica set (migration 0007)', () => {
     expect(audits).toBe(2);
   });
 });
+
+describe('Slice 2.5 CRM on a real replica set (migration 0008, item A encryption)', () => {
+  it('stores personal data encrypted, finds by phone, links sales, tasks and interactions', async () => {
+    const created = await op(
+      'customers.create',
+      {
+        name: 'منى سالم',
+        phone: '+20 100 555 1234',
+        email: 'mona@example.com',
+        tags: ['regular'],
+        discountBp: 500,
+      },
+      owner,
+    );
+    expect(created.statusCode).toBe(200);
+    const c = created.json<{ id: string }>();
+    const raw = await (await db()).collection('customers').findOne({ _id: c.id as never });
+    const text = JSON.stringify(raw);
+    for (const plain of ['منى', '555', 'mona@example.com']) expect(text).not.toContain(plain);
+    expect(String(raw?.['name'])).toMatch(/^enc:v1:/);
+
+    const s = SessionTokens.parse(
+      (await call('POST', AUTH_API.login, { username: 'sami', password: PASSWORD })).json(),
+    ).accessToken;
+    const found = (await op('customers.search', { q: '201005551234' }, s)).json<
+      { id: string; name: string }[]
+    >();
+    expect(found).toEqual([expect.objectContaining({ id: c.id, name: 'منى سالم' })]);
+    expect((await op('customers.list', {}, s)).statusCode).toBe(403);
+
+    const p = (
+      await op('products.create', { name: 'Flat white', sku: 'FW', priceMinor: 6000 }, owner)
+    ).json<{ id: string }>();
+    await op('stock.move', { productId: p.id, kind: 'receive', quantityMilli: 10_000 }, owner);
+    const sale = await op(
+      'pos.sell',
+      {
+        lines: [{ productId: p.id, quantityMilli: 2000 }],
+        customerId: c.id,
+        payment: { method: 'card' },
+      },
+      s,
+    );
+    expect(sale.statusCode).toBe(200);
+    await op(
+      'customers.interaction',
+      { customerId: c.id, kind: 'call', text: 'Asked about oat milk' },
+      owner,
+    );
+    const task = (
+      await op(
+        'customers.task',
+        { customerId: c.id, title: 'Call back', dueDay: '2026-01-01' },
+        owner,
+      )
+    ).json<{
+      id: string;
+    }>();
+    expect(
+      (await op('customers.dueTasks', {}, owner)).json<{ id: string }[]>().map((t) => t.id),
+    ).toContain(task.id);
+    const detail = (await op('customers.detail', { id: c.id }, owner)).json<{
+      customer: { visits: number; totalSpentMinor: number; loyaltyPoints: number };
+      interactions: { text: string }[];
+      purchases: unknown[];
+    }>();
+    expect(detail.customer).toMatchObject({ visits: 1, totalSpentMinor: 12000, loyaltyPoints: 12 });
+    expect(detail.interactions[0]?.text).toBe('Asked about oat milk');
+    expect(detail.purchases).toHaveLength(1);
+    const note = await (await db()).collection('customer_interactions').findOne({});
+    expect(JSON.stringify(note)).not.toContain('oat milk');
+    await op('customers.taskDone', { id: task.id }, owner);
+    expect((await op('customers.dueTasks', {}, owner)).json<unknown[]>()).toHaveLength(0);
+  });
+});

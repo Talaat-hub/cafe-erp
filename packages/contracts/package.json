@@ -14,7 +14,8 @@
     "./settings": "./src/settings.ts",
     "./catalog": "./src/catalog.ts",
     "./inventory": "./src/inventory.ts",
-    "./pos": "./src/pos.ts"
+    "./pos": "./src/pos.ts",
+    "./crm": "./src/crm.ts"
   },
   "dependencies": {
     "zod": "4.6.7"

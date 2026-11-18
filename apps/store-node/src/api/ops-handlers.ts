@@ -1,7 +1,8 @@
 import type { AuthService } from '../application/auth-service.ts';
 import { CatalogService } from '../application/catalog-service.ts';
 import { InventoryService } from '../application/inventory-service.ts';
-import { PosService } from '../application/pos-service.ts';
+import { PosService, localDay } from '../application/pos-service.ts';
+import { CrmService } from '../application/crm-service.ts';
 import { SettingsService } from '../application/settings-service.ts';
 import type { StoreDb } from '../infrastructure/store-db.ts';
 import type { OpHandlers } from './ops-routes.ts';
@@ -11,8 +12,18 @@ export function opHandlers(s: StoreDb, auth: AuthService): OpHandlers {
   const settings = new SettingsService(s);
   const catalog = new CatalogService(s);
   const inventory = new InventoryService(s, catalog);
-  const pos = new PosService(s, inventory);
+  const crm = new CrmService(s);
+  const pos = new PosService(s, inventory, crm);
   return {
+    'customers.list': () => crm.list(),
+    'customers.search': (_scope, r) => crm.search(r.q),
+    'customers.create': (scope, r) => crm.create(scope, r),
+    'customers.update': (scope, r) => crm.update(scope, r.id, r.changes),
+    'customers.detail': (_scope, r) => crm.detail(r.id),
+    'customers.interaction': (scope, r) => crm.addInteraction(scope, r),
+    'customers.task': (scope, r) => crm.addTask(scope, r),
+    'customers.taskDone': (scope, r) => crm.completeTask(scope, r.id),
+    'customers.dueTasks': () => crm.dueTasks(localDay(s.now())),
     'pos.sell': (scope, r) => pos.sell(scope, r),
     'sales.list': (scope, r) => pos.list(scope, r),
     'sales.return': (scope, r) => pos.return(scope, r),

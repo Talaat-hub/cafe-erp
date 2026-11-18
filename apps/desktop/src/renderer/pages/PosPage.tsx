@@ -8,6 +8,7 @@ import {
   renderTemplate,
   type CafeBridge,
   type CompanyProfile,
+  type CustomerPick,
   type Product,
   type Sale,
   type SessionUser,
@@ -78,6 +79,9 @@ export function PosPage({ bridge, user }: { bridge: CafeBridge; user: SessionUse
   const [last, setLast] = useState<Sale | null>(null);
   const [sales, setSales] = useState<Sale[]>([]);
   const [error, setError] = useState<RpcError | null>(null);
+  const [customer, setCustomer] = useState<CustomerPick | null>(null);
+  const [found, setFound] = useState<CustomerPick[]>([]);
+  const [who, setWho] = useState('');
   const canDiscount = user.permissions.includes('discount.withinLimit');
   const canRefund = user.permissions.includes('sale.refund');
 
@@ -138,7 +142,12 @@ export function PosPage({ bridge, user }: { bridge: CafeBridge; user: SessionUse
       return;
     }
     const r = await run(() =>
-      bridge.api('pos.sell', { lines, discountMinor, payment: { method, tenderedMinor } }),
+      bridge.api('pos.sell', {
+        lines,
+        discountMinor,
+        customerId: customer?.id ?? null,
+        payment: { method, tenderedMinor },
+      }),
     );
     if (!r.ok) {
       setError(r.error);
@@ -149,7 +158,27 @@ export function PosPage({ bridge, user }: { bridge: CafeBridge; user: SessionUse
     setCart([]);
     setDiscount('');
     setTendered('');
+    setCustomer(null);
     await load();
+  };
+
+  const findCustomer = async (q: string) => {
+    setWho(q);
+    if (q.trim().length < 2) {
+      setFound([]);
+      return;
+    }
+    const r = await run(() => bridge.api('customers.search', { q }));
+    if (r.ok) setFound(r.data);
+  };
+  const pick = (c: CustomerPick) => {
+    setCustomer(c);
+    setFound([]);
+    setWho('');
+    // The customer's discount, as an amount the cashier can still change (Store Node checks limits).
+    if (c.discountBp > 0 && canDiscount) {
+      setDiscount(formatMinor(Math.floor((preview.subtotalMinor * c.discountBp) / 10_000)));
+    }
   };
 
   const giveBack = async (sale: Sale) => {
@@ -201,6 +230,42 @@ export function PosPage({ bridge, user }: { bridge: CafeBridge; user: SessionUse
       </div>
       <div className="pos-cart card">
         <h3>Cart</h3>
+        <p className="field">
+          {customer === null ? (
+            <>
+              <input
+                aria-label="Customer name or phone"
+                data-testid="pos-customer"
+                placeholder="Customer (optional)"
+                value={who}
+                onChange={(e) => void findCustomer(e.target.value)}
+              />
+              {found.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => {
+                    pick(c);
+                  }}
+                >
+                  {c.name} {c.phone}
+                </button>
+              ))}
+            </>
+          ) : (
+            <>
+              Customer: <strong>{customer.name}</strong> ({customer.loyaltyPoints} points){' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomer(null);
+                }}
+              >
+                ×
+              </button>
+            </>
+          )}
+        </p>
         <table>
           <tbody>
             {cart.map((l, i) => (
