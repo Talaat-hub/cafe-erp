@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { CafeBridge, Permission, SessionUser } from '@cafe-erp/contracts';
 import { AccountPage } from './pages/AccountPage.tsx';
+import { AttendancePage, ClockButtons } from './pages/AttendancePage.tsx';
 import { CatalogPage } from './pages/CatalogPage.tsx';
 import { CustomersPage } from './pages/CustomersPage.tsx';
 import { DashboardPage } from './pages/DashboardPage.tsx';
@@ -28,10 +29,11 @@ const PAGES: Page[] = [
     id: 'home',
     label: 'Home',
     permission: null,
-    render: ({ user }) => (
+    render: ({ bridge, user }) => (
       <section data-testid="page-home">
         <h2>Welcome, {user.displayName}</h2>
         <p>Choose a section from the menu.</p>
+        <ClockButtons bridge={bridge} />
       </section>
     ),
   },
@@ -64,6 +66,12 @@ const PAGES: Page[] = [
     label: 'Inventory',
     permission: 'stock.view',
     render: ({ bridge, user }) => <InventoryPage bridge={bridge} user={user} />,
+  },
+  {
+    id: 'attendance',
+    label: 'Attendance',
+    permission: 'attendance.manage',
+    render: ({ bridge }) => <AttendancePage bridge={bridge} />,
   },
   {
     id: 'users',

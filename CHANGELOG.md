@@ -6,6 +6,12 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 
 ## [Unreleased]
 
+### Added — Slice 2.7 attendance (Principal item E)
+- Fingerprint machine "hanging wire": `AttendanceDevicePort` (pull punches since a time) for a ZKTeco-type device once tested on hardware; until then the machine's export is imported: ZKTeco `attlog.dat` or an Excel/CSV export with English or Arabic headers, parsed on the PC, sent in chunks, deduplicated (re-importing never double counts), unknown machine numbers reported.
+- Machine user numbers linked to app users; in-app clock in / out / break for everyone (Home page).
+- Day summaries (first in, last out, worked and break minutes; an open shift is not counted), Attendance screen; the dashboard KPIs now include days present, hours, breaks and revenue per hour.
+- Migration 0009 (`attendance_links`, append-only `attendance_punches`).
+
 ### Added — Slice 2.6 dashboard and employee KPIs (Principal item D)
 - Dashboard (Admin, Manager): today's sales, tickets, average ticket, returns, low stock, due follow-ups; 7-day sales chart; top products (30 days).
 - Employee performance for a date range: sales, revenue, average ticket, items, returns, days present, worked and break hours, revenue per hour (attendance from Slice 2.7), with charts per employee. A Manager does not see the Admin's figures.
