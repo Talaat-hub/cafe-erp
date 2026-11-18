@@ -26,8 +26,10 @@ export const realProbe: PrerequisiteProbe = {
   env: process.env,
   exists: existsSync,
   listDir: (p) => (existsSync(p) ? readdirSync(p) : []),
+  // R-033: the first start of a freshly installed mongod.exe (160 MB, scanned by the antivirus)
+  // can take well over 15 s on a cold machine. 60 s, and findMongod tries twice.
   readVersion: (p) =>
-    execFileSync(p, ['--version'], { encoding: 'utf8', timeout: 15_000, windowsHide: true }),
+    execFileSync(p, ['--version'], { encoding: 'utf8', timeout: 60_000, windowsHide: true }),
 };
 
 function missing(reason: string): AppError {
@@ -64,11 +66,14 @@ export function findMongod(probe: PrerequisiteProbe = realProbe): MongodInstall 
   if (paths.length === 0) throw missing('MongoDB Server was not found on this computer.');
   let oldest: string | null = null;
   for (const path of paths) {
-    let parsed: ReturnType<typeof parseVersion>;
-    try {
-      parsed = parseVersion(probe.readVersion(path));
-    } catch {
-      continue; // unreadable binary: try the next candidate
+    let parsed: ReturnType<typeof parseVersion> = null;
+    // Two attempts: a slow first start (antivirus scan, cold disk) is not a missing MongoDB.
+    for (let attempt = 0; attempt < 2 && parsed === null; attempt++) {
+      try {
+        parsed = parseVersion(probe.readVersion(path));
+      } catch {
+        // timed out or failed: retry once, then try the next candidate
+      }
     }
     if (parsed === null) continue;
     if (parsed.major >= MIN_MONGODB_MAJOR) return { path, version: parsed.version };
