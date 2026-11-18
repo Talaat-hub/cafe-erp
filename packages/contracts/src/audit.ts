@@ -27,8 +27,8 @@ export const AUDITED_ACTIONS = {
   'catalog.change': { status: 'implemented', slice: '2.2' },
   // GLB-009 actions owned by later slices (06-DELIVERY-PLAN §3).
   'sale.void': { status: 'planned', slice: '2.x' },
-  'sale.refund': { status: 'planned', slice: '5.x' },
-  'discount.override': { status: 'planned', slice: '2.x' },
+  'sale.refund': { status: 'implemented', slice: '2.4' },
+  'discount.override': { status: 'implemented', slice: '2.4' },
   'menu.price.change': { status: 'planned', slice: '3.x' },
   'stock.adjust': { status: 'implemented', slice: '2.3' },
   'period.close': { status: 'planned', slice: '5.x' },

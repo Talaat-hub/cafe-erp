@@ -1,5 +1,10 @@
 import { useEffect, useState, type SyntheticEvent } from 'react';
-import type { CafeBridge, CompanyProfile } from '@cafe-erp/contracts';
+import {
+  DEFAULT_INVOICE_TEMPLATE,
+  TEMPLATE_VARIABLES,
+  type CafeBridge,
+  type CompanyProfile,
+} from '@cafe-erp/contracts';
 import type { RpcError } from '@cafe-erp/contracts/errors';
 import { ErrorLine, Field, run } from '../ui.tsx';
 
@@ -85,6 +90,33 @@ export function SettingsPage({ bridge }: { bridge: CafeBridge }) {
         onChange={set('invoiceFooter')}
         required={false}
       />
+      <p className="field">
+        <label htmlFor="company-template">Invoice template</label>
+        <br />
+        <textarea
+          id="company-template"
+          data-testid="company-template"
+          rows={14}
+          cols={90}
+          value={p.invoiceTemplate}
+          onChange={(e) => {
+            set('invoiceTemplate')(e.target.value);
+          }}
+        />
+        <br />
+        <small>
+          Variables: {TEMPLATE_VARIABLES.map((v) => `{{${v}}}`).join(' ')}. Repeat lines with{' '}
+          {'{{#lines}} … {{/lines}}'}.{' '}
+          <button
+            type="button"
+            onClick={() => {
+              set('invoiceTemplate')(DEFAULT_INVOICE_TEMPLATE);
+            }}
+          >
+            Restore default
+          </button>
+        </small>
+      </p>
       <ErrorLine error={error} />
       {saved && (
         <p role="status" data-testid="settings-saved">

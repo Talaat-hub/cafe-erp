@@ -3,6 +3,7 @@ import type { CafeBridge, Permission, SessionUser } from '@cafe-erp/contracts';
 import { AccountPage } from './pages/AccountPage.tsx';
 import { CatalogPage } from './pages/CatalogPage.tsx';
 import { InventoryPage } from './pages/InventoryPage.tsx';
+import { PosPage } from './pages/PosPage.tsx';
 import { RolesPage } from './pages/RolesPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { UsersPage } from './pages/UsersPage.tsx';
@@ -31,6 +32,12 @@ const PAGES: Page[] = [
         <p>Choose a section from the menu.</p>
       </section>
     ),
+  },
+  {
+    id: 'pos',
+    label: 'POS',
+    permission: 'sale.sell',
+    render: ({ bridge, user }) => <PosPage bridge={bridge} user={user} />,
   },
   {
     id: 'catalog',

@@ -263,3 +263,129 @@ describe('Slice 2.3 inventory on a real replica set (migration 0006)', () => {
     expect(after?.stockMilli).toBe(0);
   });
 });
+
+describe('Slice 2.4 POS on a real replica set (migration 0007)', () => {
+  async function stocked(sku: string, priceMinor: number, qtyMilli: number) {
+    const p = (await op('products.create', { name: sku, sku, priceMinor }, owner)).json<{
+      id: string;
+    }>();
+    await op('stock.move', { productId: p.id, kind: 'receive', quantityMilli: qtyMilli }, owner);
+    return p.id;
+  }
+
+  it('sells: server prices, VAT-inclusive totals, numbering, stock deducted, change', async () => {
+    const latte = await stocked('LATTE', 7000, 10_000);
+    const r = await op(
+      'pos.sell',
+      {
+        lines: [{ productId: latte, quantityMilli: 2000 }],
+        discountMinor: 1400,
+        payment: { method: 'cash', tenderedMinor: 15000 },
+      },
+      owner,
+    );
+    expect(r.statusCode).toBe(200);
+    const sale = r.json<{
+      number: string;
+      totalMinor: number;
+      taxMinor: number;
+      payment: { changeMinor: number };
+    }>();
+    // 05-DOMAIN-RULES §23.1 worked example
+    expect(sale).toMatchObject({
+      totalMinor: 12600,
+      taxMinor: 1547,
+      payment: { changeMinor: 2400 },
+    });
+    expect(sale.number).toMatch(/^RCP-.+-\d{8}-0001$/);
+    const second = await op(
+      'pos.sell',
+      { lines: [{ productId: latte, quantityMilli: 1000 }], payment: { method: 'card' } },
+      owner,
+    );
+    expect(second.json<{ number: string }>().number).toMatch(/-0002$/);
+    const stock = (await op('products.list', {}, owner))
+      .json<{ id: string; stockMilli: number }[]>()
+      .find((x) => x.id === latte);
+    expect(stock?.stockMilli).toBe(7000);
+  });
+
+  it('refuses a sale beyond stock as a whole (nothing deducted, no number used)', async () => {
+    const a = await stocked('CAKE', 3000, 1000);
+    const b = await stocked('TEA', 1000, 5000);
+    const r = await op(
+      'pos.sell',
+      {
+        lines: [
+          { productId: b, quantityMilli: 1000 },
+          { productId: a, quantityMilli: 2000 },
+        ],
+        payment: { method: 'card' },
+      },
+      owner,
+    );
+    expect(r.statusCode).toBe(409);
+    const list = (await op('products.list', {}, owner)).json<
+      { sku: string; stockMilli: number }[]
+    >();
+    expect(list.find((x) => x.sku === 'TEA')?.stockMilli).toBe(5000);
+  });
+
+  it('discount limits: Seller may not discount; above 10% needs a manager and is audited', async () => {
+    const p = await stocked('MOCHA', 5000, 10_000);
+    const s = SessionTokens.parse(
+      (await call('POST', AUTH_API.login, { username: 'sami', password: PASSWORD })).json(),
+    ).accessToken;
+    const body = (discountMinor: number) => ({
+      lines: [{ productId: p, quantityMilli: 1000 }],
+      discountMinor,
+      payment: { method: 'card' },
+    });
+    expect((await op('pos.sell', body(400), s)).statusCode).toBe(200); // seller: within 10%
+    expect((await op('pos.sell', body(2000), s)).statusCode).toBe(403);
+    expect((await op('pos.sell', body(2000), owner)).statusCode).toBe(200);
+    const audits = await (
+      await db()
+    )
+      .collection('audit_log')
+      .countDocuments({ action: 'discount.override' });
+    expect(audits).toBe(1);
+    const seller = (await op('sales.list', {}, s)).json<{ byName: string }[]>();
+    expect(seller.every((x) => x.byName === 'Sami')).toBe(true);
+  });
+
+  it('returns refund exactly, restock, never exceed what was sold, and are audited', async () => {
+    const p = await stocked('JUICE', 1999, 10_000);
+    const sale = (
+      await op(
+        'pos.sell',
+        {
+          lines: [{ productId: p, quantityMilli: 3000 }],
+          discountMinor: 100,
+          payment: { method: 'card' },
+        },
+        owner,
+      )
+    ).json<{ id: string; totalMinor: number }>();
+    const back = (q: number) =>
+      op(
+        'sales.return',
+        { saleId: sale.id, lines: [{ productId: p, quantityMilli: q }], reason: 'spilt' },
+        owner,
+      );
+    expect((await back(1000)).statusCode).toBe(200);
+    const all = (await back(2000)).json<{ refundedMinor: number; totalMinor: number }>();
+    expect(all.refundedMinor).toBe(all.totalMinor);
+    expect((await back(1)).statusCode).toBe(400);
+    const stock = (await op('products.list', {}, owner))
+      .json<{ id: string; stockMilli: number }[]>()
+      .find((x) => x.id === p);
+    expect(stock?.stockMilli).toBe(10_000);
+    const audits = await (
+      await db()
+    )
+      .collection('audit_log')
+      .countDocuments({ action: 'sale.refund' });
+    expect(audits).toBe(2);
+  });
+});

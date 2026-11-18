@@ -8,15 +8,19 @@ Read this first when a session resumes (Principal instruction 2026-11-17). It ho
 
 2026-11-17:
 
-- Gate 1 merged to `main`: PR #8 (`67eb130`), PR #10 (`3931187`), PR #11 (`5395c37`).
-- Slice 2.0: PR #13, `slice/2.0-platform` @ `869e9f1`.
-  - Local checks green. CI: installer and drills green; `verify` fails only on the dependency audit.
-  - The audit failure is the new advisory GHSA-fc5q-39xc-vjpf: `picomatch` ≤ 4.0.7, high, no fix, dev/build tooling only (`npm audit --omit=dev` is clean).
-  - An auto-mode safety check refused my change adding a dated exception (`scripts/audit-check.mjs` + `audit-exceptions.json`). **Waiting for the Principal's decision.**
-- Slice 2.1: PR #14 (base `slice/2.0-platform`), `slice/2.1-roles` @ `8d1796a`.
-  - Delivered: custom roles, hidden Admin, Manager limits, own password, migration 0004.
-  - Local: 270 unit, 58 integration, 15 E2E.
-- Next: Slice 2.2 catalog (categories, units, products) on a branch stacked on 2.1.
+- `main` now holds Gate 1, 2.0 (`c42d64e`) and 2.1 (`f658013`).
+- The audit gate's dated, dev-only exception was approved by the Principal (R-034).
+- R-033 root cause found and fixed: the `mongod --version` probe now allows 60 s with one retry.
+
+| Slice                      | PR  | Branch                | State                                              |
+| -------------------------- | --- | --------------------- | -------------------------------------------------- |
+| 2.2 catalog                | #15 | `slice/2.2-catalog`   | Retargeted to `main`, CI running on `d8200c3`      |
+| 2.3 inventory              | #16 | `slice/2.3-inventory` | Base: 2.2                                          |
+| 2.4 POS + invoice template | #17 | `slice/2.4-pos`       | Base: 2.3; local: 284 unit, 66 integration, 15 E2E |
+
+Merge rule: when a PR is green on its exact head, merge it, merge `main` into the next branch, retarget that PR to `main`, push, wait for CI, repeat.
+
+Next: Slice 2.5 CRM on `slice/2.5-crm` (base 2.4).
 
 ## Authority now
 

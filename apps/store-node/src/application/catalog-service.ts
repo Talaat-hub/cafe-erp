@@ -153,7 +153,7 @@ export class CatalogService {
       );
     }
     if (doc['stockMilli'] !== 0) return true;
-    // A product with stock history is kept (Slice 2.3). Sales add their check in Slice 2.4.
+    // A product with stock history (which includes every sale) is kept.
     const moved = await this.s
       .col('stock_movements')
       .countDocuments({ storeId: this.s.storeId, productId: doc._id }, { session, limit: 1 });

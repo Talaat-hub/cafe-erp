@@ -10,7 +10,7 @@ import {
 } from '@cafe-erp/contracts/store-node';
 import type { AuthService } from '../application/auth-service.ts';
 import { AppError } from '../application/errors.ts';
-import { registerAuthRoutes, STATUS_OF } from './auth-routes.ts';
+import { LoginRateLimiter, registerAuthRoutes, STATUS_OF } from './auth-routes.ts';
 import type { OpHandlers } from './ops-routes.ts';
 
 export interface ServerOptions {
@@ -27,6 +27,8 @@ export interface ServerOptions {
   unavailable?: () => ErrorCode | null;
   /** Business operations (Phase 2+); needs `auth`. */
   ops?: Partial<OpHandlers>;
+  /** Sign-in rate limiter; tests pass one with a fixed clock. */
+  loginLimiter?: LoginRateLimiter;
 }
 
 /** Pino redaction paths (11-SECURITY §13.1): tokens, passwords, keys never reach a log line. */
@@ -128,7 +130,7 @@ export function buildServer(opts: ServerOptions): FastifyInstance {
   });
 
   if (opts.auth !== undefined) {
-    registerAuthRoutes(app, opts.auth, opts.unavailable, undefined, opts.ops);
+    registerAuthRoutes(app, opts.auth, opts.unavailable, opts.loginLimiter, opts.ops);
   }
 
   app.setNotFoundHandler((req, reply) =>

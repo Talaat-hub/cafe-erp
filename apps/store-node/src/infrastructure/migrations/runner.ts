@@ -7,6 +7,7 @@ import { M0003_OWNER_RECOVERY } from './0003-owner-recovery.ts';
 import { M0004_CUSTOM_ROLES } from './0004-custom-roles.ts';
 import { M0005_CATALOG } from './0005-catalog.ts';
 import { M0006_STOCK_MOVEMENTS } from './0006-stock-movements.ts';
+import { M0007_SALES } from './0007-sales.ts';
 import { migrationChecksum, type Migration } from './migration.ts';
 
 /** All migrations, in order. Append only. */
@@ -17,6 +18,7 @@ export const MIGRATIONS: readonly Migration[] = [
   M0004_CUSTOM_ROLES,
   M0005_CATALOG,
   M0006_STOCK_MOVEMENTS,
+  M0007_SALES,
 ];
 
 export interface AppliedMigration {
