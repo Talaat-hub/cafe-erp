@@ -1,5 +1,6 @@
 import type { AuthService } from '../application/auth-service.ts';
 import { CatalogService } from '../application/catalog-service.ts';
+import { InventoryService } from '../application/inventory-service.ts';
 import { SettingsService } from '../application/settings-service.ts';
 import type { StoreDb } from '../infrastructure/store-db.ts';
 import type { OpHandlers } from './ops-routes.ts';
@@ -8,7 +9,11 @@ import type { OpHandlers } from './ops-routes.ts';
 export function opHandlers(s: StoreDb, auth: AuthService): OpHandlers {
   const settings = new SettingsService(s);
   const catalog = new CatalogService(s);
+  const inventory = new InventoryService(s, catalog);
   return {
+    'stock.move': (scope, r) => inventory.move(scope, r),
+    'stock.history': (_scope, r) => inventory.history(r.productId, r.limit),
+    'stock.low': () => inventory.low(),
     'categories.list': () => catalog.list('categories'),
     'categories.create': (scope, r) => catalog.create(scope, 'categories', r) as never,
     'categories.update': (scope, r) =>

@@ -152,9 +152,12 @@ export class CatalogService {
         )) > 0
       );
     }
-    // Shortcut: stock only for now. Slices 2.3 (stock_movements) and 2.4 (sales) add their
-    // references here when those collections and the app's privileges on them exist.
-    return doc['stockMilli'] !== 0;
+    if (doc['stockMilli'] !== 0) return true;
+    // A product with stock history is kept (Slice 2.3). Sales add their check in Slice 2.4.
+    const moved = await this.s
+      .col('stock_movements')
+      .countDocuments({ storeId: this.s.storeId, productId: doc._id }, { session, limit: 1 });
+    return moved > 0;
   }
 
   private async checkRefs(p: Partial<ProductInput>): Promise<void> {

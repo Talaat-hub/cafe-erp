@@ -30,7 +30,7 @@ export const AUDITED_ACTIONS = {
   'sale.refund': { status: 'planned', slice: '5.x' },
   'discount.override': { status: 'planned', slice: '2.x' },
   'menu.price.change': { status: 'planned', slice: '3.x' },
-  'stock.adjust': { status: 'planned', slice: '4.x' },
+  'stock.adjust': { status: 'implemented', slice: '2.3' },
   'period.close': { status: 'planned', slice: '5.x' },
   'license.change': { status: 'planned', slice: '9.x' },
 } as const satisfies Record<string, { status: 'implemented' | 'planned'; slice: string }>;

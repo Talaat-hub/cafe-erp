@@ -67,6 +67,7 @@ export function appRolePrivileges(dbName: string): Document[] {
     on('categories', ['find', 'insert', 'update']),
     on('units', ['find', 'insert', 'update']),
     on('products', ['find', 'insert', 'update']),
+    on('stock_movements', ['find', 'insert']), // Slice 2.3: append-only
   ];
 }
 

@@ -200,6 +200,7 @@ export const STATUS_OF: Partial<Record<string, number>> = {
   CATALOG_IN_USE: 409,
   CATALOG_DUPLICATE: 409,
   NOT_FOUND: 404,
+  STOCK_NEGATIVE: 409,
   BACKUP_KEY_INVALID: 409, // owner setup: the recovery kit is not on this machine
   RECOVERY_PASSPHRASE_WRONG: 400,
   SETUP_ALREADY_DONE: 409,
