@@ -5,6 +5,8 @@ export interface IndexSpec {
   name: string;
   key: Record<string, 1 | -1>;
   unique?: boolean;
+  /** partialFilterExpression: e.g. uniqueness among records not deleted. */
+  partial?: Document;
 }
 
 export interface CollectionSpec {

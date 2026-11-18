@@ -26,7 +26,7 @@ export interface ServerOptions {
   /** Why user routes are unavailable right now, or null (see registerAuthRoutes). */
   unavailable?: () => ErrorCode | null;
   /** Business operations (Phase 2+); needs `auth`. */
-  ops?: OpHandlers;
+  ops?: Partial<OpHandlers>;
 }
 
 /** Pino redaction paths (11-SECURITY §13.1): tokens, passwords, keys never reach a log line. */

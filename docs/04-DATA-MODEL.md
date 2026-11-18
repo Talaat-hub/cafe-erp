@@ -68,6 +68,7 @@ Immutable documents omit `updatedAt`/`updatedBy` and are protected by applicatio
 | `roles` | Permission sets | `_id`, `name`, `permissions[]`, `system` | `name` unique | Versioned |
 | `auth_sessions` | Refresh-token records | `_id`, `userId`, `tokenHash`, `terminalId`, `createdAt`, `expiresAt`, `revokedAt` | `tokenHash` unique, TTL | Append-only + revoke |
 | `owner_recovery` | Break-glass owner recovery code (CR-004, migration 0003) | `_id`, `storeId`, `codeHash` (Argon2id), `createdAt`, `createdBy` | `storeId` unique | One per store; never holds the code |
+| `categories`, `units`, `products` | Catalog (Slice 2.2, migration 0005) | `name`, `active`, `deleted`; products: `sku`, `barcode`, `categoryId`, `unitId`, `priceMinor`, `costMinor`, `minStockMilli`, `stockMilli` | name/SKU unique per store among `deleted: false` | Soft delete only when unused |
 | `time_entries` | Clock in/out (optional) | `_id`, `userId`, `terminalId`, `inAt`, `outAt`, `correctionOf` | `userId+inAt` | Append-only |
 
 ### 3.2 Catalog
