@@ -406,9 +406,16 @@ describe('Slice 2.5 CRM on a real replica set (migration 0008, item A encryption
     expect(created.statusCode).toBe(200);
     const c = created.json<{ id: string }>();
     const raw = await (await db()).collection('customers').findOne({ _id: c.id as never });
-    const text = JSON.stringify(raw);
-    for (const plain of ['منى', '555', 'mona@example.com']) expect(text).not.toContain(plain);
-    expect(String(raw?.['name'])).toMatch(/^enc:v1:/);
+    // Personal fields are ciphertext. Assert the stored field, never the whole document: a keyed
+    // blind index is hex and can incidentally contain a plaintext substring such as "555".
+    const field = (name: string) => String(raw?.[name] ?? '');
+    expect(field('name')).toMatch(/^enc:v1:/);
+    expect(field('phone')).toMatch(/^enc:v1:/);
+    expect(field('email')).toMatch(/^enc:v1:/);
+    expect(field('name')).not.toBe('منى سالم');
+    expect(field('phone')).not.toBe('+20 100 555 1234');
+    expect(field('email')).not.toBe('mona@example.com');
+    expect(field('phoneIndex')).toMatch(/^[0-9a-f]{32}$/);
 
     const s = SessionTokens.parse(
       (await call('POST', AUTH_API.login, { username: 'sami', password: PASSWORD })).json(),
