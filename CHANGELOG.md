@@ -6,6 +6,15 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 
 ## [Unreleased]
 
+### Added — Slice 2.6 dashboard and employee KPIs (Principal item D)
+- Dashboard (Admin, Manager): today's sales, tickets, average ticket, returns, low stock, due follow-ups; 7-day sales chart; top products (30 days).
+- Employee performance for a date range: sales, revenue, average ticket, items, returns, days present, worked and break hours, revenue per hour (attendance from Slice 2.7), with charts per employee. A Manager does not see the Admin's figures.
+- Charts are plain SVG (no new dependency).
+- Stabilization (2026-12-07): dashboard dates use the Cairo business day (`localDay`/`addDays`), never the device's UTC day; the 7-day and 30-day windows are calendar-exact across DST. The employee-KPI range rejects impossible calendar days, reversed ranges and spans over 366 days as a typed 400 at the contract boundary.
+
+### Changed — dependency audit gate (2026-12-08)
+- Added 25 dated, reasoned dev-only exceptions (Principal-approved) for new `cross-spawn` and `tar` advisories surfaced by the live advisory database. Production dependencies stay clean (`npm audit --omit=dev`: 0 vulnerabilities); no shipped code changes. R-036; expires 2027-01-07.
+
 ### Added — Slice 2.5 CRM (Principal item C) and field encryption (item A, part 1)
 - Customers (name, phone, email, address, notes, tags, customer discount), segments (new, regular, VIP, inactive), interactions log (call, visit, WhatsApp, email, note, complaint), follow-up tasks with a due list, purchase history, loyalty points (1 per whole 10.00). Customers screen; POS customer picker (fills the customer's discount; sale updates visits, spend and points in the same transaction).
 - **Personal data encrypted at rest:** customer fields and interaction notes are AES-256-GCM in the database and its backups, with a key derived (HKDF) from the store's backup key, which the recovery kit already protects; exact phone lookup via a keyed blind index. Checked under Electron's crypto.

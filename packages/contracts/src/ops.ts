@@ -32,6 +32,7 @@ import {
   InteractionInput,
   TaskInput,
 } from './crm.ts';
+import { DashboardSummary, EmployeeKpi, KpiQuery } from './dashboard.ts';
 
 /*
  * Business operations (Phase 2+). One table drives the whole path: the renderer calls
@@ -149,6 +150,9 @@ export const OPS = {
     permission: 'customers.manage',
   },
   'customers.dueTasks': { input: Empty, output: z.array(FollowUp), permission: 'customers.manage' },
+  // Slice 2.6 dashboard and employee KPIs (Admin, Manager).
+  'dashboard.summary': { input: Empty, output: DashboardSummary, permission: 'dashboard.view' },
+  'kpi.employees': { input: KpiQuery, output: z.array(EmployeeKpi), permission: 'dashboard.view' },
 } as const satisfies Record<string, OpSpec>;
 
 export type OpName = keyof typeof OPS;

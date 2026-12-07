@@ -6,5 +6,205 @@
     "reason": "ReDoS in extglob patterns. Dev/build tooling only (vite, vitest, tinyglobby); not in the shipped app (npm audit --omit=dev is clean). No patched version exists (<= 4.0.7, published 2026-10-19). Glob patterns are ours, not user input. R-034. Approved by the Principal 2026-11-17.",
     "added": "2026-11-17",
     "expires": "2026-12-17"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-ghv9-86vm-4v8m",
+    "package": "cross-spawn",
+    "severity": "critical",
+    "reason": "Argument/command injection on Windows in child_process spawning. Dev/build tooling only (eslint, electron-builder, node-gyp); not in the shipped app (npm audit --omit=dev is clean). The build spawns fixed tool paths with trusted arguments, never user input. No patched 7.x is installed; a lockfile bump needs its own regression run. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-m6qr-m48x-3xhh",
+    "package": "cross-spawn",
+    "severity": "high",
+    "reason": "Argument/command injection on Windows in child_process spawning. Dev/build tooling only (eslint, electron-builder, node-gyp); not in the shipped app (npm audit --omit=dev is clean). The build spawns fixed tool paths with trusted arguments, never user input. No patched 7.x is installed; a lockfile bump needs its own regression run. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-w3gc-668g-rf8f",
+    "package": "cross-spawn",
+    "severity": "high",
+    "reason": "Argument/command injection on Windows in child_process spawning. Dev/build tooling only (eslint, electron-builder, node-gyp); not in the shipped app (npm audit --omit=dev is clean). The build spawns fixed tool paths with trusted arguments, never user input. No patched 7.x is installed; a lockfile bump needs its own regression run. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-25mm-r35j-6hgm",
+    "package": "tar",
+    "severity": "high",
+    "reason": "Archive extraction and symlink handling in build tooling (electron-builder, node-gyp). Dev/build tooling only; not in the shipped app (npm audit --omit=dev is clean). Archives come from the Electron/npm build pipeline over HTTPS, never from an end user. The patched line is tar 8.x (major); electron-builder pins 7.x, so an exception is safer than an untested major override. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-mhqm-9wj8-w7r4",
+    "package": "tar",
+    "severity": "high",
+    "reason": "Archive extraction and symlink handling in build tooling (electron-builder, node-gyp). Dev/build tooling only; not in the shipped app (npm audit --omit=dev is clean). Archives come from the Electron/npm build pipeline over HTTPS, never from an end user. The patched line is tar 8.x (major); electron-builder pins 7.x, so an exception is safer than an untested major override. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-jmj2-9c5q-vw73",
+    "package": "tar",
+    "severity": "high",
+    "reason": "Archive extraction and symlink handling in build tooling (electron-builder, node-gyp). Dev/build tooling only; not in the shipped app (npm audit --omit=dev is clean). Archives come from the Electron/npm build pipeline over HTTPS, never from an end user. The patched line is tar 8.x (major); electron-builder pins 7.x, so an exception is safer than an untested major override. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-hqgx-p3r3-2cfg",
+    "package": "tar",
+    "severity": "high",
+    "reason": "Archive extraction and symlink handling in build tooling (electron-builder, node-gyp). Dev/build tooling only; not in the shipped app (npm audit --omit=dev is clean). Archives come from the Electron/npm build pipeline over HTTPS, never from an end user. The patched line is tar 8.x (major); electron-builder pins 7.x, so an exception is safer than an untested major override. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-gvrf-jx37-rjv5",
+    "package": "tar",
+    "severity": "high",
+    "reason": "Archive extraction and symlink handling in build tooling (electron-builder, node-gyp). Dev/build tooling only; not in the shipped app (npm audit --omit=dev is clean). Archives come from the Electron/npm build pipeline over HTTPS, never from an end user. The patched line is tar 8.x (major); electron-builder pins 7.x, so an exception is safer than an untested major override. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-6wwr-g865-f46r",
+    "package": "tar",
+    "severity": "high",
+    "reason": "Archive extraction and symlink handling in build tooling (electron-builder, node-gyp). Dev/build tooling only; not in the shipped app (npm audit --omit=dev is clean). Archives come from the Electron/npm build pipeline over HTTPS, never from an end user. The patched line is tar 8.x (major); electron-builder pins 7.x, so an exception is safer than an untested major override. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-4pf9-5fpx-xmr6",
+    "package": "tar",
+    "severity": "high",
+    "reason": "Archive extraction and symlink handling in build tooling (electron-builder, node-gyp). Dev/build tooling only; not in the shipped app (npm audit --omit=dev is clean). Archives come from the Electron/npm build pipeline over HTTPS, never from an end user. The patched line is tar 8.x (major); electron-builder pins 7.x, so an exception is safer than an untested major override. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-3wwj-8j6r-q339",
+    "package": "tar",
+    "severity": "high",
+    "reason": "Archive extraction and symlink handling in build tooling (electron-builder, node-gyp). Dev/build tooling only; not in the shipped app (npm audit --omit=dev is clean). Archives come from the Electron/npm build pipeline over HTTPS, never from an end user. The patched line is tar 8.x (major); electron-builder pins 7.x, so an exception is safer than an untested major override. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-98v3-7xjr-fg83",
+    "package": "tar",
+    "severity": "high",
+    "reason": "Archive extraction and symlink handling in build tooling (electron-builder, node-gyp). Dev/build tooling only; not in the shipped app (npm audit --omit=dev is clean). Archives come from the Electron/npm build pipeline over HTTPS, never from an end user. The patched line is tar 8.x (major); electron-builder pins 7.x, so an exception is safer than an untested major override. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-wpwg-r92p-fjjh",
+    "package": "tar",
+    "severity": "high",
+    "reason": "Archive extraction and symlink handling in build tooling (electron-builder, node-gyp). Dev/build tooling only; not in the shipped app (npm audit --omit=dev is clean). Archives come from the Electron/npm build pipeline over HTTPS, never from an end user. The patched line is tar 8.x (major); electron-builder pins 7.x, so an exception is safer than an untested major override. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-rgjp-p5j7-w36x",
+    "package": "tar",
+    "severity": "high",
+    "reason": "Archive extraction and symlink handling in build tooling (electron-builder, node-gyp). Dev/build tooling only; not in the shipped app (npm audit --omit=dev is clean). Archives come from the Electron/npm build pipeline over HTTPS, never from an end user. The patched line is tar 8.x (major); electron-builder pins 7.x, so an exception is safer than an untested major override. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-qv2w-fc3h-pm27",
+    "package": "tar",
+    "severity": "high",
+    "reason": "Archive extraction and symlink handling in build tooling (electron-builder, node-gyp). Dev/build tooling only; not in the shipped app (npm audit --omit=dev is clean). Archives come from the Electron/npm build pipeline over HTTPS, never from an end user. The patched line is tar 8.x (major); electron-builder pins 7.x, so an exception is safer than an untested major override. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-mpg7-vg3p-wc3m",
+    "package": "tar",
+    "severity": "high",
+    "reason": "Archive extraction and symlink handling in build tooling (electron-builder, node-gyp). Dev/build tooling only; not in the shipped app (npm audit --omit=dev is clean). Archives come from the Electron/npm build pipeline over HTTPS, never from an end user. The patched line is tar 8.x (major); electron-builder pins 7.x, so an exception is safer than an untested major override. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-ffhw-4r4q-5cwv",
+    "package": "tar",
+    "severity": "high",
+    "reason": "Archive extraction and symlink handling in build tooling (electron-builder, node-gyp). Dev/build tooling only; not in the shipped app (npm audit --omit=dev is clean). Archives come from the Electron/npm build pipeline over HTTPS, never from an end user. The patched line is tar 8.x (major); electron-builder pins 7.x, so an exception is safer than an untested major override. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-7c32-79xj-j3jp",
+    "package": "tar",
+    "severity": "high",
+    "reason": "Archive extraction and symlink handling in build tooling (electron-builder, node-gyp). Dev/build tooling only; not in the shipped app (npm audit --omit=dev is clean). Archives come from the Electron/npm build pipeline over HTTPS, never from an end user. The patched line is tar 8.x (major); electron-builder pins 7.x, so an exception is safer than an untested major override. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-72fp-85cc-g945",
+    "package": "tar",
+    "severity": "high",
+    "reason": "Archive extraction and symlink handling in build tooling (electron-builder, node-gyp). Dev/build tooling only; not in the shipped app (npm audit --omit=dev is clean). Archives come from the Electron/npm build pipeline over HTTPS, never from an end user. The patched line is tar 8.x (major); electron-builder pins 7.x, so an exception is safer than an untested major override. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-ph3c-p786-j4rp",
+    "package": "tar",
+    "severity": "high",
+    "reason": "Archive extraction and symlink handling in build tooling (electron-builder, node-gyp). Dev/build tooling only; not in the shipped app (npm audit --omit=dev is clean). Archives come from the Electron/npm build pipeline over HTTPS, never from an end user. The patched line is tar 8.x (major); electron-builder pins 7.x, so an exception is safer than an untested major override. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-xm6h-2993-3ch9",
+    "package": "tar",
+    "severity": "high",
+    "reason": "Archive extraction and symlink handling in build tooling (electron-builder, node-gyp). Dev/build tooling only; not in the shipped app (npm audit --omit=dev is clean). Archives come from the Electron/npm build pipeline over HTTPS, never from an end user. The patched line is tar 8.x (major); electron-builder pins 7.x, so an exception is safer than an untested major override. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-9hmx-4f52-v64x",
+    "package": "tar",
+    "severity": "high",
+    "reason": "Archive extraction and symlink handling in build tooling (electron-builder, node-gyp). Dev/build tooling only; not in the shipped app (npm audit --omit=dev is clean). Archives come from the Electron/npm build pipeline over HTTPS, never from an end user. The patched line is tar 8.x (major); electron-builder pins 7.x, so an exception is safer than an untested major override. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-9239-v992-p74f",
+    "package": "tar",
+    "severity": "high",
+    "reason": "Archive extraction and symlink handling in build tooling (electron-builder, node-gyp). Dev/build tooling only; not in the shipped app (npm audit --omit=dev is clean). Archives come from the Electron/npm build pipeline over HTTPS, never from an end user. The patched line is tar 8.x (major); electron-builder pins 7.x, so an exception is safer than an untested major override. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-5qxq-cgm8-6j7r",
+    "package": "tar",
+    "severity": "high",
+    "reason": "Archive extraction and symlink handling in build tooling (electron-builder, node-gyp). Dev/build tooling only; not in the shipped app (npm audit --omit=dev is clean). Archives come from the Electron/npm build pipeline over HTTPS, never from an end user. The patched line is tar 8.x (major); electron-builder pins 7.x, so an exception is safer than an untested major override. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
+  },
+  {
+    "advisory": "https://github.com/advisories/GHSA-343g-5v7x-x325",
+    "package": "tar",
+    "severity": "high",
+    "reason": "Archive extraction and symlink handling in build tooling (electron-builder, node-gyp). Dev/build tooling only; not in the shipped app (npm audit --omit=dev is clean). Archives come from the Electron/npm build pipeline over HTTPS, never from an end user. The patched line is tar 8.x (major); electron-builder pins 7.x, so an exception is safer than an untested major override. R-036. Approved by the Principal 2026-12-08.",
+    "added": "2026-12-08",
+    "expires": "2027-01-07"
   }
 ]

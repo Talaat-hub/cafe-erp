@@ -3,6 +3,7 @@ import { CatalogService } from '../application/catalog-service.ts';
 import { InventoryService } from '../application/inventory-service.ts';
 import { PosService, localDay } from '../application/pos-service.ts';
 import { CrmService } from '../application/crm-service.ts';
+import { DashboardService } from '../application/dashboard-service.ts';
 import { SettingsService } from '../application/settings-service.ts';
 import type { StoreDb } from '../infrastructure/store-db.ts';
 import type { OpHandlers } from './ops-routes.ts';
@@ -14,7 +15,10 @@ export function opHandlers(s: StoreDb, auth: AuthService): OpHandlers {
   const inventory = new InventoryService(s, catalog);
   const crm = new CrmService(s);
   const pos = new PosService(s, inventory, crm);
+  const dashboard = new DashboardService(s, inventory, crm);
   return {
+    'dashboard.summary': () => dashboard.summary(),
+    'kpi.employees': (scope, r) => dashboard.employees(scope, r.from, r.to),
     'customers.list': () => crm.list(),
     'customers.search': (_scope, r) => crm.search(r.q),
     'customers.create': (scope, r) => crm.create(scope, r),
