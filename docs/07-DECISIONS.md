@@ -606,6 +606,8 @@ A **Proposed** ADR authorizes investigation, not production code. Adoption requi
 
 **Reversal cost:** Low.
 
+**Update 2026-12-07 (state audit; the decision is unchanged):** The repository is observed **PUBLIC** on GitHub (`isPrivate: false`), not private as the context above assumed, and GitHub Actions is enabled again — a manual dispatch of `ci.yml` on `main` (`f882105`) started run 47917812359, proving jobs start. The 2026-11-18 failures were a billing/minutes block, not test failures. ADR-028 therefore remains accepted but is no longer forced: prefer a green `verify (windows-latest)` run on the exact head when Actions is available, and use the local `npm run gate` only while CI is unavailable. R-035 stays open until the exact 2.6/2.7 heads have a green run. Visibility was not changed.
+
 ---
 
 ## 2. Provisional defaults (reversible, isolated, dated)

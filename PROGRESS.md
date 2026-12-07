@@ -6,26 +6,39 @@ Read this first when a session resumes (Principal instruction 2026-11-17). It ho
 
 ## Last completed step
 
-2026-11-17:
+2026-12-07 (state audit; see `handoff/STATE-AUDIT-2026-12-07.md`):
 
-- `main` now holds Gate 1, 2.0 (`c42d64e`) and 2.1 (`f658013`).
-- The audit gate's dated, dev-only exception was approved by the Principal (R-034).
-- R-033 root cause found and fixed: the `mongod --version` probe now allows 60 s with one retry.
+- `origin/main` is `f88210558edf7700b634ff804cba1b4679541ba6` — "Merge PR #18: Slice 2.5 CRM and
+  personal-data encryption". `main` now holds Slices 1.1–2.5.
+- Slice 2.6 (#19, `slice/2.6-dashboard`, head `36bd876`) and Slice 2.7 (#20,
+  `slice/2.7-attendance`, head `1e8a2e8`) are open. #20 is stacked on #19 and shows `CONFLICTING`
+  because #19 merged `main` after #20 branched.
+- GitHub Actions is available again: a dispatch of `ci.yml` on `main` (`f882105`) started run
+  [47917812359](https://github.com/Talaat-hub/cafe-erp/actions/runs/47917812359). That proves CI can
+  run; no green run exists yet on the exact 2.6 / 2.7 heads.
+- Repository visibility is **PUBLIC** on GitHub; README/ADR-028 still say private. Visibility was
+  not changed. Actions permissions are enabled.
+- Local environment verified: Node 24.19.0, npm 11.17.0, MongoDB Community 9.0.8 at
+  `C:\Program Files\MongoDB\Server\9.0\bin`. `npm test` on the 2.6 head: 22 files, 291 tests passed.
 
-| Slice                      | PR  | Branch                | State                                              |
-| -------------------------- | --- | --------------------- | -------------------------------------------------- |
-| 2.2 catalog                | #15 | `slice/2.2-catalog`   | Retargeted to `main`, CI running on `d8200c3`      |
-| 2.3 inventory              | #16 | `slice/2.3-inventory` | Base: 2.2                                          |
-| 2.4 POS + invoice template | #17 | `slice/2.4-pos`       | Base: 2.3; local: 284 unit, 66 integration, 15 E2E |
+| Slice                 | PR  | Branch                  | State                                                                              |
+| --------------------- | --- | ----------------------- | ---------------------------------------------------------------------------------- |
+| 2.5 CRM               | #18 | `slice/2.5-crm`         | Merged `main` (`f882105`)                                                          |
+| 2.6 dashboard + KPIs  | #19 | `slice/2.6-dashboard`   | Open, base `main`, head `36bd876`, MERGEABLE; audit findings open                  |
+| 2.7 attendance        | #20 | `slice/2.7-attendance`  | Open, base `slice/2.6-dashboard`, head `1e8a2e8`, CONFLICTING; audit findings open |
+| chore ponytail plugin | #2  | `chore/ponytail-plugin` | Open; Principal's separate tooling decision                                        |
 
-Merge rule: when a PR is green on its exact head, merge it, merge `main` into the next branch, retarget that PR to `main`, push, wait for CI, repeat.
+Merge rule: when a PR is green on its exact head, merge it, merge `main` into the next branch, retarget that PR to `main`, push, wait for CI, repeat. Resolve #20's conflict by a normal merge of
+`main` into the branch, never a rebase or force-push.
 
-Next: Slice 2.5 CRM on `slice/2.5-crm` (base 2.4).
+Next: reconcile the documentation (this change), then stabilize PR #19, integrate it, reconcile
+PR #20, integrate it. Do not start Slice 2.8 or any new business slice before that.
 
 ## Authority now
 
 - TD's last message (2026-11-17): Gate 1 approved; the builder merges its own PRs once CI is green on the exact head; no further approval gates.
 - From 2026-11-17 the **Principal is the only source of direction**. Proceed on defaults and best fit; ask only when a decision is genuinely the Principal's.
+- Still in force (2026-12-07): do not merge a PR without explicit owner authorization in the current task. The stacked order #19 → #20 is preserved; no force-push or rebase of shared branches.
 - Standing rules kept: no MongoDB binaries bundled or downloaded; official driver only; no raw-MAC-only binding; no `--no-verify`; no skipped or weakened tests; no force-push.
 
 ## Completed
@@ -36,24 +49,30 @@ Next: Slice 2.5 CRM on `slice/2.5-crm` (base 2.4).
 | Slice 1.2 Store Node, Mongo replica set, migrations, IPC                                                            | PR #8 (`a938794`, CI green)  |
 | Slice 1.3 backup, restore drill, installer, support bundle, passphrase kit, ADR-027                                 | PR #10 (`be3718a`, CI green) |
 | Slice 1.4 users, roles, sessions, audit chain, single owner, recovery code                                          | PR #11                       |
+| Slice 2.0 generic ops channel, app shell, company settings                                                          | `main` (`c42d64e`)           |
+| Slice 2.1 roles and custom roles                                                                                    | `main` (`f658013`)           |
+| Slice 2.2 catalog                                                                                                   | `main` (`0596c55`, PR #15)   |
+| Slice 2.3 inventory                                                                                                 | `main` (`4ced165`, PR #16)   |
+| Slice 2.4 POS, returns, invoice template                                                                            | `main` (PR #17)              |
+| Slice 2.5 CRM and customer PII encryption                                                                           | `main` (`f882105`, PR #18)   |
 | TD final rulings (single-use code, transfer lockout, kit prompt, ADR-027 confirmed)                                 | 1.4 branch, this step        |
 | Reference review: licence panel contract (ANB2/Ed25519, `.anbc`, 32-hex device code, fpv 1) and pharmacy app source | scratchpad, summarised below |
 
 ## Remaining (in order)
 
-1. Merge PR #8 → `main`; retarget #10, CI, merge; retarget #11, CI, merge. Record merge SHAs here and in `docs/15-PROGRESS.md`.
-2. Short manual test guide for the Principal (install, owner setup, sign-in, wrong password, backup/restore, recovery code, transfer).
-3. Phase 2+ per the Principal's 2026-11-17 list:
-   - A. Database encrypted from all roles and from the local device; only the Admin role gets database access.
-   - B. Roles: Admin (everything), Manager (cannot see Admin in the user list, never imports or exports data), lower roles.
-   - C. CRM (optional, as complete as reasonable).
-   - D. Dashboard and employee KPI charts for managers.
-   - E. Fingerprint attendance machine integration point (clock in/out, breaks).
-   - F. Invoice printer integration with a variable template (company name header and so on).
-   - G. Categories, units, products create/delete; role creation by Admin and Manager (Manager only below Manager; Seller/Delivery see POS and inventory only, may change their own password).
-   - H. Database topology: one local PC, a main PC shared over the LAN by IP, or several branches in a MongoDB cluster.
-   - I. Licence activation against the Anubis panel (device code → ANB2 lease; subscription or perpetual).
-4. Verify each with tests and CI; final installer test on several devices.
+1. Reconcile the stale state documents (`PROGRESS.md`, `docs/15-PROGRESS.md`, `README.md`,
+   `CLAUDE.md`, the handoff warning, ADR-028 note, R-035, changelog) — docs only.
+2. Stabilize Slice 2.6 (PR #19): fix the audit findings, add the missing tests, settle the return
+   attribution and Manager/Admin attendance questions, then run the gate or CI on the exact head.
+3. Integrate PR #19 with owner authorization (merge commit). Then merge the new `main` into
+   `slice/2.7-attendance` (normal merge), retarget #20 to `main`.
+4. Stabilize Slice 2.7 (PR #20): fix the audit findings, add parser/clock tests, run the gate or CI
+   on the exact head, integrate with owner authorization.
+5. Short manual test guide for the Principal (install, owner setup, sign-in, wrong password,
+   backup/restore, recovery code, transfer).
+6. Phase 2+ per the Principal's 2026-11-17 list, in slice order; licensing 2.8 stays blocked until
+   the Anubis product code and Ed25519 public key are provided.
+7. Verify each with tests and CI; final installer test on several devices.
 
 ## Phase 2 build plan (Principal 2026-11-17)
 
@@ -81,17 +100,32 @@ Design notes:
 
 ## Open questions for the Principal
 
-- Panel product code and Ed25519 public key for this app (Pharmacy is `PHM`, Factory is `FAC`). Until given, the verifier is built with a test key and the code is configurable.
+- Panel product code and Ed25519 public key for this app (Pharmacy is `PHM`, Factory is `FAC`). Until given, do not generate or ship a production test key; build the verifier only against the accepted ANB2/Ed25519 contract.
+- Repository visibility: GitHub reports **PUBLIC**, while README/ADR-028 describe a private repository. Confirm the intended setting. Visibility was not changed.
+- Slice 2.6: confirm the return-attribution policy for employee KPIs (the user who processed the return, the seller who made the sale, or both), and confirm that a Manager must not see the Admin's attendance/KPI figures.
+- Slice 2.7: confirm whether re-linking a machine number should move historical punches or only future ones; confirm whether out-of-order/invalid clocks are rejected or stored as anomalous open records.
 
 ## Decisions (this phase)
 
-| Date       | Decision                                                                                                  | Why                   |
-| ---------- | --------------------------------------------------------------------------------------------------------- | --------------------- |
-| 2026-11-17 | Recovery code single-use; a new kit is sealed on each use (fresh kit when the old one is off the machine) | TD ruling             |
-| 2026-11-17 | Re-entered passwords count toward sign-in lockout                                                         | TD ruling             |
-| 2026-11-17 | Root `PROGRESS.md` is the resume file                                                                     | Principal instruction |
+| Date       | Decision                                                                                                         | Why                                 |
+| ---------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| 2026-11-17 | Recovery code single-use; a new kit is sealed on each use (fresh kit when the old one is off the machine)        | TD ruling                           |
+| 2026-11-17 | Re-entered passwords count toward sign-in lockout                                                                | TD ruling                           |
+| 2026-11-17 | Root `PROGRESS.md` is the resume file                                                                            | Principal instruction               |
+| 2026-12-07 | `PROGRESS.md` is the session-resume source; `docs/15-PROGRESS.md` is the formal log, not a competing resume file | Principal instruction; audit        |
+| 2026-12-07 | Record the public-visibility and Actions discrepancies; do not change either setting                             | Audit; owner authorization required |
 
-## Modified files (this step)
+## Modified files (this step — docs reconciliation, 2026-12-07)
+
+- `handoff/STATE-AUDIT-2026-12-07.md` — new verified state audit
+- `PROGRESS.md`, `docs/15-PROGRESS.md`, `README.md`, `CLAUDE.md` — current state and next action
+- `handoff/DEVELOPER-START-MESSAGE.md` — historical-only warning
+- `docs/07-DECISIONS.md` — dated ADR-028 update note (decision unchanged)
+- `docs/08-RISK-REGISTER.md` — R-035 status after the CI dispatch
+- `CHANGELOG.md` — docs entry
+- `AGENTS.md` — repository-level operating contract (new, tracked)
+
+### Historical: modified files in the 2026-11-17 Slice 1.4 step
 
 - `packages/contracts/src/auth.ts`, `rpc.ts` — recovery request takes the passphrase; result returns the new code
 - `apps/store-node/src/application/auth-service.ts`, `ports.ts` — single-use rotation, serialized kit writes, counted password re-entry

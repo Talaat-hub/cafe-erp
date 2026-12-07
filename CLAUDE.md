@@ -24,16 +24,19 @@ If two documents disagree, **stop**, raise `C-NNN`, cite both, and name the gove
 
 ## 2. Current state — check before acting
 
-- Phase 0 (Direction) is complete. **Gate 0 is approved** (2026-11-09).
-- **Slice 1.1 is accepted and merged** (PR #1, merge commit `f96b174`). CI and `main-guard` are green on `main`.
-- **Slice 1.2 is authorized.** No application code beyond Slice 1.2. Gate 1 is not signed; only the Principal signs it, after Slices 1.1–1.4.
+- Phase 0 (Direction) is complete. **Gate 0 is approved** (2026-11-09) and **Gate 1 is approved** (2026-11-17).
+- **Slices 1.1–2.5 are merged on `main`** (`origin/main` = `f882105`).
+- **Slice 2.6 (PR #19, `slice/2.6-dashboard`, head `36bd876`) and Slice 2.7 (PR #20, `slice/2.7-attendance`, head `1e8a2e8`) are open and stacked.** #20 depends on #19 and shows `CONFLICTING` until #19 merges and `main` is merged into it.
+- **Current work is to stabilize PR #19 and then PR #20**, not to start a new slice. Do not restart at Slice 1.2.
+- The verified state, environment, documentation drift and the classified 2.6/2.7 findings are in `handoff/STATE-AUDIT-2026-12-07.md`. Root `PROGRESS.md` is the resume file.
 - Principal direction 2026-11-09 (ADR-025): no further external inputs; use documented defaults and best fits, record once, move on. D-011 final; weighing disabled in v1; ADR-019 option (a) and ADR-023 accepted.
-- Authorized statement: "Gate 0 approved. Slice 1.1 accepted and merged. Slice 1.2 authorized."
+- Licensing 2.8 is blocked on the Anubis panel product code and Ed25519 public key. Do not invent or ship a production test key.
+- Do not merge a PR without explicit owner authorization in the current task. Do not force-push, rebase shared branches, or change repository settings.
 - If the tree, the progress record or this authorization disagree, stop and report; do not start.
 
 At the start of every session:
 
-1. Read `docs/15-PROGRESS.md`.
+1. Read root `PROGRESS.md` (resume file), then `docs/15-PROGRESS.md` (formal log).
 2. Run `git status` and `git log -1 --oneline`.
 3. Confirm the tree matches the progress record.
 4. Re-verify **one** claim from the record.
@@ -46,16 +49,17 @@ At the start of every session:
 
 1. This file.
 2. `docs/09-DEVELOPER-PLAYBOOK.md` — mandatory.
-3. `docs/15-PROGRESS.md`.
+3. Root `PROGRESS.md`, then `docs/15-PROGRESS.md`.
 4. `docs/17-AI-DEVELOPMENT-GOVERNANCE.md` — agents, skills, protocol.
-5. The slice brief.
-6. `docs/02-REQUIREMENTS.md` — only the cited IDs.
-7. `docs/03-ARCHITECTURE.md` — boundaries and stack.
-8. `docs/04-DATA-MODEL.md` + `docs/05-DOMAIN-RULES.md` if data/money/stock.
-9. `docs/13-TEST-STRATEGY.md`.
-10. `docs/10-INTEGRATIONS-AND-DEVICES.md` if devices/printing.
-11. `docs/11-SECURITY-AND-OPERATIONS.md` if auth/files/backup/license.
-12. `docs/12-UI-UX-GUIDELINES.md` if UI.
+5. `handoff/STATE-AUDIT-2026-12-07.md` — verified current state and open findings.
+6. The slice brief.
+7. `docs/02-REQUIREMENTS.md` — only the cited IDs.
+8. `docs/03-ARCHITECTURE.md` — boundaries and stack.
+9. `docs/04-DATA-MODEL.md` + `docs/05-DOMAIN-RULES.md` if data/money/stock.
+10. `docs/13-TEST-STRATEGY.md`.
+11. `docs/10-INTEGRATIONS-AND-DEVICES.md` if devices/printing.
+12. `docs/11-SECURITY-AND-OPERATIONS.md` if auth/files/backup/license.
+13. `docs/12-UI-UX-GUIDELINES.md` if UI.
 
 Read the slice's documents and follow links. Do not ingest the whole repository per task.
 
@@ -176,14 +180,20 @@ When in doubt: **stop, cite the document, state options, recommend one, ask.**
 
 ## 10. First assignment
 
-**Slice 1.2 only** — Store Node + Mongo replica set + migrations + secure IPC. Brief in `docs/06-DELIVERY-PLAN.md` §4.2.
+**Stabilize Slice 2.6 (PR #19), then Slice 2.7 (PR #20).** Read `PROGRESS.md` and
+`handoff/STATE-AUDIT-2026-12-07.md` for the verified state and the classified findings.
 
-Branch: `slice/1.2-store-node-mongo-ipc`.
+Do not restart at Slice 1.2. Do not start Slice 2.8 or any new business slice until 2.6/2.7 are
+integrated. Do not merge either PR without explicit owner authorization in the current task.
 
-Deliver: headless Store Node, idempotent single-node replica set `rs0` on an already-installed official MongoDB Community server, least-privilege app user, forward-only migration `0001`, typed health and maintenance states, loopback-only authenticated IPC with strict validation, typed errors, tests, updated README/progress/changelog, and a slice report with exact commands and a CI link.
+For 2.6, verify the dashboard summary and employee-KPI queries are store-scoped and date-bounded,
+fix the UTC/Cairo date defaults and the `KpiQuery` range validation, resolve the return-attribution
+and Manager/Admin questions, add the missing empty/zero/reversed/huge-range tests, and run the gate
+or CI on the exact head.
 
-Use an installed official MongoDB Community server. Never vendor, download, embed or commit MongoDB server binaries; if MongoDB is missing, fail with `MONGO_PREREQUISITE_MISSING` and a clear setup message (ADR-019).
-
-Do not build business logic. Do not add printing, licensing, auth, devices or the installer. Do not start Slice 1.3.
+For 2.7, fix the link-clear output validation, the `parseMachineTime` bounds, the link target
+check, the fixed-offset import and the retrospective reattribution, add the parser/clock/duplicate
+tests, and run the gate or CI on the exact head. Do not claim a live fingerprint-machine
+integration; only the port and file import are in scope.
 
 If the repository, the progress record or this authorization disagree, do not start. Report the discrepancy and wait.

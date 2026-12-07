@@ -1,13 +1,13 @@
 # Cafe ERP — Technical Direction & Delivery Repository
 
-**Status:** Gate 0 approved 2026-11-09; Slice 1.1 accepted and merged; **Slice 1.2 authorized**
+**Status:** Gate 0 approved 2026-11-09; Gate 1 approved 2026-11-17; Slices 1.1–2.5 merged on `main`; **Slice 2.6 (PR #19) and Slice 2.7 (PR #20) open and stacked**
 **Product owner / principal:** Mahmoud Talaat ([@Talaat-hub](https://github.com/Talaat-hub))
 **Technical Director:** AI TD session (author of this repository)
 **Builder:** AI developer agent (separate session)
-**Repository:** private
+**Repository:** GitHub reports **PUBLIC** (observed 2026-12-07); the earlier private-repo statements in this file and ADR-028 are superseded. Visibility was not changed.
 
 > This repository is the single source of truth for **what** we build, **why**, in what **order**, and **how it will be proven**.
-> Gate 0 is signed. **Slice 1.2 is the authorized build step.** No business features until Gate 1. External inputs are resolved by documented defaults and best fits (ADR-025).
+> Gate 0 and Gate 1 are signed. **The current work is stabilizing Slice 2.6 (PR #19) and then Slice 2.7 (PR #20).** Do not restart at Slice 1.2. External inputs are resolved by documented defaults and best fits (ADR-025); licensing 2.8 is blocked on the Anubis product code and Ed25519 public key.
 
 ---
 
@@ -36,11 +36,13 @@ It covers:
 | Item | State |
 |---|---|
 | Phase 0 documents | Complete in this commit |
-| Application code | Slice 1.1 merged (PR #1, `f96b174`). Slice 1.2 on `slice/1.2-store-node-mongo-ipc`, awaiting TD review: loopback Store Node, MongoDB provisioning on the installed official server, migration 0001, health and maintenance screen. No business logic yet |
-| AI development governance | `CLAUDE.md`, `.claude/agents/`, `.claude/skills/`, `docs/17` — configuration only, no application code |
-| CI | `.github/workflows/ci.yml` on `windows-latest`: format, lint, typecheck, unit + coverage, build, secret scan, no-MongoDB-binaries check, integration tests on the runner's preinstalled MongoDB 7.0, provision-and-serve demo, dependency audit, E2E. CI and `main-guard` green on `f96b174` |
+| Application code | Slices 1.1–2.5 merged on `main` (`f882105`, PRs #1, #8, #10, #11, #13–#18). Slice 2.6 dashboard/KPIs on `slice/2.6-dashboard` (PR #19, head `36bd876`); Slice 2.7 attendance on `slice/2.7-attendance` (PR #20, head `1e8a2e8`, stacked on #19). Both PRs are open; #20 shows `CONFLICTING` until #19 merges and `main` is merged into it |
+| Current work | Stabilize PR #19, then PR #20, per `PROGRESS.md` and `handoff/STATE-AUDIT-2026-12-07.md`. Do not merge either PR without owner authorization |
+| AI development governance | `CLAUDE.md`, `AGENTS.md`, `.claude/agents/`, `.claude/skills/`, `docs/17` — configuration and procedure, no application code |
+| CI | `.github/workflows/ci.yml` on `windows-latest`: format, lint, typecheck, unit + coverage, build, secret scan, no-MongoDB-binaries check, integration tests on the runner's preinstalled MongoDB, provision-and-serve demo, dependency audit, E2E. **Actions is available again** (dispatch run [47917812359](https://github.com/Talaat-hub/cafe-erp/actions/runs/47917812359) on `main` started). The 2026-11-18 failures were a billing block, not test failures |
 | Gate 0 | **Approved 2026-11-09** - see `docs/16-GATE-0-REPORT.md`; Principal direction addendum 2026-11-09 |
-| External inputs | **None blocking.** Printers (D-011 final), scale (disabled in v1, D-021), e-invoicing (ADR-023) and MongoDB (ADR-019) are resolved by documented defaults and best fits (ADR-025) |
+| Gate 1 | **Approved 2026-11-17** |
+| External inputs | **None blocking current work.** Licensing 2.8 needs the Anubis product code and Ed25519 public key; do not invent or ship a test key. Printers (D-011 final), scale (disabled in v1, D-021), e-invoicing (ADR-023) and MongoDB (ADR-019) are resolved by documented defaults (ADR-025) |
 
 ---
 
@@ -92,10 +94,10 @@ When documents disagree, the higher item governs **until the conflict is formall
 
 | You are | Do this |
 |---|---|
-| **Principal** | Read `docs/16-GATE-0-REPORT.md`. Sign, correct, or reject. |
-| **Builder agent** | Read `CLAUDE.md`, `handoff/DEVELOPER-START-MESSAGE.md`, `docs/09-DEVELOPER-PLAYBOOK.md`, then `docs/17-AI-DEVELOPMENT-GOVERNANCE.md`. Start Slice 1.2 only. |
+| **Principal** | Read root `PROGRESS.md` for the current state; authorize merges when the exact head is green. Gate 0 and Gate 1 are already signed. |
+| **Builder agent** | Read root `PROGRESS.md` first, then `AGENTS.md` (OpenCode) or `CLAUDE.md` (Claude Code), `docs/09-DEVELOPER-PLAYBOOK.md`, `handoff/STATE-AUDIT-2026-12-07.md`, and `docs/17-AI-DEVELOPMENT-GOVERNANCE.md`. Continue with Slice 2.6 (PR #19) and Slice 2.7 (PR #20). Do not restart at Slice 1.2. |
 | **Reviewer** | Read `docs/00-INDEX.md`, `docs/09-DEVELOPER-PLAYBOOK.md`, `docs/13-TEST-STRATEGY.md`, then the slice report and diff. |
-| **Future TD session** | Read `docs/15-PROGRESS.md` first, verify the tree matches it, then continue. |
+| **Future TD session** | Read root `PROGRESS.md` first, verify the tree against it, then continue. `docs/15-PROGRESS.md` is the formal log. |
 
 ---
 
@@ -202,7 +204,7 @@ Re-running setup is safe: it keeps data, users, passwords, the service token and
 
 ### Protecting `main` without GitHub branch protection
 
-GitHub offers no branch protection or rulesets for a private repository on a free personal account (the API returns HTTP 403), and an upgrade is **not planned** (Principal, 2026-11-09). This is the permanent design, not a stopgap. The TD accepted it on 2026-11-09 in place of the Slice 1.1 brief's "checked by branch protection" (conflict C-007, `docs/00-INDEX.md` §5).
+GitHub enforces no branch protection or rulesets on this repository today (the 2026-11-09 record assumed a private repo on a free personal account returning HTTP 403; the repository is now observed PUBLIC, but no protection is configured). This remains the working posture: local pre-push hook + exact-commit merge procedure + `main-guard`. The TD accepted it on 2026-11-09 in place of the Slice 1.1 brief's "checked by branch protection" (conflict C-007, `docs/00-INDEX.md` §5). Re-verify if protection becomes available.
 
 **Rules (everyone, including the owner):**
 
@@ -225,9 +227,14 @@ GitHub offers no branch protection or rulesets for a private repository on a fre
 **Merge procedure** (`<N>` = PR number, `<SHA>` = full head SHA from the slice report):
 
 ```bash
+# If CI is unavailable under ADR-028, first run the documented local gate on the exact commit:
+npm run gate
 gh pr checks <N> --watch --fail-fast
 gh pr merge <N> --merge --match-head-commit <SHA>
 ```
+
+If Actions is available, prefer a green `verify (windows-latest)` run on the exact head. If ADR-028's
+local gate is used because CI is down, post the commit SHA and the full gate result on the PR first.
 
 Always `--merge` (never `--squash` or `--rebase`): `main-guard` checks the merge commit's second parent, so other merge styles fail it.
 
