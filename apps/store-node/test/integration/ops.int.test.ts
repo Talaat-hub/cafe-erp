@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { SetupOwnerResult, SessionTokens } from '@cafe-erp/contracts';
+import { SetupOwnerResult, SessionTokens, addDays, localDay } from '@cafe-erp/contracts';
 import { AUTH_API, USER_TOKEN_HEADER } from '../../src/api/auth-routes.ts';
 import { startStoreNode, type StoreNode } from '../../src/runtime.ts';
 import { TEST_PASSPHRASE, provisionTestStore, type TestStore } from './harness.ts';
@@ -498,8 +498,8 @@ describe('Slice 2.6 dashboard and employee KPIs', () => {
     expect(after.today.revenueMinor - before.today.revenueMinor).toBe(17_500);
     expect(after.days).toHaveLength(7);
     expect(after.topProducts.map((t) => t.name)).toContain('Espresso');
-    const today = new Date().toISOString().slice(0, 10);
-    const range = { from: '2026-01-01', to: today > '2026-12-31' ? today : '2026-12-31' };
+    const today = localDay(new Date());
+    const range = { from: addDays(today, -29), to: today };
     const asAdmin = (await op('kpi.employees', range, owner)).json<
       { name: string; salesCount: number }[]
     >();
@@ -508,5 +508,101 @@ describe('Slice 2.6 dashboard and employee KPIs', () => {
     const asManager = (await op('kpi.employees', range, m)).json<{ name: string }[]>();
     expect(asManager.map((k) => k.name)).not.toContain('Mona');
     expect((await op('dashboard.summary', {}, s)).statusCode).toBe(403);
+  });
+
+  it('rejects impossible, reversed and over-long KPI ranges as 400', async () => {
+    const ranges = [
+      { from: '2026-02-31', to: '2026-03-01' }, // not a calendar day
+      { from: '2025-02-29', to: '2025-03-01' }, // not a leap year
+      { from: '2026-12-08', to: '2026-12-07' }, // reversed
+      { from: '2024-01-01', to: '2025-01-01' }, // 367 days, above the 366-day maximum
+    ];
+    for (const range of ranges) {
+      expect((await op('kpi.employees', range, owner)).statusCode).toBe(400);
+    }
+  });
+
+  it('returns zeros, not an error, for a range with no sales and no attendance', async () => {
+    const rows = (await op('kpi.employees', { from: '2020-01-01', to: '2020-01-02' }, owner)).json<
+      {
+        salesCount: number;
+        revenueMinor: number;
+        avgTicketMinor: number;
+        itemsMilli: number;
+        refundsCount: number;
+        refundsMinor: number;
+        daysPresent: number;
+        workedMinutes: number;
+        breakMinutes: number;
+        revenuePerHourMinor: number;
+        daily: unknown[];
+      }[]
+    >();
+    expect(rows.length).toBeGreaterThan(0);
+    for (const k of rows) {
+      expect(k).toMatchObject({
+        salesCount: 0,
+        revenueMinor: 0,
+        avgTicketMinor: 0,
+        itemsMilli: 0,
+        refundsCount: 0,
+        refundsMinor: 0,
+        daysPresent: 0,
+        workedMinutes: 0,
+        breakMinutes: 0,
+        revenuePerHourMinor: 0,
+      });
+      expect(k.daily).toEqual([]);
+    }
+  });
+
+  it('attributes a refund to the user who processed it, not to the original seller', async () => {
+    const seller = SessionTokens.parse(
+      (await call('POST', AUTH_API.login, { username: 'sami', password: PASSWORD })).json(),
+    ).accessToken;
+    const today = localDay(new Date());
+    const range = { from: today, to: today };
+    type Row = { name: string; refundsCount: number; refundsMinor: number };
+    const before = (await op('kpi.employees', range, owner)).json<Row[]>();
+    const ownerBefore = before.find((k) => k.name === 'Mona');
+    const sellerBefore = before.find((k) => k.name === 'Sami');
+    expect(ownerBefore).toBeDefined();
+    expect(sellerBefore).toBeDefined();
+
+    const p = (
+      await op('products.create', { name: 'Refund coffee', sku: 'RFT', priceMinor: 4000 }, owner)
+    ).json<{ id: string }>();
+    await op('stock.move', { productId: p.id, kind: 'receive', quantityMilli: 10_000 }, owner);
+    const sale = (
+      await op(
+        'pos.sell',
+        { lines: [{ productId: p.id, quantityMilli: 2000 }], payment: { method: 'card' } },
+        seller,
+      )
+    ).json<{ id: string }>();
+    const back = await op(
+      'sales.return',
+      { saleId: sale.id, lines: [{ productId: p.id, quantityMilli: 2000 }], reason: 'wrong order' },
+      owner,
+    );
+    expect(back.statusCode).toBe(200);
+
+    const after = (await op('kpi.employees', range, owner)).json<Row[]>();
+    const ownerAfter = after.find((k) => k.name === 'Mona');
+    const sellerAfter = after.find((k) => k.name === 'Sami');
+    expect(ownerAfter).toBeDefined();
+    expect(sellerAfter).toBeDefined();
+    if (
+      ownerBefore === undefined ||
+      sellerBefore === undefined ||
+      ownerAfter === undefined ||
+      sellerAfter === undefined
+    ) {
+      throw new Error('KPI rows missing.');
+    }
+    expect(ownerAfter.refundsMinor - ownerBefore.refundsMinor).toBe(8000);
+    expect(ownerAfter.refundsCount - ownerBefore.refundsCount).toBe(1);
+    expect(sellerAfter.refundsMinor).toBe(sellerBefore.refundsMinor);
+    expect(sellerAfter.refundsCount).toBe(sellerBefore.refundsCount);
   });
 });

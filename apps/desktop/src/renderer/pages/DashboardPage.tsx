@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  addDays,
   formatMinor,
+  localDay,
   type CafeBridge,
   type DashboardSummary,
   type EmployeeKpi,
@@ -50,15 +52,20 @@ export function BarChart({
   );
 }
 
-const iso = (d: Date) => d.toISOString().slice(0, 10);
 const money = (v: number) => formatMinor(v).replace(/\.00$/, '');
+/** Cairo business day, never the device's UTC day (D-004). */
+const initialRange = () => {
+  const today = localDay(new Date());
+  return { from: addDays(today, -29), to: today };
+};
 
 /** Dashboard and employee KPIs (Slice 2.6, item D). Admin and Manager. */
 export function DashboardPage({ bridge }: { bridge: CafeBridge }) {
   const [s, setS] = useState<DashboardSummary | null>(null);
   const [kpis, setKpis] = useState<EmployeeKpi[]>([]);
-  const [from, setFrom] = useState(iso(new Date(Date.now() - 29 * 86_400_000)));
-  const [to, setTo] = useState(iso(new Date()));
+  const [range] = useState(initialRange);
+  const [from, setFrom] = useState(range.from);
+  const [to, setTo] = useState(range.to);
   const [picked, setPicked] = useState<string | null>(null);
   const [error, setError] = useState<RpcError | null>(null);
 

@@ -1,10 +1,10 @@
 import type { Document } from 'mongodb';
+import { addDays, localDay } from '@cafe-erp/contracts/dashboard';
 import type { DashboardSummary, EmployeeKpi } from '@cafe-erp/contracts/dashboard';
 import type { StoreDb } from '../infrastructure/store-db.ts';
 import type { Scope } from './auth-service.ts';
 import type { CrmService } from './crm-service.ts';
 import type { InventoryService } from './inventory-service.ts';
-import { localDay } from './pos-service.ts';
 
 /** Per user and period: from attendance (Slice 2.7). */
 export type AttendanceTotals = (
@@ -32,7 +32,6 @@ interface ReturnRow {
   refundMinor: number;
 }
 
-const DAY_MS = 86_400_000;
 const avg = (total: number, n: number) => (n === 0 ? 0 : Math.round(total / n));
 
 /**
@@ -69,6 +68,11 @@ export class DashboardService {
       .toArray();
   }
 
+  /**
+   * Refunds on the given sales. `sale_returns.by` is the user who processed the return, so an
+   * employee KPI credits the processor (not the original seller); the policy question is recorded
+   * in `handoff/STATE-AUDIT-2026-12-07.md` and must not change without an owner decision.
+   */
   private returns(saleIds: string[]) {
     return this.s
       .col<ReturnRow & Document>('sale_returns')
@@ -79,12 +83,13 @@ export class DashboardService {
   async summary(): Promise<DashboardSummary> {
     const now = this.s.now();
     const today = localDay(now);
-    const days = Array.from({ length: 7 }, (_, i) =>
-      localDay(new Date(now.getTime() - (6 - i) * DAY_MS)),
-    );
-    const month = localDay(new Date(now.getTime() - 29 * DAY_MS));
+    // Calendar arithmetic, not `now - 6 × 24h`: a DST change must not duplicate or skip a day.
+    const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+    const month = addDays(today, -29);
     const sales = await this.sales(month, today);
     const todays = sales.filter((x) => x.day === today);
+    // "Returns today" = refunds recorded against the sales made today; the return's own timestamp
+    // is not filtered (current 2.6 behaviour, see the audit note on attribution).
     const refunds = await this.returns(todays.map((x) => x._id));
     const revenue = todays.reduce((a, x) => a + x.totalMinor, 0);
     const top = new Map<string, { name: string; quantityMilli: number; revenueMinor: number }>();

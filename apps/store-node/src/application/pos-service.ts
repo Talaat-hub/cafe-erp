@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { ClientSession, Document } from 'mongodb';
 import { ERROR_CODES } from '@cafe-erp/contracts/errors';
+import { localDay } from '@cafe-erp/contracts/dashboard';
 import {
   DEFAULT_TAX_RATE_BP,
   DISCOUNT_LIMIT_BP,
@@ -15,6 +16,8 @@ import type { Scope } from './auth-service.ts';
 import { AppError } from './errors.ts';
 import type { CrmService } from './crm-service.ts';
 import type { InventoryService } from './inventory-service.ts';
+
+export { localDay };
 
 interface ProductDoc extends Document {
   _id: string;
@@ -53,11 +56,6 @@ interface ReturnDoc extends Document {
   lines: { productId: string; quantityMilli: number; refundMinor: number }[];
   refundMinor: number;
   reason: string;
-}
-
-/** Local business day YYYY-MM-DD (Africa/Cairo, D-004; the 04:00 boundary arrives in Phase 5). */
-export function localDay(d: Date, timeZone = 'Africa/Cairo'): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone, dateStyle: 'short' }).format(d);
 }
 
 /**
