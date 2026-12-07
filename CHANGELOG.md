@@ -6,6 +6,13 @@ This project uses phase/slice identifiers, not semantic versioning, until the fi
 
 ## [Unreleased]
 
+### Changed — documentation state reconciliation (2026-12-07)
+- Added `handoff/STATE-AUDIT-2026-12-07.md`: verified Git/PR/CI state, documentation drift, and classified Slice 2.6/2.7 findings.
+- `PROGRESS.md` is the session-resume source; `docs/15-PROGRESS.md` is the formal log. Both now record `main` at `f882105` (Slices 1.1–2.5), PR #19/#20 open and stacked, and Actions available again.
+- `README.md`, `CLAUDE.md` and the historical `handoff/DEVELOPER-START-MESSAGE.md` no longer tell a new session to start at Slice 1.2.
+- Recorded that GitHub reports the repository PUBLIC (the earlier private-repo statements are superseded; visibility was not changed) and added a dated update note to ADR-028. R-035 stays open pending exact-head green runs.
+- Added `AGENTS.md`, the repository-level operating contract for OpenCode.
+
 ### Added — Slice 2.5 CRM (Principal item C) and field encryption (item A, part 1)
 - Customers (name, phone, email, address, notes, tags, customer discount), segments (new, regular, VIP, inactive), interactions log (call, visit, WhatsApp, email, note, complaint), follow-up tasks with a due list, purchase history, loyalty points (1 per whole 10.00). Customers screen; POS customer picker (fills the customer's discount; sale updates visits, spend and points in the same transaction).
 - **Personal data encrypted at rest:** customer fields and interaction notes are AES-256-GCM in the database and its backups, with a key derived (HKDF) from the store's backup key, which the recovery kit already protects; exact phone lookup via a keyed blind index. Checked under Electron's crypto.

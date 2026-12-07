@@ -1,10 +1,12 @@
 # 15 — Progress Record
 
-**Status:** Gate 0 approved 2026-11-09; Slice 1.1 accepted and merged; **Slices 1.2, 1.3 and 1.4 implemented on their branches, awaiting TD review**; Gate 1 not signed
+**Status:** Gate 0 approved 2026-11-09; Gate 1 approved 2026-11-17; Slices 1.1–2.5 merged on `main`; **Slice 2.6 (PR #19) and Slice 2.7 (PR #20) open and stacked**; licensing 2.8 blocked on external inputs
 **Owner:** Technical Director
-**Last updated:** 2026-11-09
+**Last updated:** 2026-12-07
 
-> This file is the first thing every session reads. If the working tree does not match this record, stop and report.
+> **Resume source:** root `PROGRESS.md` is the working resume file (Principal instruction
+> 2026-11-17). This document is the formal session log and record. If they disagree, the verified Git
+> tree wins; reconcile and report. Do not restart at Slice 1.2.
 
 ---
 
@@ -12,15 +14,15 @@
 
 | Item | Value |
 |---|---|
-| Phase | 1 — Slice 1.1 accepted and merged; **Slices 1.2 (PR #8), 1.3 (PR #10) and 1.4 implemented, stacked in that order, awaiting TD review**. 1.3 and 1.4 were started on Principal overrides (2026-11-09, 2026-11-10). Gate 1 needs all four accepted |
-| Branch | `slice/1.2-store-node-mongo-ipc` (PR #8 → `main`) ← `slice/1.3-backup-installer-support` (PR #10 → 1.2) ← `slice/1.4-users-roles-audit` (PR → 1.3). Merge in order, retargeting each to `main`. `chore/ponytail-plugin` is a separate PR handled by the Principal |
-| Head commit | See `git log -1 --oneline` on `main`. Docs-only merges after `222b510` do not change the application tree; the tree check is that `main` contains the Slice 1.1 merge `f96b174` and the Principal-direction merge `222b510` |
-| CI | Application evidence: PR #1 head `5c6af60` run [42547186347](https://github.com/Talaat-hub/cafe-erp/actions/runs/42547186347) success; merge `f96b174` `CI` `42611840271` and `Main guard` `42611840255` success. Docs evidence: PR #3 head `0871e3d` run [42613363713](https://github.com/Talaat-hub/cafe-erp/actions/runs/42613363713) success; merge `222b510` `CI` `42613604739` and `Main guard` `42613604783` success |
-| Application code | Slice 1.1 shell + Slice 1.2 on its branch: loopback Store Node, provisioning on the installed official MongoDB, migration 0001, health and maintenance screen, single instance. No business logic |
+| Phase | 2 — Slices 2.0–2.5 merged on `main` (`f882105`). **Slice 2.6 (PR #19) and Slice 2.7 (PR #20) open, stacked in that order**. Gate 1 approved 2026-11-17 |
+| Branch | `slice/2.6-dashboard` (PR #19 → `main`) ← `slice/2.7-attendance` (PR #20 → `slice/2.6-dashboard`, to be retargeted to `main` after #19). `chore/ponytail-plugin` is a separate PR handled by the Principal |
+| Head commit | `origin/main` = `f88210558edf7700b634ff804cba1b4679541ba6` "Merge PR #18: Slice 2.5 CRM and personal-data encryption". PR #19 head `36bd876`; PR #20 head `1e8a2e8` |
+| CI | GitHub Actions is available again: manual dispatch on `main` (`f882105`) started run [47917812359](https://github.com/Talaat-hub/cafe-erp/actions/runs/47917812359). The 2026-11-18 failures were a billing block (jobs never started), not test failures. No green run yet on the exact #19/#20 heads |
+| Application code | Slices 1.1–2.5 merged. 2.6 dashboard/KPIs and 2.7 attendance exist only on their open branches |
 | Gate 0 | **Approved 2026-11-09** — 5.1=A, 5.2=A, 5.3=A, 5.4=C (finalized by ADR-023), 5.5=C (custom) |
-| Gate 1 | **Not signed.** Phase gate after Slices 1.1–1.4; only the Principal signs |
-| Next authorized slice | None. Slices 1.1–1.4 complete Phase 1; after TD acceptance, the Principal decides Gate 1 |
-| Harness | Claude Code (desktop app), model Opus 5.5. One harness per branch. Ponytail is enabled on the builder's machine at user scope only; pinning it in the repo is PR #2 (not merged) |
+| Gate 1 | **Approved 2026-11-17** by the Principal |
+| Next authorized slice | None beyond stabilizing 2.6/2.7. Licensing 2.8 is blocked on external inputs; do not start a new business slice first |
+| Harness | OpenCode (project contract in `AGENTS.md`) and Claude Code (`.claude/`). One primary agent per working tree. Ponytail is enabled on the builder's machine at user scope only; pinning it in the repo is PR #2 (not merged) |
 
 ---
 
@@ -49,7 +51,7 @@
 | Input | Status | Notes |
 |---|---|---|
 | Business context | Received | Café system, sold to cafés/restaurants, Electron + MongoDB |
-| GitHub account | Received | `Talaat-hub`; private repo |
+| GitHub account | Received | `Talaat-hub`; repository currently **PUBLIC** on GitHub (README/ADR-028 still say private — recorded discrepancy, visibility unchanged) |
 | Working folder | Received | `G:\Mahmoud\Under Deployment\Cafe ERP` |
 | Universal hardware code | **Received and classified** | `UniversalHardware.js`; not adopted as code; see ADR-021 and `10-INTEGRATIONS-AND-DEVICES.md` §15 |
 | Exact printer models | **Resolved by default** | D-011 final: generic ESC/POS 80 mm and 58 mm; Epson TM-T20III reference; profiles configurable and bound at setup |
@@ -65,12 +67,13 @@
 
 ## 4. Next actions
 
-1. **TD:** review the Slice 1.2 PR (#8) against the exact head commit (CI link in the PR); CR-001 applies ADR-026 (C-008 option A, FND-004 to 1.3, port 27018 per D-022, R-030); accept or return the slice. Gate 1 remains open until Slices 1.2–1.4 are accepted.
-2. **TD:** review the Slice 1.3 PR (#10, stacked on #8; started on the Principal's early-start authorization 2026-11-09). CR-002 items 1–14 accepted by the TD with item 3 amended to the passphrase-encrypted recovery kit (CR-004). Merge order: #8 first, then retarget #10 to `main`.
-3. **Builder:** do not start Slice 1.5 or Phase 2. The Store Node moves off SYSTEM to a dedicated service/virtual account before the first pilot install (CR-004).
-4. **TD:** review the Slice 1.4 PR (#11, stacked on #10; started on the Principal's early-start authorization 2026-11-10). CR-003 items 1–16 accepted by the TD except item 10, amended to owner-only peer resets, a single active owner and a break-glass owner recovery code (CR-004). Merge order: #8, then #10, then #11, each with CI green on its exact head.
-5. **Builder:** Phase 1 is complete on branches; Gate 1 is the Principal's after the TD accepts 1.2–1.4. If the installer failure R-033 recurs, stop and report before Gate 1.
-6. **Principal:** no input required. Review Gate 1 when the TD presents it; the `chore/ponytail-plugin` PR remains the Principal's separate tooling decision.
+1. **Builder:** reconcile the stale state documents (root `PROGRESS.md`, this file, `README.md`, `CLAUDE.md`, the handoff warning, the ADR-028 note, R-035, `CHANGELOG.md`). Documentation only.
+2. **Builder:** stabilize Slice 2.6 (PR #19) against the audit in `handoff/STATE-AUDIT-2026-12-07.md`; fix the confirmed defects, add the missing tests, settle the return-attribution and Manager/Admin questions, then run the gate or CI on the exact head.
+3. **Principal:** authorize the merge of PR #19 when its exact head is green.
+4. **Builder:** after #19 is merged, merge the new `main` into `slice/2.7-attendance` with a normal merge commit (no rebase/force-push), retarget PR #20 to `main`, and stabilize it the same way.
+5. **Principal:** authorize the merge of PR #20 when its exact head is green.
+6. **Builder:** do not start Slice 2.8 or any new business slice before 2.6/2.7 are integrated. Licensing 2.8 remains blocked on the Anubis product code and Ed25519 public key; do not invent or ship a test key.
+7. **Principal:** no input required for 2.6/2.7 except the merge authorizations and the policy questions listed in `PROGRESS.md`. The `chore/ponytail-plugin` PR remains a separate tooling decision.
 
 ---
 
@@ -107,13 +110,13 @@
 | ID | Type | Description | Governing reference | Deadline |
 |---|---|---|---|---|
 | — | — | No open blockers | — | — |
-| N-001 | Constraint | `main` has no GitHub-enforced protection: private repo on a free personal account (HTTP 403), and an upgrade is not planned. Permanent posture: local pre-push hook (enabled by `npm ci`) + exact-commit merge procedure + `main-guard` workflow (README §8). Principal approved the hook 2026-11-09. C-007 **accepted by the TD 2026-11-09** (option A); brief amended | `00-INDEX` §5 C-007; `09-DEVELOPER-PLAYBOOK` §7 | Closed (accepted by TD 2026-11-09) |
+| N-001 | Constraint | `main` has no GitHub-enforced protection: the 2026-11-09 record assumed a private repo on a free personal account (HTTP 403). The repository is now observed **PUBLIC**; `main` still has no enforced branch protection. Permanent posture: local pre-push hook (enabled by `npm ci`) + exact-commit merge procedure + `main-guard` workflow (README §8). Principal approved the hook 2026-11-09. C-007 **accepted by the TD 2026-11-09** (option A); brief amended | `00-INDEX` §5 C-007; `09-DEVELOPER-PLAYBOOK` §7 | Re-verify if branch protection becomes available |
 
 ---
 
 ## 7. Constraints for the next session
 
-- Work only on the authorized slice. **Slice 1.2 is authorized.** Do not start Slice 1.3 until the TD accepts 1.2 and issues its brief. Gate 1 is signed by the Principal only after Slices 1.1–1.4 are accepted.
+- Work only on the authorized slice. **Stabilize Slice 2.6 (PR #19), then Slice 2.7 (PR #20).** Do not start Slice 2.8 or any new business slice until 2.6/2.7 are integrated. Gate 1 is already approved (2026-11-17).
 - No external input blocks work. Use the documented default or best fit, record it once with its residual risk, and move on (ADR-025). Do not wait for printer models, a scale protocol, an accountant or a lawyer.
 - Never bundle, embed, auto-download or redistribute MongoDB server binaries. MongoDB Community from the official distribution is a documented prerequisite (ADR-019).
 - Do not add runtime dependencies without an ADR.
@@ -157,3 +160,8 @@
 | 2026-11-17 | Builder | Slice 2.4 POS: server-priced sales per 05 §2/§4, numbering D-019, stock in the same transaction, discount limits, returns, invoice template (item F), migration 0007. PR #13 (2.0) merged `c42d64e`; PR #14 (2.1) CI green |
 | 2026-11-18 | Builder | Slice 2.5 CRM: customers, segments, interactions, follow-ups, purchase history, loyalty, POS picker; personal data AES-256-GCM at rest (HKDF from the backup key), blind phone index; migration 0008. PR #15 (2.2) merged `0596c55` |
 | 2026-11-17 | Builder | **R-033 recurred** on `main` `5395c37` (installer setup exit 3) and in a 2.0 integration run: `mongod --version` exceeded the 15 s probe on a cold runner. Probe now 60 s with one retry (test added); fixed on the 2.0 branch, merged to `main` with it |
+| 2026-11-18 | Builder | Slice 2.6 dashboard and employee KPIs opened as PR #19 (`slice/2.6-dashboard`, head `36bd876`): summary tiles, 7-day and top-product SVG charts, employee KPIs over a date range, Manager cannot see the Admin, Seller 403 |
+| 2026-11-18 | Builder | Slice 2.7 attendance opened as PR #20 (`slice/2.7-attendance`, head `1e8a2e8`, stacked on #19): `AttendanceDevicePort` boundary, machine log import, links, in-app clocking, day summaries, migration 0009, dashboard attendance totals. No live device adapter |
+| 2026-11-18 | GitHub Actions | Billing/minutes block: CI jobs on `main` and the slice branches did not start ("recent account payments have failed or your spending limit needs to be increased"). ADR-028 (local `npm run gate`) accepted by the Principal. R-035 opened |
+| 2026-12-07 | Builder (OpenCode) | Read-only state audit. `origin/main` `f882105`; #19 MERGEABLE, #20 CONFLICTING (stacked); repo observed PUBLIC; Actions available again (dispatch run `47917812359` on `main` started, in progress). `npm test` on the 2.6 head: 22 files, 291 tests. Audit written to `handoff/STATE-AUDIT-2026-12-07.md` |
+| 2026-12-07 | Builder (OpenCode) | Documentation reconciliation: resume pointer to `PROGRESS.md`, current state, open PRs, visibility/Actions discrepancies, 2.6/2.7 audit findings. Docs only; no business logic |

@@ -1,5 +1,11 @@
 # Developer Start Message
 
+> **HISTORICAL — DO NOT USE AS THE CURRENT CONTINUATION BRIEF (2026-12-07).**
+> This is the original Slice 1.2 handoff from 2026-11-09. Slices 1.1–2.5 are now merged on `main`
+> and the current work is stabilizing Slice 2.6 (PR #19) and Slice 2.7 (PR #20). Read root
+> `PROGRESS.md` and `handoff/STATE-AUDIT-2026-12-07.md` for the real state. Keep this file for
+> history; do not send it to a builder as the first message.
+
 **How to use this file:** copy everything between the two `BEGIN`/`END` markers and send it to the AI developer agent as its first message. Grant the agent access to the repository first. Do not edit the message unless the Technical Director approves the change.
 
 ---
